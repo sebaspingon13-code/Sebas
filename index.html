@@ -377,6 +377,31 @@
       .maps-grid, .mode-row, .mp-grid { grid-template-columns: 1fr; }
       .controls-hint { display: none; }
     }
+
+    .maps-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
+    .lobby-card { animation: cardIn .35s ease-out; }
+    @keyframes cardIn { from { opacity:0; transform: translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+    .small-btn, .cta-btn, .mode-btn, .map-card { transition: transform .12s, filter .12s, background .15s; }
+    .small-btn:hover, .cta-btn:hover { transform: translateY(-1px); filter: brightness(1.15); }
+    .small-btn:active, .cta-btn:active { transform: scale(.96); }
+    .mini-btn { margin-left:6px; background:#1e293b; color:#e2e8f0; border:1px solid rgba(255,255,255,.18); border-radius:5px; font-size:10px; padding:2px 6px; cursor:pointer; pointer-events:auto; }
+    .mini-btn.danger { background:#7f1d1d; border-color:#ef4444; }
+    .mini-btn:hover { filter:brightness(1.25); }
+    .swatches { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+    .sw { width:26px; height:26px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition: transform .12s; }
+    .sw:hover { transform: scale(1.15); }
+    .sw.on { border-color:#fff; box-shadow:0 0 10px rgba(255,255,255,.6); }
+    .sw.txt { border-radius:6px; width:auto; padding:0 8px; font-size:11px; display:flex; align-items:center; background:#1e293b; color:#e2e8f0; border-color:rgba(255,255,255,.15); }
+    .ach-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:52vh; overflow:auto; margin-bottom:10px; }
+    .ach { display:flex; gap:9px; align-items:center; padding:8px 10px; border-radius:9px; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); opacity:.45; filter:grayscale(1); }
+    .ach.done { opacity:1; filter:none; border-color:#fbbf24; background:rgba(251,191,36,.1); }
+    .ach .ic { font-size:24px; } .ach b { font-family:'Chakra Petch'; font-size:12px; } .ach small { display:block; font-size:10.5px; color:#94a3b8; }
+    #toast { position:fixed; top:16px; left:50%; transform:translate(-50%,-90px); z-index:99; background:rgba(15,23,42,.96); border:1px solid #38bdf8; color:#fff; font-family:'Chakra Petch'; font-size:13px; padding:9px 18px; border-radius:10px; transition: transform .35s cubic-bezier(.2,1.4,.4,1); pointer-events:none; }
+    #toast.show { transform:translate(-50%,0); }
+    #toast.gold { border-color:#fbbf24; box-shadow:0 0 22px rgba(251,191,36,.55); }
+    #flashHint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:11; font-family:'Chakra Petch'; font-size:12px; color:#fde68a; background:rgba(10,13,19,.8); padding:4px 12px; border-radius:8px; display:none; pointer-events:none; }
+    .bot-row { animation: popIn .25s ease-out; }
+    @keyframes popIn { from { transform: scale(.92); opacity:.4; } to { transform:none; opacity:1; } }
   </style>
 </head>
 <body>
@@ -497,6 +522,7 @@
     <div class="bcm-slots" id="bcmSlotsInfo"></div>
     <button class="bcm-btn" id="bcmGiveBtn">🎁 DAR MI ARMA ACTUAL</button>
     <button class="bcm-btn" id="bcmSwapBtn">🔄 INTERCAMBIAR ARMA</button>
+    <button class="bcm-btn" id="bcmHealBtn">🩹 CURAR (1 botiquín)</button>
   </div>
 
   <!-- IN-GAME CHAT -->
@@ -519,7 +545,8 @@
         <div class="acc-actions">
           <span class="db-pill local" id="dbStatusPill">MODO LOCAL</span>
           <button class="small-btn google" id="openGmailModalBtn">G Iniciar sesión Gmail</button>
-          <button class="small-btn" id="openDbModalBtn">⚙️ Configurar DB</button>
+          <button class="small-btn" id="openCustomBtn">🎨 Personaje</button>
+          <button class="small-btn" id="openAchBtn">🏆 Logros</button>
         </div>
       </div>
 
@@ -567,7 +594,7 @@
             <span style="font-family:'Chakra Petch';font-weight:700;font-size:15px;color:#38bdf8;" id="wrRoomTitle">SALA NXS</span>
             <span style="font-family:'Chakra Petch';font-size:12px;color:#fbbf24;margin-left:8px;" id="wrRoomCode">CÓDIGO: NXS-0000</span>
           </div>
-          <button class="small-btn" id="leaveRoomBtn" style="background:#991b1b;">SALIR DE SALA</button>
+          <span><button class="small-btn" id="closeRoomBtn" style="background:#7f1d1d;border-color:#ef4444;display:none;">⛔ ELIMINAR SALA</button> <button class="small-btn" id="leaveRoomBtn" style="background:#991b1b;">SALIR</button></span>
         </div>
         <div class="wr-players" id="wrPlayersList"></div>
         <div class="wr-chat-log" id="wrChatLog"></div>
@@ -594,8 +621,18 @@
           <div class="map-card-name">BÚNKER DEL BOSQUE</div>
           <div class="map-card-desc">Árboles 2.5D, búnkeres de sacos de arena y camiones tácticos.</div>
         </div>
+        <div class="map-card" data-map="dark">
+          <canvas class="map-preview-canvas" id="previewDark" width="220" height="74"></canvas>
+          <div class="map-card-name">SECTOR A OSCURAS 🔦</div>
+          <div class="map-card-desc">Apagón total. Solo ves con la linterna [F].</div>
+        </div>
       </div>
 
+      <div class="section-lbl">3. DIFICULTAD</div>
+      <div class="mode-row">
+        <button class="mode-btn selected" id="diffNormalBtn"><div class="mode-btn-title">🙂 NORMAL</div><div class="mode-btn-desc">Experiencia estándar. Linterna solo en el mapa a oscuras.</div></button>
+        <button class="mode-btn" id="diffMaxBtn"><div class="mode-btn-title">💀 MÁXIMA</div><div class="mode-btn-desc">Zombis más duros y rápidos, oscuridad total y linterna [F] en cualquier mapa.</div></button>
+      </div>
       <div class="modal-actions">
         <button class="cta-btn" id="deployBtn">▶ DESPLEGAR / JUGAR</button>
       </div>
@@ -607,7 +644,8 @@
     <div class="lobby-card" style="max-width:440px;">
       <div class="lobby-title" style="font-size:24px;margin-bottom:6px;">CUENTA GMAIL</div>
       <p style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:14px;">Identifícate en partida y en salas Multiplayer.</p>
-      <button class="small-btn google" id="oauthGoogleBtn" style="width:100%;padding:10px;font-size:13px;margin-bottom:12px;">G Continuar con Google OAuth (Supabase)</button>
+      <button class="small-btn google" id="oauthGoogleBtn" style="width:100%;padding:10px;font-size:13px;margin-bottom:12px;">G Continuar con Google</button>
+      <button class="small-btn" id="logoutBtn" style="width:100%;display:none;margin-bottom:12px;background:#7f1d1d;">Cerrar sesión de Google</button>
       <div class="section-lbl">O INGRESO RÁPIDO CON GMAIL</div>
       <input type="text" id="quickTagInput" class="field-input" placeholder="Tu Nombre / Tag (ej. NXS_Kev)" />
       <input type="email" id="quickEmailInput" class="field-input" placeholder="tucorreo@gmail.com" />
@@ -634,13 +672,40 @@
     </div>
   </div>
 
+  <!-- CUSTOMIZE -->
+  <div class="overlay-screen hidden" id="customModal"><div class="lobby-card" style="max-width:580px;">
+    <div class="lobby-title" style="font-size:22px;margin-bottom:8px;">🎨 PERSONALIZAR PERSONAJE</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+      <canvas id="custPreview" width="150" height="170" style="background:#0b0f16;border:1px solid rgba(255,255,255,.12);border-radius:10px;"></canvas>
+      <div style="flex:1;min-width:220px;">
+        <div class="section-lbl">NOMBRE</div><input id="custName" class="field-input" maxlength="16" />
+        <div class="section-lbl">ROPA</div><div class="swatches" id="swBody"></div>
+        <div class="section-lbl">PIEL</div><div class="swatches" id="swHead"></div>
+        <div class="section-lbl">ACCESORIO</div><div class="swatches" id="hatSelect"></div>
+        <div class="section-lbl">COLOR DEL ACCESORIO</div><div class="swatches" id="swHat"></div>
+      </div>
+    </div>
+    <div class="modal-actions"><button class="cta-btn" id="custSaveBtn" style="padding:9px 20px;font-size:13px;">GUARDAR</button><button class="cta-btn secondary" id="custCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button></div>
+  </div></div>
+  <!-- ACHIEVEMENTS -->
+  <div class="overlay-screen hidden" id="achModal"><div class="lobby-card" style="max-width:620px;">
+    <div class="lobby-title" style="font-size:22px;margin-bottom:4px;">🏆 LOGROS</div>
+    <p id="achSummary" style="text-align:center;font-size:12px;color:#94a3b8;margin-bottom:10px;"></p>
+    <div class="ach-grid" id="achGrid"></div>
+    <div class="modal-actions"><button class="cta-btn secondary" id="achCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button></div>
+  </div></div>
+  <div id="toast"></div>
+  <div id="flashHint"></div>
+
   <!-- PAUSE SCREEN -->
   <div class="overlay-screen hidden" id="pauseScreen">
     <div class="lobby-card" style="max-width:420px;text-align:center;">
       <div class="lobby-title" style="font-size:30px;">PAUSA</div>
+      <div id="pausePlayers" style="margin:10px 0;text-align:left;"></div>
       <div class="modal-actions">
         <button class="cta-btn" id="resumeBtn">CONTINUAR</button>
         <button class="cta-btn secondary" id="pauseLobbyBtn">VOLVER AL LOBBY</button>
+        <button class="cta-btn secondary" id="pauseCloseRoomBtn" style="display:none;background:#7f1d1d;">⛔ ELIMINAR SALA</button>
       </div>
     </div>
   </div>
@@ -714,57 +779,158 @@
       document.getElementById('hudPlayerMail').textContent = userProfile.email;
     }
 
-    async function initSupabaseFromStorage() {
-      const url = localStorage.getItem('nxs_sb_url') || '';
-      const key = localStorage.getItem('nxs_sb_key') || '';
-      document.getElementById('sbUrlInput').value = url;
-      document.getElementById('sbKeyInput').value = key;
-      const pill = document.getElementById('dbStatusPill');
+    const SB_URL = 'https://fhbyyqvfzjhfjyvyzgwr.supabase.co';
+    const SB_KEY = 'sb_publishable_TOCxaWKjwhjpBFtBXZFGsQ_zr2Pxg2u';
+    let authUser = null, difficulty = 'normal', flashlightOn = false, sessionOpen = false, achTimer = 2;
+    let floaters = [], ripples = [];
+    const takenSup = new Set();
+    const sess = { revives: 0, heals: 0, gives: 0 };
+    const darkCv = document.createElement('canvas');
+    const uid = () => Math.random().toString(36).slice(2, 10);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const isGuest = () => gameMode === 'multiplayer' && mpState.inRoom && !mpState.isHost;
+    const darkMode = () => selectedMap === 'dark' || difficulty === 'max';
+    Object.assign(mpState, { hostId: null, lastHostMsg: 0, joinedAt: 0, votes: {}, banned: new Set(), worldTimer: 0 });
 
-      if (url && key && window.supabase) {
-        try {
-          supabaseClient = window.supabase.createClient(url, key);
-          isSupabaseOnline = true;
-          pill.textContent = 'ONLINE SUPABASE';
-          pill.className = 'db-pill online';
-          const { data } = await supabaseClient.auth.getUser();
-          if (data && data.user) {
-            userProfile.id = data.user.id;
-            userProfile.email = data.user.email || userProfile.email;
-            userProfile.tag = (data.user.user_metadata && data.user.user_metadata.full_name) || userProfile.email.split('@')[0];
-            saveProfile();
-            upsertPlayerDB();
-          }
-          refreshRoomsList();
-        } catch (e) {
-          isSupabaseOnline = false;
-          pill.textContent = 'MODO LOCAL';
-          pill.className = 'db-pill local';
+    function addFloater(x, y, text, col) { floaters.push({ x, y, text, col, life: 1.1 }); }
+    function ripple(x, y, col) { ripples.push({ x, y, col, t: 0 }); }
+
+    /* ---------------- Toast ---------------- */
+    let toastT = null;
+    function showToast(text, gold) {
+      const t = document.getElementById('toast');
+      t.textContent = text; t.className = 'show' + (gold ? ' gold' : '');
+      clearTimeout(toastT); toastT = setTimeout(() => t.className = '', gold ? 3800 : 2600);
+    }
+
+    /* ---------------- Perfil, estadísticas y logros ---------------- */
+    const ACHIEVEMENTS = [
+      { id: 'first_blood', icon: '🩸', name: 'Primer contacto', desc: 'Elimina tu primer zombi', test: s => s.kills >= 1 },
+      { id: 'kills_100', icon: '💀', name: 'Cazador', desc: '100 bajas en total', test: s => s.kills >= 100 },
+      { id: 'kills_500', icon: '☠️', name: 'Exterminador', desc: '500 bajas en total', test: s => s.kills >= 500 },
+      { id: 'wave5', icon: '🛡️', name: 'Superviviente', desc: 'Llega a la ronda 5', test: s => s.bestWave >= 5 },
+      { id: 'wave10', icon: '🎖️', name: 'Veterano', desc: 'Llega a la ronda 10', test: s => s.bestWave >= 10 },
+      { id: 'wave20', icon: '👑', name: 'Leyenda', desc: 'Llega a la ronda 20', test: s => s.bestWave >= 20 },
+      { id: 'boss1', icon: '👹', name: 'Cazajefes', desc: 'Derrota a un jefe', test: s => s.bosses >= 1 },
+      { id: 'medic', icon: '🩹', name: 'Médico de campo', desc: 'Cura a compañeros 3 veces', test: s => s.heals >= 3 },
+      { id: 'angel', icon: '😇', name: 'Ángel guardián', desc: 'Revive a 3 compañeros', test: s => s.revives >= 3 },
+      { id: 'generous', icon: '🎁', name: 'Generoso', desc: 'Da armas a compañeros 3 veces', test: s => s.gives >= 3 },
+      { id: 'regular', icon: '🎮', name: 'Habitual', desc: 'Juega 10 partidas', test: s => s.games >= 10 },
+      { id: 'night', icon: '🔦', name: 'Ojos en la oscuridad', desc: 'Ronda 3 en mapa oscuro o dificultad máxima', test: s => s.nightWave >= 3 }
+    ];
+    function ensureProfile() {
+      userProfile.look = Object.assign({ body: '#1d4ed8', head: '#e2e8f0', hat: 'none', hatColor: '#dc2626' }, userProfile.look || {});
+      userProfile.stats = Object.assign({ kills: 0, games: 0, bestWave: 0, bosses: 0, revives: 0, heals: 0, gives: 0, nightWave: 0 }, userProfile.stats || {});
+      userProfile.ach = userProfile.ach || [];
+    }
+    function liveStats() {
+      const s = userProfile.stats;
+      if (!sessionOpen || !player) return s;
+      return {
+        kills: s.kills + kills, games: s.games, bestWave: Math.max(s.bestWave, wave),
+        bosses: s.bosses + Math.floor((wave - 1) / 5), revives: s.revives + sess.revives, heals: s.heals + sess.heals,
+        gives: s.gives + sess.gives, nightWave: Math.max(s.nightWave, darkMode() ? wave : 0)
+      };
+    }
+    function commitSession() {
+      if (!sessionOpen) return;
+      checkAchievements();
+      const l = liveStats(); l.games = userProfile.stats.games + 1;
+      userProfile.stats = l; sessionOpen = false;
+      sess.revives = sess.heals = sess.gives = 0;
+      checkAchievements(); saveProfile(); saveCloud();
+    }
+    function checkAchievements() {
+      const s = liveStats();
+      for (const a of ACHIEVEMENTS) {
+        if (!userProfile.ach.includes(a.id) && a.test(s)) {
+          userProfile.ach.push(a.id); showToast(`${a.icon} LOGRO: ${a.name}`, true);
+          try { sfx.playPickup(); } catch (e) {}
+          saveProfile(); saveCloud();
         }
-      } else {
-        isSupabaseOnline = false;
-        pill.textContent = 'MODO LOCAL';
-        pill.className = 'db-pill local';
+      }
+    }
+    function renderAchievements() {
+      const done = userProfile.ach.length;
+      document.getElementById('achSummary').textContent = `${done} / ${ACHIEVEMENTS.length} desbloqueados` + (authUser ? ' · guardados en tu cuenta de Google' : ' · inicia sesión con Google para guardarlos en la nube');
+      document.getElementById('achGrid').innerHTML = ACHIEVEMENTS.map(a => `<div class="ach ${userProfile.ach.includes(a.id) ? 'done' : ''}"><span class="ic">${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small></div></div>`).join('');
+    }
+
+    function saveProfile() {
+      localStorage.setItem('nxs_profile', JSON.stringify(userProfile));
+      const initial = (userProfile.tag || 'S')[0].toUpperCase();
+      document.getElementById('lobbyAvatar').textContent = initial;
+      document.getElementById('lobbyUserName').textContent = userProfile.tag;
+      document.getElementById('lobbyUserMail').textContent = authUser ? userProfile.email : 'Sin cuenta Google vinculada';
+      document.getElementById('hudAvatar').textContent = initial;
+      document.getElementById('hudPlayerTag').textContent = userProfile.tag;
+      document.getElementById('hudPlayerMail').textContent = userProfile.email;
+    }
+    function updateAuthUI() {
+      const b = document.getElementById('openGmailModalBtn');
+      b.textContent = authUser ? '✔ Cuenta Google' : 'G Iniciar sesión Google';
+      document.getElementById('logoutBtn').style.display = authUser ? 'block' : 'none';
+      document.getElementById('oauthGoogleBtn').style.display = authUser ? 'none' : 'block';
+    }
+
+    /* ---------------- Supabase + Google ---------------- */
+    async function saveCloud() {
+      if (!authUser || !supabaseClient) return;
+      try {
+        await supabaseClient.from('perfiles').upsert({
+          id: authUser.id, tag: userProfile.tag, email: userProfile.email, apariencia: userProfile.look,
+          logros: userProfile.ach, estadisticas: userProfile.stats, ultimo_acceso: new Date().toISOString()
+        });
+      } catch (e) {}
+    }
+    function upsertPlayerDB() { return saveCloud(); }
+    async function loadCloud() {
+      try {
+        const { data } = await supabaseClient.from('perfiles').select('*').eq('id', authUser.id).maybeSingle();
+        if (data) {
+          if (data.tag) userProfile.tag = data.tag;
+          if (data.apariencia && Object.keys(data.apariencia).length) userProfile.look = Object.assign(userProfile.look, data.apariencia);
+          userProfile.ach = [...new Set([...(data.logros || []), ...userProfile.ach])];
+          const st = data.estadisticas || {};
+          for (const k in userProfile.stats) userProfile.stats[k] = Math.max(userProfile.stats[k] || 0, st[k] || 0);
+        }
+      } catch (e) {}
+    }
+    async function onLogin(user) {
+      if (authUser && authUser.id === user.id) return;
+      authUser = user; userProfile.id = user.id; userProfile.email = user.email || userProfile.email;
+      const md = user.user_metadata || {};
+      userProfile.tag = md.full_name || md.name || userProfile.tag;
+      ensureProfile(); await loadCloud(); saveProfile(); await saveCloud(); updateAuthUI();
+      showToast('✔ Sesión iniciada: ' + userProfile.tag);
+    }
+    async function logout() {
+      try { await supabaseClient.auth.signOut(); } catch (e) {}
+      authUser = null; userProfile.id = 'u_' + uid(); userProfile.email = 'jugador@gmail.com';
+      saveProfile(); updateAuthUI(); showToast('Sesión cerrada');
+    }
+    async function initSupabase() {
+      const pill = document.getElementById('dbStatusPill');
+      try {
+        if (!window.supabase) throw new Error('sdk');
+        supabaseClient = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+        isSupabaseOnline = true; pill.textContent = 'ONLINE SUPABASE'; pill.className = 'db-pill online';
+        supabaseClient.auth.onAuthStateChange((ev, session) => { if (session && session.user) setTimeout(() => onLogin(session.user), 0); });
+        const { data } = await supabaseClient.auth.getSession();
+        if (data && data.session) await onLogin(data.session.user);
+        refreshRoomsList();
+        setInterval(() => { if (gameMode === 'multiplayer' && !mpState.inRoom && gameState === 'lobby') refreshRoomsList(); }, 5000);
+      } catch (e) {
+        isSupabaseOnline = false; pill.textContent = 'MODO LOCAL'; pill.className = 'db-pill local';
       }
     }
 
-    async function upsertPlayerDB() {
-      if (!isSupabaseOnline || !supabaseClient) return;
-      try {
-        await supabaseClient.from('jugadores').upsert({
-          email: userProfile.email,
-          tag: userProfile.tag,
-          ultimo_acceso: new Date().toISOString()
-        }, { onConflict: 'email' });
-      } catch (e) {}
-    }
-
+    /* ---------------- Red de salas ---------------- */
     function openLocalBroadcast(code) {
       if (mpState.localChannel) mpState.localChannel.close();
       mpState.localChannel = new BroadcastChannel('nxs_room_' + code);
       mpState.localChannel.onmessage = (ev) => handleMpMessage(ev.data);
     }
-
     function openSupabaseRealtime(code) {
       if (!isSupabaseOnline || !supabaseClient) return;
       if (mpState.sbChannel) supabaseClient.removeChannel(mpState.sbChannel);
@@ -772,115 +938,328 @@
         .on('broadcast', { event: 'mp' }, ({ payload }) => handleMpMessage(payload))
         .subscribe();
     }
-
+    function closeRoomChannels() {
+      if (mpState.localChannel) { mpState.localChannel.close(); mpState.localChannel = null; }
+      if (mpState.sbChannel && supabaseClient) { supabaseClient.removeChannel(mpState.sbChannel); mpState.sbChannel = null; }
+    }
     function sendMpMessage(msg) {
       msg.senderId = userProfile.id;
       if (mpState.localChannel) mpState.localChannel.postMessage(msg);
       if (mpState.sbChannel) mpState.sbChannel.send({ type: 'broadcast', event: 'mp', payload: msg });
     }
+    function selfInfo() { return { id: userProfile.id, tag: userProfile.tag, email: userProfile.email, google: !!authUser, isHost: mpState.isHost }; }
+    function broadcastRoom() {
+      sendMpMessage({ type: 'room_sync', players: mpState.players, map: selectedMap, difficulty, fillBots: mpState.fillBots, roomName: mpState.roomName });
+    }
+    function addGround(gw) {
+      if (isGuest()) { gw.id = uid(); sendMpMessage({ type: 'gw_add', id: gw.id, x: gw.x, y: gw.y, vx: gw.vx, vy: gw.vy, weapon: gw.weapon }); }
+      groundWeapons.push(gw);
+    }
+    function packWorld() {
+      groundWeapons.forEach(g => { if (!g.id) g.id = uid(); });
+      airDrops.forEach(d => { if (!d.id) d.id = uid(); });
+      pickups.forEach(p => { if (!p.id) p.id = uid(); });
+      return {
+        type: 'world_sync',
+        bots: bots.map(b => ({ id: b.id, name: b.name, color: b.color, x: b.x, y: b.y, hp: b.hp, maxHp: b.maxHp, downed: b.downed, bleedTimer: b.bleedTimer, angle: b.angle, muzzle: b.muzzle, slots: b.slots, activeSlot: b.activeSlot, infection: b.infection, channel: b.channel ? { type: b.channel.type, timer: b.channel.timer, total: b.channel.total, label: b.channel.label } : null })),
+        gw: groundWeapons.map(g => ({ id: g.id, x: g.x, y: g.y, weapon: g.weapon })),
+        ad: airDrops.map(d => ({ id: d.id, x: d.x, y: d.y, altitude: d.altitude, landed: d.landed, weapon: d.weapon, bonus: d.bonus, suppliesTaken: d.suppliesTaken, pulse: d.pulse || 0 })),
+        pk: pickups.map(p => ({ id: p.id, x: p.x, y: p.y, type: p.type, life: p.life }))
+      };
+    }
 
+    function removePlayer(id) {
+      mpState.players = mpState.players.filter(p => p.id !== id);
+      delete mpState.remoteStates[id]; delete mpState.votes[id];
+      renderWaitingRoom();
+      if (mpState.isHost) broadcastRoom();
+    }
     function handleMpMessage(msg) {
       if (!msg || msg.senderId === userProfile.id) return;
-      if (msg.type === 'join_req') {
-        if (!mpState.players.find(p => p.id === msg.player.id)) mpState.players.push(msg.player);
-        renderWaitingRoom();
-        if (mpState.isHost) sendMpMessage({ type: 'room_sync', players: mpState.players, map: selectedMap, fillBots: mpState.fillBots });
-      } else if (msg.type === 'room_sync') {
-        mpState.players = msg.players;
-        selectedMap = msg.map;
-        mpState.fillBots = msg.fillBots;
-        renderWaitingRoom();
-      } else if (msg.type === 'chat') {
-        addChatLog(`${msg.tag}: ${msg.text}`);
-        if (gameState === 'playing') pushFeed(`💬 ${msg.tag}: ${msg.text}`);
-      } else if (msg.type === 'start_game') {
-        selectedMap = msg.map;
-        mpState.fillBots = msg.fillBots;
-        startGameSession();
-      } else if (msg.type === 'player_state') {
-        mpState.remoteStates[msg.senderId] = msg.state;
-      } else if (msg.type === 'fire') {
-        const def = WEAPONS[msg.weaponId];
-        if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false); }
-      } else if (msg.type === 'zombies_sync' && !mpState.isHost) {
-        zombies = msg.zombies;
-        wave = msg.wave;
-        boss = msg.boss;
+      if (msg.to && msg.to !== userProfile.id) return;
+      if (mpState.hostId && msg.senderId === mpState.hostId) mpState.lastHostMsg = Date.now();
+      const host = mpState.isHost;
+      switch (msg.type) {
+        case 'join_req':
+          if (!host) break;
+          if (mpState.banned.has(msg.player.id)) { sendMpMessage({ type: 'kick', target: msg.player.id }); break; }
+          if (!mpState.players.find(p => p.id === msg.player.id)) mpState.players.push(msg.player);
+          renderWaitingRoom(); broadcastRoom(); break;
+        case 'leave': if (host) removePlayer(msg.senderId); break;
+        case 'room_sync':
+          if (host || !mpState.inRoom) break;
+          mpState.hostId = msg.senderId; mpState.lastHostMsg = Date.now();
+          mpState.players = msg.players; selectedMap = msg.map; difficulty = msg.difficulty || 'normal';
+          mpState.fillBots = msg.fillBots; if (msg.roomName) mpState.roomName = msg.roomName;
+          syncSelectionUI(); renderWaitingRoom(); break;
+        case 'room_closed':
+          if (!host && msg.senderId === mpState.hostId) leaveRoomLocal('⛔ El host eliminó la sala'); break;
+        case 'vote_kick': registerVote(msg.target, msg.voter); break;
+        case 'kick':
+          if (msg.target === userProfile.id) leaveRoomLocal('⛔ Fuiste expulsado de la sala');
+          else if (!host) { mpState.players = mpState.players.filter(p => p.id !== msg.target); delete mpState.remoteStates[msg.target]; renderWaitingRoom(); }
+          break;
+        case 'chat':
+          addChatLog(`${msg.tag}: ${msg.text}`);
+          if (gameState === 'playing') pushFeed(`💬 ${msg.tag}: ${msg.text}`); break;
+        case 'start_game':
+          selectedMap = msg.map; difficulty = msg.difficulty || 'normal'; mpState.fillBots = msg.fillBots;
+          syncSelectionUI(); generateMap(selectedMap); startGameSession(); break;
+        case 'player_state': mpState.remoteStates[msg.senderId] = Object.assign(msg.state, { id: msg.senderId }); break;
+        case 'fire': {
+          const def = WEAPONS[msg.weaponId];
+          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false); }
+          break;
+        }
+        case 'zombies_sync': if (!host) { zombies = msg.zombies; wave = msg.wave; boss = msg.boss; } break;
+        case 'world_sync':
+          if (host) break;
+          bots = msg.bots.map(b => Object.assign({ radius: 16, fireCd: 0 }, b));
+          if (selectedBot) selectedBot = bots.find(x => x.id === selectedBot.id) || null;
+          groundWeapons = msg.gw.map(g => Object.assign({ vx: 0, vy: 0 }, g));
+          airDrops = msg.ad.map(d => Object.assign({ smokeTimer: 0 }, d));
+          pickups = msg.pk; break;
+        /* acciones que el host valida y aplica sobre los bots y el mundo */
+        case 'bot_give': case 'bot_swap': {
+          if (!host || !msg.weapon || !WEAPONS[msg.weapon.id]) break;
+          const b = bots.find(x => x.id === msg.botId); if (!b) break;
+          const old = b.slots[msg.slot];
+          b.slots[msg.slot] = { ...msg.weapon };
+          if (msg.type === 'bot_give' && old) groundWeapons.push({ x: b.x, y: b.y, vx: 0, vy: 0, weapon: old });
+          pushFeed(`🎁 ${msg.type === 'bot_give' ? 'Te dieron' : 'Intercambio con'} ${b.name}`); break;
+        }
+        case 'bot_heal': { const b = bots.find(x => x.id === msg.botId); if (host && b && !b.downed) { b.hp = Math.min(b.maxHp, b.hp + 60); addFloater(b.x, b.y - 50, '+60 HP', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
+        case 'bot_revive': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.downed) { b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.bleedTimer = 35; addFloater(b.x, b.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
+        case 'gw_add': if (host && msg.weapon && WEAPONS[msg.weapon.id]) groundWeapons.push({ id: msg.id, x: msg.x, y: msg.y, vx: msg.vx || 0, vy: msg.vy || 0, weapon: msg.weapon }); break;
+        case 'gw_take': if (host) { const i = groundWeapons.findIndex(g => g.id === msg.id); if (i > -1) groundWeapons.splice(i, 1); } break;
+        case 'drop_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.weapon = null; } break;
+        case 'supply_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.suppliesTaken = true; } break;
+        case 'pk_take': if (host) { const i = pickups.findIndex(p => p.id === msg.id); if (i > -1) pickups.splice(i, 1); } break;
+        /* acciones dirigidas a otro jugador */
+        case 'p_heal':
+          if (player && !player.downed) { player.hp = Math.min(player.maxHp, player.hp + (msg.amt || 60)); addFloater(player.x, player.y - 50, '+60 HP', '#4ade80'); ripple(player.x, player.y, '#4ade80'); sfx.playPickup(); pushFeed('🩹 Un compañero te curó'); }
+          break;
+        case 'p_revive':
+          if (player && player.downed) { player.downed = false; player.hp = Math.round(player.maxHp * 0.75); player.bleedTimer = 30; addFloater(player.x, player.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(player.x, player.y, '#4ade80'); sfx.playPickup(); showAlert('✚ ¡UN COMPAÑERO TE REVIVIÓ!', 2.5); }
+          break;
       }
     }
 
+    /* ---------------- Curación / revivir aliados ---------------- */
+    function healKey() {
+      if (!player || player.downed || player.pinnedBy || player.channel) return;
+      let best = null, bd = 95;
+      for (const b of bots) if (!b.downed && b.hp < b.maxHp) { const d = Math.hypot(b.x - player.x, b.y - player.y); if (d < bd) { bd = d; best = { kind: 'bot', id: b.id, name: b.name }; } }
+      for (const rid in mpState.remoteStates) { const r = mpState.remoteStates[rid]; if (!r.downed && r.hp < r.maxHp) { const d = Math.hypot(r.x - player.x, r.y - player.y); if (d < bd) { bd = d; best = { kind: 'remote', id: rid, name: r.tag || 'ALIADO' }; } } }
+      if (best && player.medkits > 0 && player.hp > player.maxHp * 0.4) {
+        player.channel = { type: 'healally', target: best, timer: 2.5, total: 2.5, label: `CURANDO A ${best.name}...` };
+      } else startChannel('medkit');
+    }
+    function finishAllyAction(ch) {
+      const t = ch.target; if (!t) return;
+      const live = t.kind === 'remote' ? mpState.remoteStates[t.id] : bots.find(b => b.id === t.id);
+      if (!live || Math.hypot(live.x - player.x, live.y - player.y) > 140) { pushFeed('⚠ Se alejó demasiado'); return; }
+      const name = live.name || live.tag || 'ALIADO';
+      if (ch.type === 'revive') {
+        if (t.kind === 'remote') sendMpMessage({ type: 'p_revive', to: t.id });
+        else if (isGuest()) sendMpMessage({ type: 'bot_revive', botId: t.id });
+        else { live.downed = false; live.hp = Math.round(live.maxHp * 0.75); live.bleedTimer = 35; }
+        sess.revives++; addFloater(live.x, live.y - 50, '✚ REVIVIDO', '#4ade80'); pushFeed(`✚ Reviviste a ${name}`);
+      } else {
+        if (player.medkits <= 0) return;
+        player.medkits--;
+        if (t.kind === 'remote') sendMpMessage({ type: 'p_heal', to: t.id, amt: 60 });
+        else if (isGuest()) sendMpMessage({ type: 'bot_heal', botId: t.id });
+        else live.hp = Math.min(live.maxHp, live.hp + 60);
+        sess.heals++; addFloater(live.x, live.y - 50, '+60 HP', '#4ade80'); pushFeed(`🩹 Curaste a ${name}`);
+      }
+      ripple(live.x, live.y, '#4ade80'); sfx.playPickup();
+    }
+
+    /* ---------------- Linterna ---------------- */
+    function toggleFlashlight() {
+      if (!darkMode()) { pushFeed('🔦 La linterna solo funciona en el mapa a oscuras o en dificultad máxima'); return; }
+      flashlightOn = !flashlightOn; sfx.playDryClick();
+    }
+    function updateFlashHint() {
+      const h = document.getElementById('flashHint');
+      if (!darkMode()) { h.style.display = 'none'; return; }
+      h.style.display = 'block'; h.textContent = `🔦 [F] LINTERNA: ${flashlightOn ? 'ENCENDIDA' : 'APAGADA'}`;
+    }
+
+    /* ---------------- Salas ---------------- */
+    function removeLocalRoom(code) {
+      const l = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]').filter(r => r.code !== code);
+      localStorage.setItem('nxs_local_rooms', JSON.stringify(l));
+    }
     async function refreshRoomsList() {
       const listEl = document.getElementById('roomsListEl');
-      const localRooms = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]').filter(r => Date.now() - r.ts < 600000);
-      let rooms = [...localRooms];
+      let rooms = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]').filter(r => Date.now() - r.ts < 15000);
       if (isSupabaseOnline && supabaseClient) {
         try {
-          const { data } = await supabaseClient.from('salas_multiplayer').select('*').eq('estado', 'esperando').order('creada_en', { ascending: false }).limit(8);
-          if (data) rooms = data.map(d => ({ code: d.codigo, name: d.nombre, map: d.mapa, host: d.host_tag }));
+          const { data, error } = await supabaseClient.rpc('listar_salas');
+          if (!error && data) rooms = data.map(d => ({ code: d.codigo, name: d.nombre, map: d.mapa, host: d.host_tag, n: d.num_jugadores }));
         } catch (e) {}
       }
-      if (!rooms.length) {
-        listEl.innerHTML = '<div style="font-size:11px;color:#64748b;">No hay salas activas. ¡Crea una como Host!</div>';
-        return;
-      }
+      if (!rooms.length) { listEl.innerHTML = '<div style="font-size:11px;color:#64748b;">No hay salas activas. ¡Crea una como Host!</div>'; return; }
       listEl.innerHTML = rooms.map(r => `
         <div class="room-item">
-          <div><b>${r.name}</b> <span style="color:#fbbf24;">[${r.code}]</span> · ${r.map}</div>
-          <button class="small-btn" onclick="joinRoom('${r.code}','${r.name}','${r.map}')">ENTRAR</button>
-        </div>
-      `).join('');
+          <div><b>${esc(r.name)}</b> <span style="color:#fbbf24;">[${esc(r.code)}]</span> · ${esc(r.map)}${r.n ? ' · 👥' + r.n : ''}</div>
+          <button class="small-btn" data-code="${esc(r.code)}" data-name="${esc(r.name)}" data-map="${esc(r.map)}" onclick="joinRoomFromEl(this)">ENTRAR</button>
+        </div>`).join('');
     }
+    window.joinRoomFromEl = el => joinRoom(el.dataset.code, el.dataset.name, el.dataset.map);
 
     async function createHostRoom() {
-      const code = 'NXS-' + Math.floor(1000 + Math.random() * 9000);
+      if (mpState.inRoom) return;
       const name = document.getElementById('hostRoomName').value.trim() || 'Sala NXS';
       const fillBots = document.getElementById('hostFillBots').checked;
-
-      mpState.inRoom = true; mpState.isHost = true; mpState.roomCode = code; mpState.roomName = name; mpState.fillBots = fillBots;
-      mpState.players = [{ id: userProfile.id, tag: userProfile.tag, email: userProfile.email, isHost: true }];
-
-      const localRooms = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]');
-      localRooms.unshift({ code, name, map: selectedMap, host: userProfile.tag, ts: Date.now() });
-      localStorage.setItem('nxs_local_rooms', JSON.stringify(localRooms.slice(0, 6)));
-
+      let code = 'NXS-' + Math.floor(1000 + Math.random() * 9000);
       if (isSupabaseOnline && supabaseClient) {
-        try {
-          await supabaseClient.from('salas_multiplayer').insert({
-            codigo: code, nombre: name, mapa: selectedMap, host_tag: userProfile.tag, host_email: userProfile.email, rellenar_bots: fillBots, estado: 'esperando'
+        for (let i = 0; i < 4; i++) {
+          const { error } = await supabaseClient.from('salas_multiplayer').insert({
+            codigo: code, nombre: name, mapa: selectedMap, dificultad: difficulty, host_id: userProfile.id,
+            host_tag: userProfile.tag, host_email: userProfile.email, rellenar_bots: fillBots, estado: 'esperando'
           });
-        } catch (e) {}
+          if (!error) break;
+          if (i === 3) { showToast('No se pudo crear la sala en línea (¿ejecutaste el SQL?). Sala solo local.'); break; }
+          code = 'NXS-' + Math.floor(1000 + Math.random() * 9000);
+        }
       }
-      openLocalBroadcast(code);
-      openSupabaseRealtime(code);
+      Object.assign(mpState, { inRoom: true, isHost: true, roomCode: code, roomName: name, fillBots, hostId: userProfile.id, lastHostMsg: Date.now(), votes: {}, banned: new Set(), remoteStates: {} });
+      mpState.players = [selfInfo()];
+      const l = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]');
+      l.unshift({ code, name, map: selectedMap, host: userProfile.tag, ts: Date.now() });
+      localStorage.setItem('nxs_local_rooms', JSON.stringify(l.slice(0, 6)));
+      openLocalBroadcast(code); openSupabaseRealtime(code);
       renderWaitingRoom();
-      addChatLog(`Sala creada [${code}]. Comparte este código o abre otra pestaña para unirte.`);
+      addChatLog(`Sala creada [${code}]. Comparte este código para que se unan.`);
     }
 
-    window.joinRoom = function(code, name = 'Sala Cooperativa', map = 'port') {
-      code = code.trim().toUpperCase();
-      if (!code) return;
-      mpState.inRoom = true; mpState.isHost = false; mpState.roomCode = code; mpState.roomName = name;
-      mpState.players = [{ id: userProfile.id, tag: userProfile.tag, email: userProfile.email, isHost: false }];
-      selectedMap = map;
-      openLocalBroadcast(code);
-      openSupabaseRealtime(code);
+    window.joinRoom = async function (code, name = 'Sala Cooperativa', map = 'port') {
+      code = (code || '').trim().toUpperCase();
+      if (!code || mpState.inRoom) return;
+      let info = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]').find(r => r.code === code && Date.now() - r.ts < 15000) || null;
+      if (!info && isSupabaseOnline && supabaseClient) {
+        try { const { data } = await supabaseClient.rpc('listar_salas'); const r = (data || []).find(x => x.codigo === code); if (r) info = { name: r.nombre, map: r.mapa, difficulty: r.dificultad }; } catch (e) {}
+      }
+      if (!info) { showToast('❌ Sala no encontrada o ya cerró'); refreshRoomsList(); return; }
+      Object.assign(mpState, { inRoom: true, isHost: false, roomCode: code, roomName: info.name || name, hostId: null, lastHostMsg: 0, joinedAt: Date.now(), votes: {}, banned: new Set(), remoteStates: {} });
+      mpState.players = [selfInfo()];
+      selectedMap = info.map || map; difficulty = info.difficulty || 'normal'; syncSelectionUI(); generateMap(selectedMap);
+      openLocalBroadcast(code); openSupabaseRealtime(code);
       renderWaitingRoom();
-      setTimeout(() => sendMpMessage({ type: 'join_req', player: { id: userProfile.id, tag: userProfile.tag, email: userProfile.email, isHost: false } }), 250);
+      setTimeout(() => sendMpMessage({ type: 'join_req', player: selfInfo() }), 400);
+      setTimeout(() => { if (mpState.inRoom && !mpState.hostId) sendMpMessage({ type: 'join_req', player: selfInfo() }); }, 2000);
       addChatLog(`Conectado a sala ${code}. Esperando al Host...`);
     };
 
+    function hostStartGame() {
+      sendMpMessage({ type: 'start_game', map: selectedMap, difficulty, fillBots: mpState.fillBots });
+      if (isSupabaseOnline) supabaseClient.rpc('actualizar_estado_sala', { p_codigo: mpState.roomCode, p_host_id: userProfile.id, p_estado: 'jugando' }).then(() => {}, () => {});
+    }
+    function leaveRoomLocal(msg) {
+      closeRoomChannels();
+      const wasGame = gameState !== 'lobby';
+      Object.assign(mpState, { inRoom: false, isHost: false, players: [], remoteStates: {}, votes: {}, hostId: null });
+      if (wasGame) returnToLobby();
+      document.getElementById('waitingRoom').classList.remove('show');
+      document.getElementById('mpPanel').classList.toggle('show', gameMode === 'multiplayer');
+      const d = document.getElementById('deployBtn'); d.textContent = '▶ DESPLEGAR / JUGAR'; d.disabled = false;
+      document.getElementById('pausePlayers').innerHTML = '';
+      document.getElementById('pauseCloseRoomBtn').style.display = 'none';
+      if (msg) showToast(msg);
+      refreshRoomsList();
+    }
+    async function leaveRoom() {
+      if (!mpState.inRoom) return;
+      if (mpState.isHost) return closeRoom();
+      sendMpMessage({ type: 'leave' });
+      setTimeout(() => leaveRoomLocal(), 150);
+    }
+    async function closeRoom() {
+      if (!mpState.inRoom || !mpState.isHost) return;
+      const code = mpState.roomCode;
+      sendMpMessage({ type: 'room_closed' });
+      if (isSupabaseOnline && supabaseClient) { try { await supabaseClient.rpc('eliminar_sala', { p_codigo: code, p_host_id: userProfile.id }); } catch (e) {} }
+      removeLocalRoom(code);
+      await new Promise(r => setTimeout(r, 300));
+      leaveRoomLocal('⛔ Sala eliminada');
+    }
+
+    /* ---------------- Votos de expulsión ---------------- */
+    function registerVote(target, voter) {
+      if (!target || !voter || target === mpState.hostId) return;
+      const set = (mpState.votes[target] = mpState.votes[target] || new Set());
+      set.add(voter); renderWaitingRoom();
+      if (mpState.isHost) {
+        const need = Math.floor(mpState.players.filter(p => p.id !== target).length / 2) + 1;
+        if (set.size >= need) doKick(target);
+      }
+    }
+    function doKick(target) {
+      mpState.banned.add(target);
+      sendMpMessage({ type: 'kick', target });
+      const p = mpState.players.find(x => x.id === target);
+      removePlayer(target);
+      if (p) pushFeed(`⛔ ${p.tag} fue expulsado`);
+    }
+    window.voteKick = function (id) {
+      if (!mpState.inRoom || id === userProfile.id || id === mpState.hostId) return;
+      sendMpMessage({ type: 'vote_kick', target: id, voter: userProfile.id });
+      registerVote(id, userProfile.id); showToast('🗳 Voto registrado');
+    };
+    window.hostKick = function (id) { if (mpState.isHost) doKick(id); };
+
+    function playersHTML() {
+      return mpState.players.map(p => {
+        const me = p.id === userProfile.id, v = mpState.votes[p.id], n = v ? v.size : 0;
+        const need = Math.floor(mpState.players.filter(x => x.id !== p.id).length / 2) + 1;
+        let btns = '';
+        if (!me && !p.isHost && p.id !== mpState.hostId) {
+          btns = `<button class="mini-btn" onclick="voteKick('${esc(p.id)}')">🗳 Votar expulsar${n ? ` (${n}/${need})` : ''}</button>`;
+          if (mpState.isHost) btns += `<button class="mini-btn danger" onclick="hostKick('${esc(p.id)}')">⛔ Expulsar</button>`;
+        }
+        const role = (p.isHost || p.id === mpState.hostId) ? '<span style="color:#fbbf24;">HOST</span>' : '<span style="color:#38bdf8;">JUGADOR</span>';
+        return `<div class="wr-player"><span><b>${esc(p.tag)}</b> <small style="color:#94a3b8;">${p.google ? '✔ Google' : ''}</small></span><span>${role}${btns}</span></div>`;
+      }).join('');
+    }
     function renderWaitingRoom() {
-      document.getElementById('mpPanel').classList.remove('show');
-      document.getElementById('waitingRoom').classList.add('show');
+      if (!mpState.inRoom) return;
+      const inGame = gameState !== 'lobby';
+      if (!inGame) { document.getElementById('mpPanel').classList.remove('show'); document.getElementById('waitingRoom').classList.add('show'); }
       document.getElementById('wrRoomTitle').textContent = mpState.roomName;
       document.getElementById('wrRoomCode').textContent = 'CÓDIGO: ' + mpState.roomCode;
-      document.getElementById('wrPlayersList').innerHTML = mpState.players.map(p => `
-        <div class="wr-player"><span><b>${p.tag}</b> <small style="color:#94a3b8;">(${p.email})</small></span><span style="color:${p.isHost ? '#fbbf24' : '#38bdf8'};">${p.isHost ? 'HOST' : 'JUGADOR'}</span></div>
-      `).join('');
+      const html = playersHTML();
+      document.getElementById('wrPlayersList').innerHTML = html;
+      document.getElementById('pausePlayers').innerHTML = html;
+      document.getElementById('closeRoomBtn').style.display = mpState.isHost ? 'inline-block' : 'none';
+      document.getElementById('pauseCloseRoomBtn').style.display = mpState.isHost ? 'inline-block' : 'none';
       const deployBtn = document.getElementById('deployBtn');
-      deployBtn.textContent = mpState.isHost ? '▶ INICIAR PARTIDA (HOST)' : '⏳ ESPERANDO AL HOST...';
-      deployBtn.disabled = !mpState.isHost;
+      if (!inGame) { deployBtn.textContent = mpState.isHost ? '▶ INICIAR PARTIDA (HOST)' : '⏳ ESPERANDO AL HOST...'; deployBtn.disabled = !mpState.isHost; }
     }
+    function syncSelectionUI() {
+      document.querySelectorAll('.map-card').forEach(x => x.classList.toggle('selected', x.dataset.map === selectedMap));
+      document.getElementById('diffNormalBtn').classList.toggle('selected', difficulty === 'normal');
+      document.getElementById('diffMaxBtn').classList.toggle('selected', difficulty === 'max');
+    }
+    let roomTickN = 0;
+    function roomTick() {
+      if (!mpState.inRoom) return;
+      roomTickN++;
+      if (mpState.isHost) {
+        if (roomTickN % 3 === 0) broadcastRoom();
+        const l = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]'); const r = l.find(x => x.code === mpState.roomCode);
+        if (r) { r.ts = Date.now(); r.map = selectedMap; localStorage.setItem('nxs_local_rooms', JSON.stringify(l)); }
+      } else if (mpState.hostId) {
+        if (Date.now() - mpState.lastHostMsg > 12000) { leaveRoomLocal('⚠ El host se desconectó'); return; }
+      } else if (Date.now() - mpState.joinedAt > 10000) { leaveRoomLocal('⚠ El host no responde'); return; }
+      if (roomTickN % 4 === 0 && isSupabaseOnline && supabaseClient) {
+        supabaseClient.rpc('latido_sala', { p_codigo: mpState.roomCode, p_jugadores: Math.max(1, mpState.players.length) }).then(() => {}, () => {});
+      }
+    }
+    setInterval(roomTick, 1000);
+    window.addEventListener('beforeunload', () => { if (mpState.inRoom) { try { sendMpMessage(mpState.isHost ? { type: 'room_closed' } : { type: 'leave' }); } catch (e) {} } });
 
     function addChatLog(txt) {
       const log = document.getElementById('wrChatLog');
@@ -990,9 +1369,20 @@
       return { id: d.id, mag: d.mag, reserve: d.res };
     }
 
+    function shade(hex, amt) {
+      const n = parseInt(hex.slice(1), 16); const cl = v => Math.max(0, Math.min(255, v));
+      return `rgb(${cl((n >> 16) + amt)},${cl(((n >> 8) & 255) + amt)},${cl((n & 255) + amt)})`;
+    }
     function drawWeaponModel(c, id, cx, cy, scale = 1) {
       c.save(); c.translate(cx, cy); c.scale(scale, scale);
-      const rect = (x, y, w, h, fill) => { c.fillStyle = fill; c.fillRect(x, y, w, h); };
+      c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
+      const rect = (x, y, w, h, fill) => {
+        const g = c.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, shade(fill, 38)); g.addColorStop(0.45, fill); g.addColorStop(1, shade(fill, -48));
+        c.fillStyle = g; c.fillRect(x, y, w, h);
+        c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x, y, w, Math.min(1.2, h));
+        c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x, y + h - 1, w, 1);
+      };
       switch (id) {
         case 'knife':
           rect(-20, -3, 14, 6, '#334155'); rect(-6, -6, 3, 12, '#94a3b8');
@@ -1040,6 +1430,40 @@
         case 'm79':
           rect(-32, -3, 18, 9, '#92400e'); rect(-14, -7, 36, 10, '#475569'); break;
       }
+      // --- detalles de modelado ---
+      c.shadowColor = 'transparent';
+      const ln = (x1, y1, x2, y2, col, w = 1) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+      const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+      const dk = 'rgba(0,0,0,0.42)';
+      if (id === 'm9' || id === 'glock18' || id === 'deagle') {
+        for (let i = 0; i < 4; i++) ln(2 + i * 2.5, -8, 2 + i * 2.5, -1, dk);
+        c.strokeStyle = dk; c.lineWidth = 1.4; c.beginPath(); c.arc(-1, 2, 4, 0, Math.PI); c.stroke();
+        c.fillStyle = '#0b1220'; c.fillRect(id === 'deagle' ? 18 : 14, -6, 2.5, 3);
+      } else if (id === 'magnum') {
+        dot(-7, -2, 5.5, '#94a3b8'); for (let a = 0; a < 3; a++) ln(-7 + Math.cos(a * 2.1) * 5, -2 + Math.sin(a * 2.1) * 5, -7, -2, dk);
+        c.fillStyle = '#0b1220'; c.fillRect(22, -6, 2.5, 3);
+      } else if (id === 'knife' || id === 'machete') {
+        ln(0, -1, id === 'knife' ? 22 : 26, id === 'knife' ? -1 : -2, 'rgba(0,0,0,0.25)', 1.3); ln(2, -4, id === 'knife' ? 24 : 28, id === 'knife' ? -3.5 : -6, 'rgba(255,255,255,0.7)', 1);
+      } else if (id === 'axe') {
+        ln(29, -12, 29, 11, 'rgba(255,255,255,0.65)', 1.4); for (let i = 0; i < 4; i++) ln(-28 + i * 3, -2, -28 + i * 3, 3, dk);
+      } else if (id === 'spas12') { for (let i = 0; i < 4; i++) ln(8 + i * 4, -1, 8 + i * 4, 3, dk); dot(33, -5, 1.4, '#0b1220');
+      } else if (id === 'sawedoff') { ln(-8, -3, 20, -3, dk, 1.2); dot(20, -3, 1.6, '#0b1220'); for (let i = 0; i < 3; i++) ln(-20 + i * 3, 0, -20 + i * 3, 7, dk);
+      } else if (id === 'aa12') { dot(-2, 10, 5, '#0f172a'); for (let a = 0; a < 6; a++) ln(-2, 10, -2 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, dk);
+      } else if (['m16a4', 'an94', 'ak47', 'scarh'].includes(id)) {
+        c.fillStyle = '#0b1220'; c.fillRect(-8, -5, 6, 2); c.fillRect(30, -8.5, 2, 3.5); ln(-10, -9, 4, -9, 'rgba(255,255,255,0.18)', 1);
+        if (id === 'ak47') { c.fillStyle = '#4a2c0e'; c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(-2, 14, 8, 17); c.lineTo(11, 13); c.quadraticCurveTo(4, 11, 4, 2); c.fill(); }
+        if (id === 'm16a4') { c.fillStyle = '#0f172a'; c.fillRect(-16, -11, 14, 3); }
+        if (id === 'scarh') for (let i = 0; i < 5; i++) ln(18 + i * 3, -5, 18 + i * 3, -2, dk);
+      } else if (id === 'mp5' || id === 'vector') {
+        c.fillStyle = '#0f172a'; c.fillRect(-6, -12, 9, 3); dot(-1.5, -10.5, 1.3, '#ef4444'); ln(-26, -3, -14, -3, dk);
+      } else if (id === 'p90') { for (let i = 0; i < 6; i++) c.fillRect(-14 + i * 5, -11.5, 2, 1.5);
+        dot(8, -3, 2, 'rgba(0,0,0,.35)');
+      } else if (id === 'mosin') { dot(6, -8, 3.2, '#38bdf8'); ln(-12, -10, 6, -10, 'rgba(255,255,255,.3)'); ln(-18, -2, 22, -2, 'rgba(0,0,0,.25)', 1);
+      } else if (id === 'barrett') { dot(8, -11.5, 3.6, '#38bdf8'); c.fillStyle = '#0b1220'; c.fillRect(38, -8, 2, 8); ln(-14, -14, 8, -14, 'rgba(255,255,255,.25)');
+      } else if (id === 'm249') { for (let i = 0; i < 6; i++) dot(-6 + i * 3.6, 12.5, 1.4, '#facc15'); c.fillStyle = '#0f172a'; c.fillRect(-12, -12, 18, 3);
+      } else if (id === 'minigun') { for (let i = 0; i < 3; i++) c.fillRect(8 + i * 10, -10, 2, 16); dot(34, -4, 5, 'rgba(0,0,0,.35)'); dot(34, -4, 2.2, '#0b1220');
+      } else if (id === 'flamethrower') { dot(31, -2, 3.2, 'rgba(249,115,22,.35)'); dot(31, -2, 1.7, '#f97316'); ln(-30, -7, -18, -7, 'rgba(255,255,255,.35)', 1.4);
+      } else if (id === 'm79') { c.fillStyle = '#0f172a'; c.fillRect(8, -11, 2, 4); for (let i = 0; i < 3; i++) ln(-30 + i * 4, -2, -30 + i * 4, 5, dk); dot(22, -2, 2.4, '#0b1220'); }
       c.restore();
     }
 
@@ -1049,11 +1473,13 @@
     const MAP_THEMES = {
       port:     { ground:'#181c23', grid:'rgba(255,255,255,0.03)', stripe:'rgba(234,179,8,0.22)', ambient:'rgba(6,10,18,0.62)', wall:'#272c35' },
       hospital: { ground:'#1a1f1c', grid:'rgba(163,230,53,0.035)', stripe:'rgba(245,158,11,0.25)', ambient:'rgba(8,16,10,0.58)', wall:'#2c352d' },
-      forest:   { ground:'#161e15', grid:'rgba(255,255,255,0.02)', stripe:'rgba(120,113,108,0.18)', ambient:'rgba(5,12,7,0.64)', wall:'#292524' }
+      forest:   { ground:'#161e15', grid:'rgba(255,255,255,0.02)', stripe:'rgba(120,113,108,0.18)', ambient:'rgba(5,12,7,0.64)', wall:'#292524' },
+      dark:     { ground:'#10131a', grid:'rgba(255,255,255,0.025)', stripe:'rgba(234,179,8,0.12)', ambient:'rgba(0,0,0,0.5)', wall:'#1c212b' }
     };
     let obstacles = [];
 
     function generateMap(mapId) {
+      if (mapId === 'dark') mapId = 'port';
       if (mapId === 'port') {
         obstacles = [
           { x:400, y:340, w:195, h:78, zH:64, type:'container', color:'#991b1b', top:'#b91c1c' },
@@ -1097,7 +1523,8 @@
       const cfgs = [
         { id:'previewPort', bg:'#181c23', items:[['#b91c1c',20,16,52,20],['#1d4ed8',140,14,52,20],['#4d7c0f',130,46,52,18],['#92400e',34,44,20,20]] },
         { id:'previewHospital', bg:'#1a1f1c', items:[['#4d7c0f',18,12,48,24],['#f8fafc',88,26,42,18],['#dc2626',104,30,10,10],['#71717a',152,44,44,12]] },
-        { id:'previewForest', bg:'#161e15', items:[['#166534',24,14,22,22],['#166534',164,14,22,22],['#a8a29e',84,24,52,12],['#4d7c0f',78,46,64,18]] }
+        { id:'previewForest', bg:'#161e15', items:[['#166534',24,14,22,22],['#166534',164,14,22,22],['#a8a29e',84,24,52,12],['#4d7c0f',78,46,64,18]] },
+        { id:'previewDark', bg:'#07090d', items:[['#334155',30,18,50,20],['#1e293b',130,16,50,20],['#fde68a',100,40,6,6],['#1e293b',90,48,40,16]] }
       ];
       for (const cfg of cfgs) {
         const c = document.getElementById(cfg.id).getContext('2d');
@@ -1138,6 +1565,7 @@
       zombies = []; boss = null; bossProjectiles = []; bullets = []; particles = []; decals = [];
       shells = []; toxicPuddles = []; airDrops = []; groundWeapons = []; pickups = []; planes = [];
       wave = 1; kills = 0; periodicDropTimer = 34; heartbeatTimer = 0; nearbySwapTarget = null;
+      sessionOpen = true; sess.revives = 0; sess.heals = 0; sess.gives = 0; flashlightOn = false; takenSup.clear(); floaters = []; ripples = [];
       selectedBot = null; lastHudWeaponId = null;
       document.getElementById('bossBarWrap').classList.remove('show');
       document.getElementById('botContextMenu').classList.remove('show');
@@ -1161,7 +1589,7 @@
       bots = [];
       const shouldSpawnBots = (gameMode === 'solo') || (gameMode === 'multiplayer' && mpState.fillBots && mpState.isHost);
       if (shouldSpawnBots) {
-        const botCount = gameMode === 'solo' ? 3 : Math.max(0, 4 - mpState.players.length);
+        const botCount = gameMode === 'solo' ? 3 : Math.min(3, Math.max(0, 4 - mpState.players.length));
         const defs = [
           { name:'GHOST', color:'#38bdf8', w1:'m16a4', w2:'m9' },
           { name:'VIPER', color:'#f59e0b', w1:'spas12', w2:'deagle' },
@@ -1227,7 +1655,7 @@
 
     function startWave(num, isInitial = false) {
       wave = num;
-      zombiesToSpawn = 9 + num * 5;
+      zombiesToSpawn = Math.round((9 + num * 5) * (difficulty === 'max' ? 1.3 : 1));
       spawnTimer = isInitial ? 3.2 : 1.4;
       waveDelayTimer = 0;
 
@@ -1288,9 +1716,10 @@
         bloater: { hp:125*sc, spd:72, r:22, dmg:14, col:'#c2410c', skin:'#fb923c', zH:34 }
       }[type];
 
+      const dm = difficulty === 'max' ? { hp: 1.45, sp: 1.15, dm: 1.25 } : { hp: 1, sp: 1, dm: 1 };
       zombies.push({
-        x, y, vx: 0, vy: 0, type, hp: cfg.hp, maxHp: cfg.hp, speed: cfg.spd,
-        radius: cfg.r, damage: cfg.dmg, color: cfg.col, skin: cfg.skin, zH: cfg.zH,
+        x, y, vx: 0, vy: 0, type, hp: cfg.hp * dm.hp, maxHp: cfg.hp * dm.hp, speed: cfg.spd * dm.sp,
+        radius: cfg.r, damage: cfg.dmg * dm.dm, color: cfg.col, skin: cfg.skin, zH: cfg.zH,
         angle: 0, attackCd: 0, hitFlash: 0, burnT: 0, burnTick: 0, stunT: 0,
         wobble: Math.random() * 6, puddleT: 1.5,
         // Special states
@@ -1413,7 +1842,7 @@
     function dropCurrentWeapon() {
       const w = getActiveWeapon();
       if (w.id === 'knife' && player.activeSlot === 2) return; // Base knife cannot be dropped
-      groundWeapons.push({
+      addGround({
         x: player.x + Math.cos(player.angle) * 24, y: player.y + Math.sin(player.angle) * 24,
         vx: Math.cos(player.angle) * 180, vy: Math.sin(player.angle) * 180, weapon: { ...w }
       });
@@ -1431,7 +1860,7 @@
       player.activeSlot = slot;
       player.reloading = false;
       if (oldWep && oldWep.id !== 'knife') {
-        groundWeapons.push({
+        addGround({
           x: player.x + (Math.random() - 0.5) * 22, y: player.y + (Math.random() - 0.5) * 22,
           vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, weapon: oldWep
         });
@@ -1442,6 +1871,9 @@
       if (player.downed || player.pinnedBy) return;
       if (!nearbySwapTarget) return;
       const newWep = { ...nearbySwapTarget.weapon };
+      const tRef = nearbySwapTarget.ref;
+      if (tRef.id) takenSup.add(tRef.id);
+      if (gameMode === 'multiplayer' && !mpState.isHost && tRef.id) sendMpMessage({ type: nearbySwapTarget.source === 'drop' ? 'drop_take' : 'gw_take', id: tRef.id });
       if (nearbySwapTarget.source === 'drop') nearbySwapTarget.ref.weapon = null;
       else { const idx = groundWeapons.indexOf(nearbySwapTarget.ref); if (idx !== -1) groundWeapons.splice(idx, 1); }
       equipWeaponToSlot(newWep);
@@ -1486,7 +1918,8 @@
     }
 
     function damageZombie(z, dmg, kbX, kbY, isFire) {
-      z.hp -= dmg; z.hitFlash = 0.1; z.vx += kbX * (z === boss ? 0.15 : 1); z.vy += kbY * (z === boss ? 0.15 : 1);
+      z.hp -= dmg; z.hitFlash = 0.1;
+      if (floaters.length < 40 && !isFire) addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), '#fde047'); z.vx += kbX * (z === boss ? 0.15 : 1); z.vy += kbY * (z === boss ? 0.15 : 1);
       if (isFire && z !== boss) z.burnT = 3.0;
       else { sfx.playHit(); spawnBlood(z.x, z.y, 4, z.type === 'toxic' ? '#84cc16' : '#dc2626'); }
     }
@@ -1522,7 +1955,7 @@
     }
 
     function triggerGameOver(cause) {
-      gameState = 'gameover';
+      gameState = 'gameover'; commitSession();
       const b = document.getElementById('deathCauseBanner');
       if (cause === 'infection') { b.textContent = '☣ MUERTO POR INFECCIÓN TÓXICA'; b.className = 'death-cause infection'; }
       else { b.textContent = '☠ ESCUADRÓN ELIMINADO'; b.className = 'death-cause hp'; }
@@ -1543,7 +1976,7 @@
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) document.getElementById('alertBanner').classList.remove('show'); }
 
       // Check Total Squad Wipe
-      if (player.downed && bots.every(b => b.downed)) { triggerGameOver('hp'); return; }
+      if (player.downed && bots.every(b => b.downed) && Object.values(mpState.remoteStates).every(r => r.downed)) { triggerGameOver('hp'); return; }
 
       // Player Bleedout if Downed
       if (player.downed) {
@@ -1595,8 +2028,10 @@
       // Hold E to Revive Downed Bot
       if (keys['KeyE'] && !player.downed && !player.pinnedBy && (!player.channel || player.channel.type === 'revive')) {
         const downedBot = bots.find(b => b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 75);
-        if (downedBot) {
-          if (!player.channel) player.channel = { type: 'revive', target: downedBot, timer: 2.5, total: 2.5, label: `REVIVIENDO A ${downedBot.name}...` };
+        let dt0 = downedBot ? { kind: 'bot', id: downedBot.id, name: downedBot.name } : null;
+        if (!dt0) for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs.downed && Math.hypot(rs.x - player.x, rs.y - player.y) < 75) { dt0 = { kind: 'remote', id: rid, name: rs.tag || 'ALIADO' }; break; } }
+        if (dt0) {
+          if (!player.channel) player.channel = { type: 'revive', target: dt0, timer: 2.5, total: 2.5, label: `REVIVIENDO A ${dt0.name}...` };
         } else if (player.channel && player.channel.type === 'revive') {
           player.channel = null;
         }
@@ -1613,7 +2048,7 @@
             const ch = player.channel; player.channel = null;
             if (ch.type === 'medkit') { player.medkits--; player.hp = Math.min(player.maxHp, player.hp + 75); sfx.playPickup(); pushFeed('🩹 Curado (+75 HP)'); }
             else if (ch.type === 'vaccine') { player.antivirals--; player.infection = 0; player.infectionRate = 0; sfx.playPickup(); pushFeed('💉 Vacuna aplicada (0% Infección)'); }
-            else if (ch.type === 'revive' && ch.target) { ch.target.downed = false; ch.target.hp = Math.round(ch.target.maxHp * 0.75); ch.target.bleedTimer = 35; sfx.playPickup(); pushFeed(`✚ Reviviste a ${ch.target.name}`); }
+            else if ((ch.type === 'revive' || ch.type === 'healally') && ch.target) { finishAllyAction(ch); }
           }
         }
       }
@@ -1646,7 +2081,7 @@
       document.getElementById('pinnedOverlay').classList.toggle('show', !!player.pinnedBy);
 
       // Update Independent Bots
-      updateBots(dt);
+      if (!isGuest()) updateBots(dt);
 
       // Update Air Drops, Planes, Ground Weapons, Pickups
       for (let i = planes.length - 1; i >= 0; i--) {
@@ -1658,14 +2093,14 @@
         if (!d.landed) {
           d.altitude -= 145 * dt;
           if (d.altitude <= 0) { d.altitude = 0; d.landed = true; camera.shake = Math.min(8, camera.shake + 3); sfx.playCrateLand(); }
-        } else if (!d.suppliesTaken && Math.hypot(d.x - player.x, d.y - player.y) < 62) {
-          d.suppliesTaken = true; sfx.playPickup();
+        } else if (!d.suppliesTaken && !(d.id && takenSup.has(d.id + 's')) && Math.hypot(d.x - player.x, d.y - player.y) < 62) {
+          d.suppliesTaken = true; if (d.id) { takenSup.add(d.id + 's'); if (isGuest()) sendMpMessage({ type: 'supply_take', id: d.id }); } sfx.playPickup();
           if (d.bonus === 'elite') { player.medkits++; player.antivirals++; pushFeed('🎁 Suministro Élite: +1 Botiquín +1 Vacuna'); }
           else if (d.bonus === 'antiviral') { player.antivirals++; pushFeed('💉 +1 Vacuna'); }
           else { player.medkits++; pushFeed('🩹 +1 Botiquín'); }
         }
       }
-      periodicDropTimer -= dt;
+      if (!isGuest()) periodicDropTimer -= dt; else periodicDropTimer = 99;
       if (periodicDropTimer <= 0) { periodicDropTimer = 38; if (airDrops.filter(d => d.weapon).length < 2) spawnAirDrop(false, false, false); }
 
       for (const gw of groundWeapons) {
@@ -1676,14 +2111,15 @@
 
       // Nearby Weapon Swap Preview
       nearbySwapTarget = null; let bestD = 76;
-      for (const d of airDrops) if (d.landed && d.weapon) { const dist = Math.hypot(d.x - player.x, d.y - player.y); if (dist < bestD) { bestD = dist; nearbySwapTarget = { source: 'drop', ref: d, weapon: d.weapon }; } }
-      for (const gw of groundWeapons) { const dist = Math.hypot(gw.x - player.x, gw.y - player.y); if (dist < bestD) { bestD = dist; nearbySwapTarget = { source: 'ground', ref: gw, weapon: gw.weapon }; } }
+      for (const d of airDrops) if (d.landed && d.weapon && !(d.id && takenSup.has(d.id))) { const dist = Math.hypot(d.x - player.x, d.y - player.y); if (dist < bestD) { bestD = dist; nearbySwapTarget = { source: 'drop', ref: d, weapon: d.weapon }; } }
+      for (const gw of groundWeapons) { if (gw.id && takenSup.has(gw.id)) continue; const dist = Math.hypot(gw.x - player.x, gw.y - player.y); if (dist < bestD) { bestD = dist; nearbySwapTarget = { source: 'ground', ref: gw, weapon: gw.weapon }; } }
       updateSwapPreviewCard();
 
       // Pickups
       for (let i = pickups.length - 1; i >= 0; i--) {
         const pk = pickups[i]; pk.life -= dt;
-        if (!player.downed && Math.hypot(pk.x - player.x, pk.y - player.y) < 34) {
+        if (!player.downed && !(pk.id && takenSup.has(pk.id)) && Math.hypot(pk.x - player.x, pk.y - player.y) < 34) {
+          if (pk.id) { takenSup.add(pk.id); if (isGuest()) sendMpMessage({ type: 'pk_take', id: pk.id }); }
           sfx.playPickup();
           if (pk.type === 'ammo') {
             const w1 = player.slots[1] || player.slots[2];
@@ -1759,6 +2195,11 @@
         s.life -= dt; if (s.life <= 0) shells.splice(i, 1);
       }
 
+      for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.y -= 34 * dt; f.life -= dt; if (f.life <= 0) floaters.splice(i, 1); }
+      for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; if (r.t > 0.7) ripples.splice(i, 1); }
+      achTimer -= dt; if (achTimer <= 0) { achTimer = 1.5; checkAchievements(); }
+      updateFlashHint();
+
       // Multiplayer Sync
       if (gameMode === 'multiplayer') {
         mpState.syncTimer -= dt;
@@ -1766,9 +2207,9 @@
           mpState.syncTimer = 0.06;
           sendMpMessage({
             type: 'player_state',
-            state: { x: player.x, y: player.y, angle: player.angle, hp: player.hp, maxHp: player.maxHp, downed: player.downed, weaponId: getActiveWeapon().id, tag: userProfile.tag }
+            state: { x: player.x, y: player.y, angle: player.angle, hp: player.hp, maxHp: player.maxHp, downed: player.downed, weaponId: getActiveWeapon().id, tag: userProfile.tag, look: userProfile.look, muzzle: player.muzzleFlash > 0 }
           });
-          if (mpState.isHost) sendMpMessage({ type: 'zombies_sync', zombies, wave, boss });
+          if (mpState.isHost) { sendMpMessage({ type: 'zombies_sync', zombies, wave, boss }); mpState.worldTimer = (mpState.worldTimer || 0) + 1; if (mpState.worldTimer % 2 === 0) sendMpMessage(packWorld()); }
         }
       }
 
@@ -2194,28 +2635,37 @@
     };
 
     document.getElementById('bcmCloseBtn').onclick = () => { selectedBot = null; document.getElementById('botContextMenu').classList.remove('show'); };
+    function closeBotMenu() { document.getElementById('botContextMenu').classList.remove('show'); }
     document.getElementById('bcmGiveBtn').onclick = () => {
       if (!selectedBot || player.downed) return;
       const myW = getActiveWeapon();
       if (myW.id === 'knife') { pushFeed('⚠ No puedes dar el cuchillo base'); return; }
-      const slot = WEAPONS[myW.id].slot;
-      const oldBotW = selectedBot.slots[slot];
-      selectedBot.slots[slot] = { ...myW };
+      const slot = WEAPONS[myW.id].slot, b = selectedBot, giving = { ...myW };
+      if (isGuest()) sendMpMessage({ type: 'bot_give', botId: b.id, slot, weapon: giving });
+      else { const old = b.slots[slot]; if (old) groundWeapons.push({ x: b.x, y: b.y, vx: 0, vy: 0, weapon: old }); }
+      b.slots[slot] = giving;
       if (slot === 1) { player.slots[1] = null; player.activeSlot = 2; } else player.slots[2] = makeWeaponObj('knife');
-      if (oldBotW) groundWeapons.push({ x: selectedBot.x, y: selectedBot.y, vx: 0, vy: 0, weapon: oldBotW });
-      sfx.playPickup(); pushFeed(`🎁 Diste ${WEAPONS[myW.id].name} a ${selectedBot.name}`);
-      document.getElementById('botContextMenu').classList.remove('show'); updateHUD();
+      sess.gives++; addFloater(b.x, b.y - 46, '🎁', '#fbbf24'); ripple(b.x, b.y, '#fbbf24');
+      sfx.playPickup(); pushFeed(`🎁 Diste ${WEAPONS[myW.id].name} a ${b.name}`);
+      closeBotMenu(); updateHUD();
     };
     document.getElementById('bcmSwapBtn').onclick = () => {
       if (!selectedBot || player.downed) return;
-      const myW = getActiveWeapon();
-      const slot = WEAPONS[myW.id].slot;
-      const botW = selectedBot.slots[slot];
+      const myW = getActiveWeapon(), slot = WEAPONS[myW.id].slot, b = selectedBot, botW = b.slots[slot];
       if (!botW) return;
-      selectedBot.slots[slot] = { ...myW };
-      player.slots[slot] = { ...botW };
-      sfx.playPickup(); pushFeed(`🔄 Intercambiaste arma con ${selectedBot.name}: ${WEAPONS[botW.id].name}`);
-      document.getElementById('botContextMenu').classList.remove('show'); updateHUD();
+      if (isGuest()) sendMpMessage({ type: 'bot_swap', botId: b.id, slot, weapon: { ...myW } });
+      b.slots[slot] = { ...myW }; player.slots[slot] = { ...botW };
+      addFloater(b.x, b.y - 46, '🔄', '#38bdf8'); ripple(b.x, b.y, '#38bdf8');
+      sfx.playPickup(); pushFeed(`🔄 Intercambiaste arma con ${b.name}: ${WEAPONS[botW.id].name}`);
+      closeBotMenu(); updateHUD();
+    };
+    document.getElementById('bcmHealBtn').onclick = () => {
+      if (!selectedBot || player.downed || player.channel) return;
+      if (player.medkits <= 0) { pushFeed('⚠ No tienes botiquines'); return; }
+      if (selectedBot.downed) { pushFeed('⚠ Está abatido: mantén [E] para revivirlo'); return; }
+      if (selectedBot.hp >= selectedBot.maxHp) { pushFeed('✔ Está en perfecto estado'); return; }
+      player.channel = { type: 'healally', target: { kind: 'bot', id: selectedBot.id, name: selectedBot.name }, timer: 2.5, total: 2.5, label: `CURANDO A ${selectedBot.name}...` };
+      closeBotMenu();
     };
 
     /*************************************************************************
@@ -2294,16 +2744,44 @@
 
       ctx.restore();
 
+      // flotantes y ondas
+      ctx.save();
+      ctx.translate(Math.round(canvas.width / 2 - camera.x), Math.round(canvas.height / 2 - camera.y));
+      for (const r of ripples) { ctx.globalAlpha = 1 - r.t / 0.7; ctx.strokeStyle = r.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(r.x, r.y, 10 + r.t * 70, 5 + r.t * 35, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.textAlign = 'center'; ctx.font = 'bold 13px Chakra Petch';
+      for (const f of floaters) { ctx.globalAlpha = Math.min(1, f.life * 2); ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x + 1, f.y + 1); ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y); }
+      ctx.restore(); ctx.globalAlpha = 1;
+
       if (player && gameState !== 'lobby') {
         const px = player.x - camera.x + canvas.width / 2, py = player.y - 16 - camera.y + canvas.height / 2;
-        const g = ctx.createRadialGradient(px, py, 95, px, py, Math.max(canvas.width, canvas.height) * 0.72);
-        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, theme.ambient);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 440, player.angle - 0.36, player.angle + 0.36); ctx.closePath();
-        const beam = ctx.createRadialGradient(px, py, 20, px, py, 440);
-        beam.addColorStop(0, 'rgba(255,248,220,0.16)'); beam.addColorStop(1, 'rgba(255,248,220,0)');
-        ctx.fillStyle = beam; ctx.fill();
+        if (darkMode()) {
+          if (darkCv.width !== canvas.width || darkCv.height !== canvas.height) { darkCv.width = canvas.width; darkCv.height = canvas.height; }
+          const d = darkCv.getContext('2d');
+          d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, darkCv.width, darkCv.height);
+          d.fillStyle = 'rgba(0,0,0,0.955)'; d.fillRect(0, 0, darkCv.width, darkCv.height);
+          d.globalCompositeOperation = 'destination-out';
+          const halo = d.createRadialGradient(px, py, 8, px, py, 85);
+          halo.addColorStop(0, 'rgba(0,0,0,0.85)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+          d.fillStyle = halo; d.beginPath(); d.arc(px, py, 85, 0, Math.PI * 2); d.fill();
+          if (flashlightOn && !player.downed) {
+            const flick = 1 - (player.infection > 60 ? Math.random() * 0.25 : 0);
+            const cone = d.createRadialGradient(px, py, 20, px, py, 480);
+            cone.addColorStop(0, `rgba(0,0,0,${flick})`); cone.addColorStop(0.7, `rgba(0,0,0,${0.7 * flick})`); cone.addColorStop(1, 'rgba(0,0,0,0)');
+            d.fillStyle = cone; d.beginPath(); d.moveTo(px, py); d.arc(px, py, 480, player.angle - 0.42, player.angle + 0.42); d.closePath(); d.fill();
+          }
+          if (player.muzzleFlash > 0) { const mf = d.createRadialGradient(px, py, 5, px, py, 190); mf.addColorStop(0, 'rgba(0,0,0,0.9)'); mf.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = mf; d.beginPath(); d.arc(px, py, 190, 0, Math.PI * 2); d.fill(); }
+          ctx.drawImage(darkCv, 0, 0);
+          if (flashlightOn && !player.downed) {
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 480, player.angle - 0.42, player.angle + 0.42); ctx.closePath();
+            const beam = ctx.createRadialGradient(px, py, 20, px, py, 480);
+            beam.addColorStop(0, 'rgba(255,248,220,0.20)'); beam.addColorStop(1, 'rgba(255,248,220,0)');
+            ctx.fillStyle = beam; ctx.fill();
+          }
+        } else {
+          const g = ctx.createRadialGradient(px, py, 95, px, py, Math.max(canvas.width, canvas.height) * 0.72);
+          g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, theme.ambient);
+          ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
         drawMinimap();
       }
     }
@@ -2371,38 +2849,103 @@
       ctx.fillText(ch.label, x, y - 66);
     }
 
+    const animMap = {};
+    function phaseOf(id, x, y) {
+      const a = animMap[id] || (animMap[id] = { x, y, p: 0 });
+      a.p += Math.min(40, Math.hypot(x - a.x, y - a.y)) * 0.11; a.x = x; a.y = y;
+      return a.p;
+    }
+    const DEFAULT_LOOK = { body: '#0ea5e9', head: '#e2e8f0', hat: 'none', hatColor: '#dc2626' };
+
+    // Personaje humano animado: caminar, respiración, retroceso de arma, golpe cuerpo a cuerpo
+    function drawHuman(c, x, y, ang, look, wid, o = {}) {
+      look = look || DEFAULT_LOOK;
+      const TAU = Math.PI * 2, t = performance.now() / 1000;
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(x, y + 6, 16, 8, 0, 0, TAU); c.fill();
+      if (o.downed) {
+        c.fillStyle = shade(look.body, -60); c.beginPath(); c.ellipse(x, y - 4, 17, 10, 0.2, 0, TAU); c.fill();
+        c.fillStyle = look.head; c.beginPath(); c.arc(x + 14, y - 6, 8, 0, TAU); c.fill();
+        c.fillStyle = '#ef4444'; c.globalAlpha = 0.5 + Math.sin(t * 5) * 0.4; c.beginPath(); c.arc(x - 6, y - 4, 5, 0, TAU); c.fill(); c.globalAlpha = 1;
+      } else {
+        const ph = o.phase || 0, moving = Math.abs(Math.sin(ph)) > 0.001;
+        const bob = Math.abs(Math.sin(ph)) * 2.2 + Math.sin(t * 2.2 + x) * 0.5;
+        const sw = Math.sin(ph) * 5;
+        c.fillStyle = '#1e293b';
+        c.beginPath(); c.ellipse(x - 5, y + 2 + sw * 0.4, 4, 6.5, 0, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(x + 5, y + 2 - sw * 0.4, 4, 6.5, 0, 0, TAU); c.fill();
+        // torso
+        const tg = c.createRadialGradient(x - 4, y - 18 - bob, 2, x, y - 14 - bob, 16);
+        tg.addColorStop(0, shade(look.body, 45)); tg.addColorStop(1, shade(look.body, -35));
+        c.fillStyle = tg; c.beginPath(); c.arc(x, y - 14 - bob, 14.5, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.6; c.stroke();
+        // arma en mano
+        const def = WEAPONS[wid];
+        c.save(); c.translate(x, y - 16 - bob); c.rotate(ang);
+        if (Math.cos(ang) < 0) c.scale(1, -1);
+        if (o.swing > 0) c.rotate(Math.sin(o.swing * 13) * 0.9);
+        const rec = o.muzzle ? -3 : 0;
+        if (def) {
+          drawWeaponModel(c, wid, 14 + rec, 1, 0.64);
+          if (o.muzzle && !def.isFlame) {
+            const mx = 14 + (def.len + 6) * 0.68;
+            const g = c.createRadialGradient(mx, 0, 1, mx, 0, 13); g.addColorStop(0, 'rgba(254,240,138,1)'); g.addColorStop(1, 'rgba(249,115,22,0)');
+            c.fillStyle = g; c.beginPath(); c.arc(mx, 0, 13, 0, TAU); c.fill();
+          }
+        }
+        c.fillStyle = look.head; c.beginPath(); c.arc(9, 5, 3.2, 0, TAU); c.fill(); c.beginPath(); c.arc(9, -5, 3.2, 0, TAU); c.fill(); // manos
+        c.restore();
+        // cabeza
+        const hy = y - 26 - bob;
+        c.fillStyle = look.head; c.beginPath(); c.arc(x, hy, 10, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1; c.stroke();
+        const hc = look.hatColor || '#dc2626';
+        if (look.hat === 'cap') {
+          c.fillStyle = hc; c.beginPath(); c.arc(x, hy - 1, 10.5, Math.PI, 0); c.fill();
+          c.fillRect(x + Math.cos(ang) * 6 - 5, hy - 2 + Math.sin(ang) * 3, 10, 3);
+        } else if (look.hat === 'helmet') {
+          c.fillStyle = hc; c.beginPath(); c.arc(x, hy - 1, 11.5, Math.PI, 0); c.fill();
+          c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x - 11, hy - 2, 22, 2.5);
+        } else if (look.hat === 'bandana') {
+          c.fillStyle = hc; c.fillRect(x - 10, hy - 6, 20, 4.5);
+          c.beginPath(); c.moveTo(x - 10, hy - 4); c.lineTo(x - 17, hy - 1); c.lineTo(x - 10, hy - 1); c.fill();
+        } else if (look.hat === 'hood') {
+          c.fillStyle = hc; c.beginPath(); c.arc(x, hy, 11.5, Math.PI * 0.85, Math.PI * 2.15); c.fill();
+        } else {
+          c.fillStyle = '#1f2937'; c.beginPath(); c.arc(x, hy - 2, 9, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+        }
+        c.fillStyle = '#111827'; c.beginPath(); c.arc(x + Math.cos(ang) * 5, hy + 1 + Math.sin(ang) * 3, 1.7, 0, TAU); c.fill();
+      }
+      if (o.hp !== undefined && o.maxHp && o.hp < o.maxHp && !o.downed) {
+        c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillRect(x - 16, y - 54, 32, 4);
+        c.fillStyle = o.hp / o.maxHp > 0.4 ? '#22c55e' : '#ef4444'; c.fillRect(x - 16, y - 54, 32 * Math.max(0, o.hp / o.maxHp), 4);
+      }
+      if (o.tag) { c.fillStyle = o.tagColor || '#fff'; c.font = 'bold 10px Chakra Petch'; c.textAlign = 'center'; c.fillText(o.tag, x, y - (o.downed ? 24 : 44)); }
+    }
+
     function drawBot(b) {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 6, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
-      if (hoveredBot === b || selectedBot === b) {
-        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - 12, 24, 0, Math.PI * 2); ctx.stroke();
+      const ph = phaseOf(b.id, b.x, b.y);
+      if ((hoveredBot && hoveredBot.id === b.id) || (selectedBot && selectedBot.id === b.id)) {
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - 12, 24 + Math.sin(performance.now() / 160) * 1.5, 0, Math.PI * 2); ctx.stroke();
       }
+      const w = b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : 'm9';
+      drawHuman(ctx, b.x, b.y, b.angle || 0, { body: '#334155', head: '#e2e8f0', hat: 'helmet', hatColor: b.color }, w,
+        { phase: ph, downed: b.downed, muzzle: b.muzzle > 0, tag: b.name, tagColor: b.color, hp: b.hp, maxHp: b.maxHp });
       if (b.downed) {
-        ctx.fillStyle = '#475569'; ctx.beginPath(); ctx.arc(b.x, b.y - 6, 14, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-        ctx.fillText(`✚ MANTÉN [E] (${Math.ceil(b.bleedTimer)}s)`, b.x, b.y - 26);
-        return;
+        ctx.fillText(`✚ MANTÉN [E] (${Math.ceil(b.bleedTimer)}s)`, b.x, b.y - 38);
       }
-      ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.arc(b.x, b.y - 14, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(b.x, b.y - 16); ctx.rotate(b.angle);
-      ctx.fillStyle = '#64748b'; ctx.fillRect(6, -3, 24, 5);
-      if (b.muzzle > 0) { ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(32, 0, 8, 0, Math.PI * 2); ctx.fill(); }
-      ctx.restore();
-      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(b.x, b.y - 24, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(b.x, b.y - 26, 10, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = b.color; ctx.font = 'bold 10px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(b.name, b.x, b.y - 44);
       if (b.channel) drawChannelBar(b.x, b.y, b.channel);
     }
 
     function drawRemotePlayer(rs) {
-      ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(rs.x, rs.y - 14, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(rs.x, rs.y - 24, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-      ctx.fillText(rs.tag || 'ALIADO', rs.x, rs.y - 42);
+      const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
+      drawHuman(ctx, rs.x, rs.y, rs.angle || 0, rs.look, rs.weaponId || 'knife',
+        { phase: ph, downed: rs.downed, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: '#38bdf8', hp: rs.hp, maxHp: rs.maxHp });
+      if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
 
     function drawPlayer() {
       const def = WEAPONS[getActiveWeapon().id];
-      ctx.fillStyle = 'rgba(0,0,0,0.48)'; ctx.beginPath(); ctx.ellipse(player.x, player.y + 6, 17, 9, 0, 0, Math.PI * 2); ctx.fill();
       if (player.shoveAnim > 0) {
         ctx.strokeStyle = `rgba(56,189,248,${player.shoveAnim * 4})`; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 52, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
@@ -2411,15 +2954,9 @@
         ctx.strokeStyle = `rgba(226,232,240,${player.meleeAnim * 3.5})`; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 42, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
       }
-      ctx.fillStyle = player.downed ? '#7f1d1d' : '#1d4ed8';
-      ctx.beginPath(); ctx.arc(player.x, player.y - (player.downed ? 6 : 14), 15, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(player.x, player.y - (player.downed ? 8 : 16)); ctx.rotate(player.angle);
-      ctx.fillStyle = def.color; ctx.fillRect(6, -3, def.len, 6);
-      if (player.muzzleFlash > 0 && !def.isFlame) { ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(def.len + 12, 0, 10, 0, Math.PI * 2); ctx.fill(); }
-      ctx.restore();
-      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(player.x, player.y - (player.downed ? 12 : 24), 10.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Chakra Petch'; ctx.textAlign = 'center';
-      ctx.fillText(userProfile.tag, player.x, player.y - 44);
+      const hurt = player.hurtTimer > 0;
+      drawHuman(ctx, player.x, player.y, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
+        { phase: phaseOf('me', player.x, player.y), downed: player.downed, muzzle: player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: '#fff' });
       if (player.channel) drawChannelBar(player.x, player.y, player.channel);
     }
 
@@ -2456,8 +2993,9 @@
         if (e.code === 'KeyR') startReload();
         if (e.code === 'KeyE') interactTapE();
         if (e.code === 'KeyG') dropCurrentWeapon();
+        if (e.code === 'KeyF') toggleFlashlight();
         if (e.code === 'Space' || e.code === 'KeyV') { e.preventDefault(); if (player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle); }
-        if (e.code === 'KeyH' || e.code === 'Digit3') startChannel('medkit');
+        if (e.code === 'KeyH' || e.code === 'Digit3') healKey();
         if (e.code === 'KeyQ' || e.code === 'Digit4') startChannel('vaccine');
         if (e.code === 'KeyT') { e.preventDefault(); const cb = document.getElementById('inGameChatBox'); cb.classList.add('show'); document.getElementById('inGameChatInput').focus(); }
         if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
@@ -2483,6 +3021,7 @@
     }
 
     function returnToLobby() {
+      commitSession();
       gameState = 'lobby';
       document.getElementById('pauseScreen').classList.add('hidden');
       document.getElementById('gameOverScreen').classList.add('hidden');
@@ -2520,15 +3059,12 @@
     };
     document.querySelectorAll('.map-card').forEach(c => c.onclick = () => {
       document.querySelectorAll('.map-card').forEach(x => x.classList.remove('selected'));
-      c.classList.add('selected'); selectedMap = c.dataset.map; generateMap(selectedMap);
+      c.classList.add('selected'); selectedMap = c.dataset.map; generateMap(selectedMap); if (mpState.inRoom && mpState.isHost) broadcastRoom();
     });
 
     document.getElementById('createRoomBtn').onclick = createHostRoom;
     document.getElementById('joinByCodeBtn').onclick = () => joinRoom(document.getElementById('joinCodeInput').value);
-    document.getElementById('leaveRoomBtn').onclick = () => {
-      mpState.inRoom = false; document.getElementById('waitingRoom').classList.remove('show');
-      document.getElementById('mpPanel').classList.add('show');
-    };
+    document.getElementById('leaveRoomBtn').onclick = leaveRoom;
     document.getElementById('wrSendChatBtn').onclick = () => {
       const inp = document.getElementById('wrChatInput'); const txt = inp.value.trim();
       if (!txt) return;
@@ -2538,7 +3074,7 @@
     };
     document.getElementById('deployBtn').onclick = () => {
       if (gameMode === 'multiplayer' && mpState.inRoom && mpState.isHost) {
-        sendMpMessage({ type: 'start_game', map: selectedMap, fillBots: mpState.fillBots });
+        hostStartGame();
       }
       startGameSession();
     };
@@ -2555,21 +3091,13 @@
       const e = document.getElementById('quickEmailInput').value.trim();
       if (t) userProfile.tag = t;
       if (e) userProfile.email = e;
-      saveProfile(); upsertPlayerDB();
+      saveProfile(); saveCloud();
       document.getElementById('gmailModal').classList.add('hidden');
     };
     document.getElementById('oauthGoogleBtn').onclick = async () => {
-      if (!isSupabaseOnline || !supabaseClient) { showAlert('Configura primero Supabase DB o usa el ingreso rápido con Gmail', 3); return; }
-      await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
-    };
-
-    document.getElementById('openDbModalBtn').onclick = () => document.getElementById('dbModal').classList.remove('hidden');
-    document.getElementById('closeDbModalBtn').onclick = () => document.getElementById('dbModal').classList.add('hidden');
-    document.getElementById('saveDbBtn').onclick = () => {
-      localStorage.setItem('nxs_sb_url', document.getElementById('sbUrlInput').value.trim());
-      localStorage.setItem('nxs_sb_key', document.getElementById('sbKeyInput').value.trim());
-      initSupabaseFromStorage();
-      document.getElementById('dbModal').classList.add('hidden');
+      if (!isSupabaseOnline || !supabaseClient) { showToast('Sin conexión a Supabase. Revisa tu internet.'); return; }
+      const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } });
+      if (error) showToast('Error Google: ' + error.message);
     };
 
     document.getElementById('resumeBtn').onclick = togglePause;
@@ -2578,6 +3106,55 @@
     document.getElementById('goLobbyBtn').onclick = returnToLobby;
     document.getElementById('restartBtn').onclick = () => { document.getElementById('gameOverScreen').classList.add('hidden'); initGame(); gameState = 'playing'; lastTime = performance.now(); };
     document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; };
+
+    /*************************************************************************
+     * UI NUEVA: personaje, logros, dificultad, salas
+     *************************************************************************/
+    (function setupNewUI() {
+      const $ = id => document.getElementById(id);
+      const SW_BODY = ['#1d4ed8', '#dc2626', '#16a34a', '#f59e0b', '#9333ea', '#0f766e', '#e11d48', '#475569'];
+      const SW_SKIN = ['#e2e8f0', '#fcd9b6', '#e0ac7e', '#c68642', '#8d5524', '#a7f3d0'];
+      const SW_HAT = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#111827', '#a855f7'];
+      const HATS = [['none', 'Sin nada'], ['cap', 'Gorra'], ['helmet', 'Casco'], ['bandana', 'Bandana'], ['hood', 'Capucha']];
+      let draft = null, prevT = 0, prevAnim = null;
+
+      function swatches(el, list, key) {
+        el.innerHTML = list.map(c => `<div class="sw ${draft[key] === c ? 'on' : ''}" data-v="${c}" style="background:${c}"></div>`).join('');
+        el.onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft[key] = v; renderCustom(); } };
+      }
+      function renderCustom() {
+        swatches($('swBody'), SW_BODY, 'body'); swatches($('swHead'), SW_SKIN, 'head'); swatches($('swHat'), SW_HAT, 'hatColor');
+        $('hatSelect').innerHTML = HATS.map(h => `<div class="sw txt ${draft.hat === h[0] ? 'on' : ''}" data-v="${h[0]}">${h[1]}</div>`).join('');
+        $('hatSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft.hat = v; renderCustom(); } };
+      }
+      function previewLoop() {
+        if ($('customModal').classList.contains('hidden')) { prevAnim = null; return; }
+        const pc = $('custPreview').getContext('2d'); prevT += 0.09;
+        pc.clearRect(0, 0, 150, 170);
+        pc.save(); pc.translate(75, 120); pc.scale(2.3, 2.3);
+        drawHuman(pc, 0, 0, Math.sin(prevT * 0.5) * 0.4 + 0.2, draft, 'ak47', { phase: prevT, tag: '' });
+        pc.restore();
+        prevAnim = requestAnimationFrame(previewLoop);
+      }
+      $('openCustomBtn').onclick = () => {
+        draft = Object.assign({}, userProfile.look); $('custName').value = userProfile.tag;
+        renderCustom(); $('customModal').classList.remove('hidden'); if (!prevAnim) previewLoop();
+      };
+      $('custCloseBtn').onclick = () => $('customModal').classList.add('hidden');
+      $('custSaveBtn').onclick = () => {
+        userProfile.look = Object.assign({}, draft);
+        const n = $('custName').value.trim(); if (n) userProfile.tag = n.slice(0, 16);
+        saveProfile(); saveCloud(); $('customModal').classList.add('hidden'); showToast('✔ Personaje guardado');
+      };
+      $('openAchBtn').onclick = () => { renderAchievements(); $('achModal').classList.remove('hidden'); };
+      $('achCloseBtn').onclick = () => $('achModal').classList.add('hidden');
+      $('logoutBtn').onclick = logout;
+      $('closeRoomBtn').onclick = closeRoom;
+      $('pauseCloseRoomBtn').onclick = closeRoom;
+      const setDiff = d => { difficulty = d; syncSelectionUI(); if (mpState.inRoom && mpState.isHost) broadcastRoom(); };
+      $('diffNormalBtn').onclick = () => setDiff('normal');
+      $('diffMaxBtn').onclick = () => setDiff('max');
+    })();
 
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
@@ -2588,10 +3165,12 @@
     }
 
     window.onload = function () {
+      ensureProfile();
       saveProfile();
       renderMapPreviews();
       generateMap(selectedMap);
-      initSupabaseFromStorage();
+      updateAuthUI();
+      initSupabase();
       lastTime = performance.now();
       requestAnimationFrame(loop);
     };
