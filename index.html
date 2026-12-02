@@ -671,7 +671,34 @@
     .inv-slot.empty { min-height: 168px; justify-content: center; }
     .bi-ghost { padding: 8px; background: rgba(15,23,42,0.95); border: 2px solid #fbbf24; color: #fbbf24; text-align: center; }
     .bi-ghost canvas { display: block; }
-    @media (max-width: 700px) { .inv-cols { grid-template-columns: 1fr; } .inv-slot, .inv-slot.empty { min-height: 110px; } }
+    .inv-close-btn {
+      background: #991b1b; border: 1px solid #ef4444; color: #fff;
+      font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700;
+      padding: 5px 12px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
+      pointer-events: auto;
+    }
+    .inv-close-btn:hover { background: #dc2626; }
+    .inv-close-btn:active { transform: scale(0.95); }
+    @media (max-width: 920px), (max-height: 560px), (pointer: coarse) {
+      #invScreen { padding: 8px; align-items: center; justify-content: center; }
+      .inv-card { width: min(520px, 90vw); max-height: 86vh; padding: 8px 10px; border-radius: 10px; }
+      .inv-title { font-size: 13px; margin-bottom: 6px; gap: 6px; }
+      .inv-small { display: none; }
+      .inv-close-btn { font-size: 11px; padding: 4px 10px; }
+      .inv-cols { grid-template-columns: 1fr 1fr !important; gap: 6px; }
+      .inv-col { padding: 5px; border-radius: 8px; min-width: 0; }
+      .inv-sub { font-size: 9.5px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .inv-pick { gap: 4px; margin-bottom: 4px; }
+      .inv-pill { padding: 2px 7px; font-size: 9.5px; }
+      .inv-slot, .inv-slot.empty { min-height: 60px; padding: 4px 5px; margin-bottom: 5px; gap: 2px; border-radius: 7px; }
+      .inv-slot canvas { width: auto; max-width: 108px; height: 34px; }
+      .inv-slot .bi-num { font-size: 8px; }
+      .inv-slot .bi-w { font-size: 10.5px; line-height: 1.1; text-align: center; }
+      .bi-ammo { font-size: 9px; }
+      .inv-note { font-size: 9px; margin-top: 3px; line-height: 1.25; }
+      .bi-ghost { padding: 4px 6px; font-size: 10px; }
+      .bi-ghost canvas { width: 110px; height: 42px; }
+    }
 </style>
 </head>
 <body>
@@ -824,7 +851,7 @@
   <!-- INVENTARIO (B) -->
   <div id="invScreen" class="overlay-screen hidden">
     <div class="inv-card">
-      <div class="inv-title"><span>🎒 INVENTARIO</span><span class="inv-small">B cerrar · E curarte · Clic der. cura al compañero seleccionado</span></div>
+      <div class="inv-title"><span>🎒 INVENTARIO</span><span class="inv-small">B cerrar · E curarte · Clic der. cura al compañero seleccionado</span><button class="inv-close-btn" id="invCloseBtn" type="button">✕ CERRAR</button></div>
       <div class="inv-cols">
         <div class="inv-col" id="invColMe" data-owner="me">
           <div class="inv-sub" id="invMeTitle">TÚ</div>
@@ -845,6 +872,7 @@
   <!-- MAPA (M) -->
   <div id="mapScreen" class="overlay-screen hidden">
     <div class="map-big">
+      <button class="inv-close-btn" id="mapCloseBtn" type="button" style="align-self:flex-end;">✕ CERRAR</button>
       <canvas id="bigMapCanvas" width="1200" height="900"></canvas>
       <div class="inv-hint">M para cerrar · ⚪ tú · 🔵 aliados · 🔴 zombis</div>
     </div>
@@ -875,6 +903,7 @@
           <button class="small-btn" id="openCustomBtn">🎨 Personaje</button>
           <button class="small-btn" id="openAchBtn">🏆 Logros</button>
           <button class="small-btn" id="openZedBtn">🧟 Zombis</button>
+          <button class="small-btn" id="lobbyFsBtn">⛶ Pantalla completa</button>
         </div>
       </div>
 
@@ -1089,6 +1118,7 @@
       <div id="pausePlayers" style="margin:10px 0;text-align:left;"></div>
       <div class="modal-actions">
         <button class="cta-btn" id="resumeBtn">CONTINUAR</button>
+        <button class="cta-btn secondary" id="pauseFsBtn">⛶ PANTALLA COMPLETA</button>
         <button class="cta-btn secondary" id="editControlsBtn">🎛️ EDITAR CONTROLES</button>
         <button class="cta-btn secondary" id="pauseLobbyBtn">VOLVER AL LOBBY</button>
         <button class="cta-btn secondary" id="pauseCloseRoomBtn" style="display:none;background:#7f1d1d;">⛔ ELIMINAR SALA</button>
@@ -1191,14 +1221,36 @@
     }
 
     /* ---------------- Perfil, estadísticas y logros ---------------- */
-    /* Pantalla completa: en Android/Chrome se activa al primer toque (iOS no lo permite en navegador; usar "Añadir a inicio") */
-    function tryFullscreen() {
-      const el = document.documentElement;
-      if (document.fullscreenElement || !el.requestFullscreen) return;
-      el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    /* Pantalla completa manual (solo mediante botón en menú o pausa) */
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
     }
-    document.addEventListener('touchend', tryFullscreen, { passive: true });
-    document.addEventListener('click', tryFullscreen);
+    function updateFullscreenButtons() {
+      const on = isFullscreen();
+      const lb = document.getElementById('lobbyFsBtn');
+      const pb = document.getElementById('pauseFsBtn');
+      if (lb) lb.textContent = on ? '⛶ Salir pantalla completa' : '⛶ Pantalla completa';
+      if (pb) pb.textContent = on ? '⛶ SALIR PANTALLA COMPLETA' : '⛶ PANTALLA COMPLETA';
+    }
+    function toggleFullscreen() {
+      const el = document.documentElement;
+      if (isFullscreen()) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      } else {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          try {
+            const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : req.call(el);
+            if (p && p.catch) p.catch(() => {});
+          } catch (e) {}
+        } else {
+          showToast('Tu navegador no soporta pantalla completa');
+        }
+      }
+    }
+    document.addEventListener('fullscreenchange', updateFullscreenButtons);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
 
     const ACHIEVEMENTS = [
       { id: 'first_blood', icon: '🩸', name: 'Primer contacto', desc: 'Elimina tu primer zombi', test: s => s.kills >= 1 },
@@ -1519,13 +1571,88 @@
         case 'start_game':
           selectedMap = msg.map; difficulty = msg.difficulty || 'normal'; mpState.fillBots = msg.fillBots;
           syncSelectionUI(); generateMap(selectedMap); startGameSession(); break;
-        case 'player_state': mpState.remoteStates[msg.senderId] = Object.assign(msg.state, { id: msg.senderId }); break;
+        case 'player_state': {
+          const prev = mpState.remoteStates[msg.senderId];
+          mpState.remoteStates[msg.senderId] = Object.assign({}, msg.state, {
+            id: msg.senderId,
+            isRemote: true,
+            radius: 17,
+            name: (msg.state && msg.state.tag) || 'ALIADO',
+            pinnedBy: (prev && !msg.state.downed) ? prev.pinnedBy : null,
+            lastSeen: Date.now()
+          });
+          break;
+        }
         case 'fire': {
           const def = WEAPONS[msg.weaponId];
           if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false); }
           break;
         }
-        case 'zombies_sync': if (!host) { zombies = msg.zombies; wave = msg.wave; boss = msg.boss; } break;
+        case 'p_melee': {
+          const def = WEAPONS[msg.weaponId];
+          if (host && def && def.melee) {
+            sfx.playFire(def.id, 0.45);
+            const targets = boss ? [...zombies, boss] : zombies;
+            for (const z of targets) {
+              const dx = z.x - msg.x, dy = z.y - msg.y, dist = Math.hypot(dx, dy);
+              if (dist < (def.range || 68) + z.radius) {
+                let diff = Math.abs(Math.atan2(dy, dx) - msg.angle);
+                if (diff > Math.PI) diff = Math.PI * 2 - diff;
+                if (diff < 1.15) damageZombie(z, def.dmg, Math.cos(msg.angle) * 180, Math.sin(msg.angle) * 180, false);
+              }
+            }
+          }
+          break;
+        }
+        case 'p_shove': {
+          if (host) {
+            sfx.playShove();
+            for (const z of zombies) {
+              const dx = z.x - msg.x, dy = z.y - msg.y, dist = Math.hypot(dx, dy);
+              if (dist < 96 + z.radius) {
+                let diff = Math.abs(Math.atan2(dy, dx) - msg.angle);
+                if (diff > Math.PI) diff = Math.PI * 2 - diff;
+                if (diff < 1.15) {
+                  const nx = dx / (dist || 1), ny = dy / (dist || 1);
+                  z.vx += nx * 360; z.vy += ny * 360; z.stunT = 1.1;
+                  if (z.state === 'pinning') releaseHunterPin(z);
+                }
+              }
+            }
+          }
+          break;
+        }
+        case 'p_damage':
+          if (player && !player.downed) {
+            if (msg.kbX || msg.kbY) {
+              player.x += msg.kbX; player.y += msg.kbY;
+              for (const ob of obstacles) resolveCircleRect(player, ob);
+              keepInBounds(player);
+            }
+            applyDamageToHuman(player, msg.dmg || 10, !!msg.isToxic);
+          }
+          break;
+        case 'p_pin':
+          if (player) {
+            player.pinnedBy = msg.pinned ? (msg.hunterId || true) : null;
+            if (msg.pinned) player.channel = null;
+          }
+          break;
+        case 'zombies_sync':
+          if (!host) {
+            zombies = msg.zombies || [];
+            wave = msg.wave;
+            boss = msg.boss || null;
+            if (typeof msg.zombiesToSpawn === 'number') zombiesToSpawn = msg.zombiesToSpawn;
+            if (msg.bossProjectiles) bossProjectiles = msg.bossProjectiles;
+            if (msg.toxicPuddles) toxicPuddles = msg.toxicPuddles;
+            document.getElementById('bossBarWrap').classList.toggle('show', !!boss);
+            if (player && player.pinnedBy && typeof player.pinnedBy === 'string') {
+              const stillPinning = zombies.some(z => z.id === player.pinnedBy && z.state === 'pinning');
+              if (!stillPinning) player.pinnedBy = null;
+            }
+          }
+          break;
         case 'world_sync':
           if (host) break;
           bots = msg.bots.map(b => Object.assign({ radius: 16, fireCd: 0 }, b));
@@ -2347,12 +2474,12 @@
 
       const dm = difficulty === 'max' ? { hp: 1.45, sp: 1.15, dm: 1.25 } : { hp: 1, sp: 1, dm: 1 };
       zombies.push({
-        x, y, vx: 0, vy: 0, type, hp: cfg.hp * dm.hp, maxHp: cfg.hp * dm.hp, speed: cfg.spd * dm.sp,
+        id: uid(), x, y, vx: 0, vy: 0, type, hp: cfg.hp * dm.hp, maxHp: cfg.hp * dm.hp, speed: cfg.spd * dm.sp,
         radius: cfg.r, damage: cfg.dmg * dm.dm, color: cfg.col, skin: cfg.skin, zH: cfg.zH,
         angle: 0, attackCd: 0, hitFlash: 0, burnT: 0, burnTick: 0, stunT: 0,
         wobble: Math.random() * 6, puddleT: 1.5,
         // Special states
-        state: 'chase', stateT: 0, targetRef: null, pounceVx: 0, pounceVy: 0
+        state: 'chase', stateT: 0, targetRef: null, pinnedRemoteId: null, pounceVx: 0, pounceVy: 0
       });
     }
 
@@ -2374,9 +2501,49 @@
     }
     function ptInRect(px, py, r) { return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h; }
 
+    function getRemotePlayersList() {
+      const now = Date.now(), list = [];
+      for (const rid in mpState.remoteStates) {
+        const rs = mpState.remoteStates[rid];
+        if (!rs) continue;
+        if (rs.lastSeen && now - rs.lastSeen > 12000) { delete mpState.remoteStates[rid]; continue; }
+        rs.id = rid; rs.isRemote = true; rs.radius = 17; rs.name = rs.tag || 'ALIADO';
+        list.push(rs);
+      }
+      return list;
+    }
+
+    function getAliveHumans() {
+      const list = [];
+      if (player && !player.downed) list.push(player);
+      for (const b of bots) if (!b.downed) list.push(b);
+      if (gameMode === 'multiplayer') {
+        for (const rs of getRemotePlayersList()) if (!rs.downed) list.push(rs);
+      }
+      return list;
+    }
+
+    function releaseHunterPin(z) {
+      if (!z || z.state !== 'pinning') return;
+      if (z.pinnedRemoteId) {
+        const rt = mpState.remoteStates[z.pinnedRemoteId];
+        if (rt && rt.pinnedBy === z.id) rt.pinnedBy = null;
+        sendMpMessage({ type: 'p_pin', to: z.pinnedRemoteId, pinned: false, hunterId: z.id });
+        z.pinnedRemoteId = null;
+      }
+      if (z.targetRef) {
+        z.targetRef.pinnedBy = null;
+        z.targetRef = null;
+      }
+      z.state = 'chase';
+    }
+
     function performShove(actor, angle) {
       sfx.playShove();
-      if (actor === player) { player.shoveCooldown = 1.1; player.shoveAnim = 0.22; }
+      if (actor === player) {
+        player.shoveCooldown = 1.1; player.shoveAnim = 0.22;
+        if (isGuest()) { sendMpMessage({ type: 'p_shove', x: player.x, y: player.y, angle }); return; }
+      }
       else actor.shoveCd = 1.4;
 
       for (const z of zombies) {
@@ -2388,10 +2555,8 @@
             const nx = dx / (dist || 1), ny = dy / (dist || 1);
             z.vx += nx * 360; z.vy += ny * 360; z.stunT = 1.1;
             // Instantly release pinned victim!
-            if (z.state === 'pinning' && z.targetRef) {
-              z.targetRef.pinnedBy = null;
-              z.targetRef = null;
-              z.state = 'chase';
+            if (z.state === 'pinning' && (z.targetRef || z.pinnedRemoteId)) {
+              releaseHunterPin(z);
               if (actor === player) pushFeed('💥 ¡Liberaste a un aliado con empujón!');
             }
           }
@@ -2422,6 +2587,10 @@
 
       if (def.melee) {
         player.fireCooldown = def.rate; player.meleeAnim = 0.24; sfx.playFire(def.id);
+        if (isGuest()) {
+          sendMpMessage({ type: 'p_melee', x: player.x, y: player.y, angle: player.angle, weaponId: def.id });
+          return;
+        }
         const targets = boss ? [...zombies, boss] : zombies;
         for (const z of targets) {
           const dx = z.x - player.x, dy = z.y - player.y, dist = Math.hypot(dx, dy);
@@ -2537,7 +2706,7 @@
         }
       }
       if (hurtHumans) {
-        const humans = [player, ...bots];
+        const humans = getAliveHumans();
         for (const h of humans) {
           if (h.downed) continue;
           const d = Math.hypot(h.x - x, h.y - y);
@@ -2553,8 +2722,14 @@
       else { sfx.playHit(); spawnBlood(z.x, z.y, 4, z.type === 'toxic' ? '#84cc16' : '#dc2626'); }
     }
 
-    function applyDamageToHuman(h, dmg, isToxic) {
-      if (h.downed) return;
+    function applyDamageToHuman(h, dmg, isToxic, kbX = 0, kbY = 0) {
+      if (!h || h.downed) return;
+      if (h.isRemote) {
+        h.hp = Math.max(0, (h.hp || 100) - dmg);
+        if (h.hp <= 0) h.downed = true;
+        sendMpMessage({ type: 'p_damage', to: h.id, dmg, isToxic: !!isToxic, kbX, kbY });
+        return;
+      }
       h.hp = Math.max(0, h.hp - dmg);
       if (h === player) {
         player.hurtTimer = 0.2; document.getElementById('damageFlash').style.opacity = '0.82';
@@ -2841,7 +3016,19 @@
             type: 'player_state',
             state: { x: player.x, y: player.y, angle: player.angle, hp: player.hp, maxHp: player.maxHp, downed: player.downed, weaponId: getActiveWeapon().id, tag: userProfile.tag, look: userProfile.look, muzzle: player.muzzleFlash > 0, flash: flashlightOn }
           });
-          if (mpState.isHost) { sendMpMessage({ type: 'zombies_sync', zombies, wave, boss }); mpState.worldTimer = (mpState.worldTimer || 0) + 1; if (mpState.worldTimer % 2 === 0) sendMpMessage(packWorld()); }
+          if (mpState.isHost) {
+            sendMpMessage({
+              type: 'zombies_sync',
+              zombies: zombies.map(z => ({
+                id: z.id, x: z.x, y: z.y, type: z.type, hp: z.hp, maxHp: z.maxHp,
+                radius: z.radius, color: z.color, skin: z.skin, zH: z.zH,
+                angle: z.angle, hitFlash: z.hitFlash, wobble: z.wobble, state: z.state
+              })),
+              wave, zombiesToSpawn, boss, bossProjectiles, toxicPuddles
+            });
+            mpState.worldTimer = (mpState.worldTimer || 0) + 1;
+            if (mpState.worldTimer % 2 === 0) sendMpMessage(packWorld());
+          }
         }
       }
 
@@ -2891,12 +3078,16 @@
         const bDef = WEAPONS[wObj.id];
         if (b.reloading) { b.reloadT -= dt; if (b.reloadT <= 0) { wObj.mag = bDef.mag; b.reloading = false; } }
 
-        // 1. Highest Priority: Rescue Player if Pinned by Hunter
+        // 1. Highest Priority: Rescue Player, Remote Ally or Bot if Pinned by Hunter
         let priorityTarget = null;
         if (player.pinnedBy) priorityTarget = player.pinnedBy;
         else {
           const pinnedBot = bots.find(o => o.pinnedBy);
           if (pinnedBot) priorityTarget = pinnedBot.pinnedBy;
+          else {
+            const pinningHunter = zombies.find(z => z.state === 'pinning' && z.pinnedRemoteId);
+            if (pinningHunter) priorityTarget = pinningHunter;
+          }
         }
 
         // 2. Second Priority: Revive Downed Player
@@ -3027,7 +3218,7 @@
 
         if (z.hp <= 0) {
           kills++;
-          if (z.state === 'pinning' && z.targetRef) z.targetRef.pinnedBy = null;
+          if (z.state === 'pinning') releaseHunterPin(z);
           spawnBlood(z.x, z.y, 9, z.type === 'toxic' ? '#84cc16' : '#991b1b');
           decals.push({ x: z.x, y: z.y, r: z.radius * 0.9, col: z.type === 'toxic' ? 'rgba(101,163,13,0.45)' : 'rgba(127,29,29,0.45)' });
           if (decals.length > 110) decals.shift();
@@ -3047,22 +3238,22 @@
           if (z.puddleT <= 0) { z.puddleT = 2.0; toxicPuddles.push({ x: z.x, y: z.y, radius: 34, life: 7.5, maxLife: 7.5 }); }
         }
 
-        // Find Target
-        let target = !player.downed ? player : null;
-        let minDist = target ? Math.hypot(player.x - z.x, player.y - z.y) : 9999;
-        for (const b of bots) {
-          if (b.downed) continue;
-          const d = Math.hypot(b.x - z.x, b.y - z.y);
-          if (d < minDist * 0.92) { minDist = d; target = b; }
+        // Find Target (Host, Joined Multiplayer Players, and Bots equally)
+        const aliveHumans = getAliveHumans();
+        let target = null, minDist = Infinity;
+        for (const h of aliveHumans) {
+          const d = Math.hypot(h.x - z.x, h.y - z.y);
+          if (d < minDist) { minDist = d; target = h; }
         }
         if (!target) target = player;
 
         // HUNTER (ACECHADOR) LOGIC: Crouch -> Pounce -> Pin!
         if (z.type === 'hunter') {
           if (z.state === 'pinning') {
-            if (!z.targetRef || z.targetRef.downed) { if (z.targetRef) z.targetRef.pinnedBy = null; z.targetRef = null; z.state = 'chase'; continue; }
-            z.x = z.targetRef.x; z.y = z.targetRef.y - 6;
-            if (z.attackCd <= 0) { z.attackCd = 0.55; applyDamageToHuman(z.targetRef, 8, false); }
+            const pinned = z.pinnedRemoteId ? mpState.remoteStates[z.pinnedRemoteId] : z.targetRef;
+            if (!pinned || pinned.downed) { releaseHunterPin(z); continue; }
+            z.x = pinned.x; z.y = pinned.y - 6;
+            if (z.attackCd <= 0) { z.attackCd = 0.55; applyDamageToHuman(pinned, 8, false); }
             continue;
           } else if (z.state === 'crouch') {
             z.stateT -= dt;
@@ -3074,9 +3265,17 @@
             continue;
           } else if (z.state === 'pounce') {
             z.x += z.pounceVx * dt; z.y += z.pounceVy * dt; z.stateT -= dt;
-            if (!target.downed && !target.pinnedBy && Math.hypot(target.x - z.x, target.y - z.y) < target.radius + z.radius + 8) {
-              z.state = 'pinning'; z.targetRef = target; target.pinnedBy = z; target.channel = null;
-              if (target !== player) pushFeed(`⚠ ¡${target.name} atrapado por un Acechador! Empújalo [SPACE]`);
+            const hit = aliveHumans.find(h => !h.downed && !h.pinnedBy && Math.hypot(h.x - z.x, h.y - z.y) < h.radius + z.radius + 8);
+            if (hit) {
+              z.state = 'pinning';
+              if (hit.isRemote) {
+                z.pinnedRemoteId = hit.id; z.targetRef = null; hit.pinnedBy = z.id;
+                sendMpMessage({ type: 'p_pin', to: hit.id, pinned: true, hunterId: z.id });
+                pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [SPACE]`);
+              } else {
+                z.targetRef = hit; z.pinnedRemoteId = null; hit.pinnedBy = z; hit.channel = null;
+                if (hit !== player) pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [SPACE]`);
+              }
               continue;
             }
             if (z.stateT <= 0) z.state = 'chase';
@@ -3090,9 +3289,14 @@
         if (z.type === 'charger') {
           if (z.state === 'charge') {
             z.x += z.pounceVx * dt; z.y += z.pounceVy * dt; z.stateT -= dt;
-            if (Math.hypot(target.x - z.x, target.y - z.y) < target.radius + z.radius + 6) {
-              applyDamageToHuman(target, 22, false);
-              target.x += z.pounceVx * 0.09; target.y += z.pounceVy * 0.09;
+            const hit = aliveHumans.find(h => !h.downed && Math.hypot(h.x - z.x, h.y - z.y) < h.radius + z.radius + 6);
+            if (hit) {
+              if (hit.isRemote) {
+                applyDamageToHuman(hit, 22, false, z.pounceVx * 0.09, z.pounceVy * 0.09);
+              } else {
+                applyDamageToHuman(hit, 22, false);
+                hit.x += z.pounceVx * 0.09; hit.y += z.pounceVy * 0.09;
+              }
               z.state = 'chase';
             }
             if (z.stateT <= 0) z.state = 'chase';
@@ -3143,7 +3347,13 @@
         if (boss.puddleT <= 0) { boss.puddleT = 1.2; toxicPuddles.push({ x: boss.x, y: boss.y, radius: 46, life: 7, maxLife: 7 }); }
       }
 
-      const dx = player.x - boss.x, dy = player.y - boss.y, dist = Math.hypot(dx, dy) || 1;
+      const aliveHumans = getAliveHumans();
+      let bTarget = player, bMin = Infinity;
+      for (const h of aliveHumans) {
+        const d = Math.hypot(h.x - boss.x, h.y - boss.y);
+        if (d < bMin) { bMin = d; bTarget = h; }
+      }
+      const dx = bTarget.x - boss.x, dy = bTarget.y - boss.y, dist = Math.hypot(dx, dy) || 1;
       boss.angle = Math.atan2(dy, dx);
 
       boss.skillTimer -= dt;
@@ -3153,7 +3363,7 @@
           boss.chargeTimer = 0.75; boss.chargeVx = (dx / dist) * 480; boss.chargeVy = (dy / dist) * 480;
         } else {
           // Throw concrete boulder with telegraphed impact zone
-          bossProjectiles.push({ x: boss.x, y: boss.y, tx: player.x, ty: player.y, t: 1.0, maxT: 1.0, radius: 75 });
+          bossProjectiles.push({ x: boss.x, y: boss.y, tx: bTarget.x, ty: bTarget.y, t: 1.0, maxT: 1.0, radius: 75 });
         }
       }
 
@@ -3164,9 +3374,12 @@
       }
       keepInBounds(boss);
 
-      if (dist < boss.radius + player.radius + 10 && boss.attackCd <= 0) {
-        boss.attackCd = 1.0;
-        applyDamageToHuman(player, boss.damage, boss.kind === 'nemesis');
+      if (boss.attackCd <= 0) {
+        const hit = aliveHumans.find(h => Math.hypot(h.x - boss.x, h.y - boss.y) < boss.radius + h.radius + 10);
+        if (hit) {
+          boss.attackCd = 1.0;
+          applyDamageToHuman(hit, boss.damage, boss.kind === 'nemesis');
+        }
       }
 
       // Boss Telegraphed Boulders
@@ -3264,7 +3477,11 @@
       selectedBot = invUI.mate;
       renderInventory();
     }
-    function closeInventory() { invUI.open = false; document.getElementById('invScreen').classList.add('hidden'); }
+    function closeInventory() {
+      if (invUI.drag) { invUI.drag.ghost.remove(); invUI.drag = null; clearInvHints(); }
+      invUI.open = false;
+      document.getElementById('invScreen').classList.add('hidden');
+    }
     window.openInventoryFor = function (id) { const b = bots.find(x => x.id === id); if (b) invUI.mate = b; if (invUI.open) { invUI.key = ''; renderInventory(); } else openInventory(); };
     function fillSlot(el, w, n) {
       el.innerHTML = `<div class="bi-num">[${n}] ${slotLabel(n)}</div><canvas width="300" height="110"></canvas><div class="bi-w">${w ? WEAPONS[w.id].name : 'Vacío'}</div><div class="bi-ammo">${w ? (WEAPONS[w.id].melee ? 'MELEE ∞' : w.mag + ' / ' + w.reserve) : ''}</div>`;
@@ -4296,6 +4513,10 @@
       if (error) showToast('Error Google: ' + error.message);
     };
 
+    document.getElementById('lobbyFsBtn').onclick = toggleFullscreen;
+    document.getElementById('pauseFsBtn').onclick = toggleFullscreen;
+    document.getElementById('invCloseBtn').onclick = closeInventory;
+    document.getElementById('mapCloseBtn').onclick = closeMap;
     document.getElementById('resumeBtn').onclick = togglePause;
     document.getElementById('pauseBtn').onclick = togglePause;
     document.getElementById('pauseLobbyBtn').onclick = returnToLobby;
@@ -4597,6 +4818,7 @@
       renderMapPreviews();
       generateMap(selectedMap);
       updateAuthUI();
+      updateFullscreenButtons();
       initSupabase();
       lastTime = performance.now();
       requestAnimationFrame(loop);
