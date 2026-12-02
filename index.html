@@ -422,6 +422,108 @@
     .myid-box b { font-size:22px; color:#fbbf24; letter-spacing:1px; }
     #inviteBanner { position:fixed; top:64px; left:50%; transform:translate(-50%,-160px); z-index:98; background:rgba(15,23,42,.98); border:1px solid #fbbf24; box-shadow:0 0 22px rgba(251,191,36,.45); color:#fff; font-family:'Chakra Petch',sans-serif; font-size:13px; padding:10px 14px; border-radius:12px; display:flex; align-items:center; gap:10px; transition:transform .35s cubic-bezier(.2,1.4,.4,1); max-width:92vw; }
     #inviteBanner.show { transform:translate(-50%,0); }
+  
+
+    /* --- Controles táctiles: solo se habilitan en móviles --- */
+    .mobile-controls { display: none; position: fixed; inset: 0; z-index: 13; pointer-events: none; }
+    .mobile-controls.visible { display: block; }
+    .touch-stick {
+      position: absolute; bottom: 12px; width: 122px; height: 122px; border-radius: 50%;
+      border: 2px solid rgba(226,232,240,.45); background: rgba(15,23,42,.48);
+      box-shadow: 0 5px 22px rgba(0,0,0,.35), inset 0 0 18px rgba(255,255,255,.06);
+      pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    .move-stick { left: 12px; }
+    .aim-stick { right: 12px; border-color: rgba(248,113,113,.62); background: rgba(69,10,10,.42); }
+    .stick-knob {
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+      border-radius: 50%; border: 2px solid rgba(255,255,255,.72);
+      background: rgba(148,163,184,.62); box-shadow: 0 3px 12px rgba(0,0,0,.4);
+      pointer-events: none; will-change: transform;
+    }
+    .aim-stick .stick-knob { background: rgba(239,68,68,.72); }
+    .stick-label {
+      position: absolute; top: 10px; left: 0; right: 0; text-align: center;
+      font: 700 9px 'Chakra Petch', sans-serif; letter-spacing: .08em; color: rgba(255,255,255,.86);
+      text-shadow: 0 1px 4px #000; pointer-events: none;
+    }
+    .touch-actions {
+      position: absolute; top: 154px; right: 10px; display: grid;
+      grid-template-columns: repeat(2, 44px); gap: 6px; pointer-events: auto;
+    }
+    .touch-action {
+      width: 44px; height: 42px; padding: 2px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 0; border-radius: 9px;
+      border: 1px solid rgba(255,255,255,.32); color: #f8fafc;
+      background: rgba(15,23,42,.88); box-shadow: 0 3px 12px rgba(0,0,0,.4);
+      font: 700 13px 'Chakra Petch', sans-serif; line-height: 1.05;
+      pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    .touch-action small { font: 700 7px 'Inter', sans-serif; color: #cbd5e1; letter-spacing: .04em; }
+    .touch-action:active, .touch-action.pressed { transform: scale(.94); background: rgba(37,99,235,.92); border-color: #93c5fd; }
+    .touch-action.danger { border-color: rgba(248,113,113,.65); background: rgba(127,29,29,.88); }
+    .touch-action.medical { border-color: rgba(74,222,128,.55); background: rgba(20,83,45,.88); }
+
+    .mobile-device #gameCanvas { touch-action: none; }
+    .mobile-device .hud-layer { padding: 6px; }
+    .mobile-device .left-col { width: min(36vw, 148px); gap: 4px; }
+    .mobile-device .hud-panel { padding: 6px 7px; border-radius: 8px; }
+    .mobile-device .player-tag-mail { display: none; }
+    .mobile-device .player-tag-row { gap: 5px; margin-bottom: 4px; padding-bottom: 4px; }
+    .mobile-device .player-tag-name { font-size: 10px; }
+    .mobile-device .avatar-mini { width: 21px; height: 21px; }
+    .mobile-device .bar-header { font-size: 9px; }
+    .mobile-device .bar-track { height: 7px; }
+    .mobile-device .bar-group { margin-bottom: 3px; }
+    .mobile-device .consumables-row { gap: 3px; }
+    .mobile-device .consumable-pill { padding: 3px 4px; font-size: 8px; }
+    .mobile-device .consumable-pill span.key { display: none; }
+    .mobile-device .bots-panel, .mobile-device #tacticalFeed { display: none; }
+    .mobile-device .wave-col { width: auto; max-width: 42vw; gap: 4px; }
+    .mobile-device .wave-panel { gap: 7px; padding: 6px 8px; }
+    .mobile-device .wave-label { font-size: 7px; }
+    .mobile-device .wave-val { font-size: 15px; }
+    .mobile-device .wave-div { height: 19px; }
+    .mobile-device .right-col { gap: 4px; }
+    .mobile-device .minimap-wrap { padding: 3px; }
+    .mobile-device #minimapCanvas { width: 76px; height: 56px; }
+    .mobile-device .hud-btns { flex-direction: column; gap: 3px; }
+    .mobile-device .icon-btn { padding: 4px 6px; font-size: 8px; }
+    .mobile-device .hud-bottom {
+      position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+      justify-content: center; align-items: center; gap: 0;
+    }
+    .mobile-device .weapon-hud { width: auto; min-width: 78px; padding: 4px 8px; gap: 0; }
+    .mobile-device #hudWeaponCanvas, .mobile-device .weapon-hud-name,
+    .mobile-device .weapon-hud-cat, .mobile-device .slots-bar,
+    .mobile-device .reload-bar-track { display: none !important; }
+    .mobile-device .weapon-hud-top { justify-content: center; }
+    .mobile-device .weapon-hud-info { flex: initial; }
+    .mobile-device .weapon-hud-ammo { text-align: center; font-size: 17px; }
+    .mobile-device .weapon-hud-ammo span { font-size: 10px; }
+    .mobile-device #noAmmoTag { text-align: center; font-size: 8px; }
+    .mobile-device #swapPreviewCard { width: min(300px, 84vw); bottom: 142px; }
+    .mobile-device #bossBarWrap { width: min(250px, 72vw); }
+    .mobile-device .pinned-alert { font-size: 16px; padding: 10px 14px; }
+    .mobile-device .controls-hint { display: none; }
+
+    @media (orientation: landscape) and (max-height: 500px) {
+      .mobile-device .touch-stick { width: 98px; height: 98px; bottom: 6px; }
+      .mobile-device .move-stick { left: 8px; }
+      .mobile-device .aim-stick { right: 8px; }
+      .mobile-device .stick-knob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+      .mobile-device .touch-actions {
+        top: 8px; right: 112px; grid-template-columns: repeat(4, 40px); gap: 4px;
+      }
+      .mobile-device .touch-action { width: 40px; height: 36px; font-size: 11px; }
+      .mobile-device .touch-action small { font-size: 6px; }
+      .mobile-device .right-col .minimap-wrap { display: none; }
+      .mobile-device .hud-top { gap: 4px; }
+      .mobile-device .hud-layer { padding: 4px; }
+      .mobile-device .hud-bottom { bottom: 5px; }
+      .mobile-device .wave-panel { padding: 4px 6px; }
+    }
+
   </style>
 </head>
 <body>
@@ -512,6 +614,26 @@
           <div class="slot-box active" id="slot2Box"><div class="slot-num">[2] PISTOLA / MELEE</div><div class="slot-wname" id="slot2Name">Cuchillo Táctico</div></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- CONTROLES TÁCTILES (solo móviles) -->
+  <div id="mobileControls" class="mobile-controls" aria-label="Controles táctiles">
+    <div id="moveStick" class="touch-stick move-stick" aria-label="Joystick de movimiento">
+      <span class="stick-label">MOVER</span><div class="stick-knob" id="moveKnob"></div>
+    </div>
+    <div id="aimStick" class="touch-stick aim-stick" aria-label="Joystick para apuntar y disparar">
+      <span class="stick-label">APUNTAR / FUEGO</span><div class="stick-knob" id="aimKnob"></div>
+    </div>
+    <div class="touch-actions" aria-label="Acciones">
+      <button type="button" class="touch-action" id="touchInteract">E<small>USAR</small></button>
+      <button type="button" class="touch-action" id="touchReload">R<small>RECARGAR</small></button>
+      <button type="button" class="touch-action danger" id="touchShove">✹<small>EMPUJAR</small></button>
+      <button type="button" class="touch-action medical" id="touchHeal">✚<small>CURAR</small></button>
+      <button type="button" class="touch-action medical" id="touchVaccine">💉<small>VACUNA</small></button>
+      <button type="button" class="touch-action" id="touchSlot">⇄<small>CAMBIAR</small></button>
+      <button type="button" class="touch-action" id="touchDrop">G<small>SOLTAR</small></button>
+      <button type="button" class="touch-action" id="touchLight">F<small>LINTERNA</small></button>
     </div>
   </div>
 
@@ -814,6 +936,16 @@
     const keys = {};
     const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, down: false, worldX: 0, worldY: 0 };
     const camera = { x: WORLD_W / 2, y: WORLD_H / 2, shake: 0 };
+
+    // Los controles táctiles solo se activan en navegadores identificados como móviles.
+    const mobilePointer = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
+    const mobileAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) <= 1024);
+    const IS_MOBILE_TOUCH = !!(mobileAgent && (mobilePointer || navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
+    if (IS_MOBILE_TOUCH) document.body.classList.add('mobile-device');
+    const touchMove = { x: 0, y: 0 };
+    const touchAim = { active: false, angle: 0 };
+    let touchInteractHeld = false;
 
     /*************************************************************************
      * ACCOUNT & SUPABASE / MULTIPLAYER NETWORK LAYER
@@ -2131,7 +2263,7 @@
     }
 
     function triggerGameOver(cause) {
-      gameState = 'gameover'; commitSession();
+      gameState = 'gameover'; resetTouchInputs(); syncMobileControls(); commitSession();
       const b = document.getElementById('deathCauseBanner');
       if (cause === 'infection') { b.textContent = '☣ MUERTO POR INFECCIÓN TÓXICA'; b.className = 'death-cause infection'; }
       else { b.textContent = '☠ ESCUADRÓN ELIMINADO'; b.className = 'death-cause hp'; }
@@ -2167,6 +2299,7 @@
         if (keys['KeyS'] || keys['ArrowDown']) my += 1;
         if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
         if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (touchMove.x || touchMove.y) { mx += touchMove.x; my += touchMove.y; }
         if (mx || my) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
       }
       const activeDef = WEAPONS[getActiveWeapon().id];
@@ -2180,7 +2313,7 @@
 
       mouse.worldX = mouse.x + camera.x - canvas.width / 2;
       mouse.worldY = mouse.y + camera.y - canvas.height / 2;
-      if (!player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+      if (!player.pinnedBy) player.angle = touchAim.active ? touchAim.angle : Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
 
       // Hover Bot Detection
       hoveredBot = null;
@@ -3153,6 +3286,133 @@
     function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
     window.addEventListener('resize', resize); resize();
 
+    function syncMobileControls() {
+      const controls = document.getElementById('mobileControls');
+      if (!controls) return;
+      controls.classList.toggle('visible', IS_MOBILE_TOUCH && gameState === 'playing');
+    }
+
+    function resetTouchInputs() {
+      touchMove.x = 0; touchMove.y = 0;
+      touchAim.active = false;
+      touchInteractHeld = false;
+      keys['KeyE'] = false;
+      mouse.down = false;
+      if (player) player.semiLocked = false;
+      const moveKnob = document.getElementById('moveKnob');
+      const aimKnob = document.getElementById('aimKnob');
+      if (moveKnob) moveKnob.style.transform = 'translate(0px, 0px)';
+      if (aimKnob) aimKnob.style.transform = 'translate(0px, 0px)';
+      document.querySelectorAll('#mobileControls .touch-action.pressed').forEach(button => button.classList.remove('pressed'));
+    }
+
+    function bindTouchStick(elementId, knobId, onUpdate, onRelease) {
+      const element = document.getElementById(elementId);
+      const knob = document.getElementById(knobId);
+      if (!element || !knob) return;
+      let pointerId = null;
+      const maxRadius = 37;
+
+      const updateStick = (e) => {
+        if (e.pointerId !== pointerId) return;
+        const rect = element.getBoundingClientRect();
+        let dx = e.clientX - (rect.left + rect.width / 2);
+        let dy = e.clientY - (rect.top + rect.height / 2);
+        const distance = Math.hypot(dx, dy);
+        if (distance > maxRadius) { dx = dx / distance * maxRadius; dy = dy / distance * maxRadius; }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        onUpdate(dx / maxRadius, dy / maxRadius, Math.hypot(dx, dy) / maxRadius);
+      };
+      const releaseStick = (e) => {
+        if (pointerId === null || (e && e.pointerId !== pointerId)) return;
+        pointerId = null;
+        knob.style.transform = 'translate(0px, 0px)';
+        onRelease();
+      };
+
+      element.addEventListener('pointerdown', (e) => {
+        if (!IS_MOBILE_TOUCH || gameState !== 'playing' || pointerId !== null) return;
+        e.preventDefault();
+        pointerId = e.pointerId;
+        try { element.setPointerCapture(pointerId); } catch (_) {}
+        updateStick(e);
+      });
+      element.addEventListener('pointermove', updateStick);
+      element.addEventListener('pointerup', releaseStick);
+      element.addEventListener('pointercancel', releaseStick);
+      element.addEventListener('lostpointercapture', releaseStick);
+    }
+
+    if (IS_MOBILE_TOUCH) {
+      bindTouchStick('moveStick', 'moveKnob', (x, y, magnitude) => {
+        if (magnitude < 0.12) { touchMove.x = 0; touchMove.y = 0; return; }
+        const length = Math.hypot(x, y) || 1;
+        const strength = Math.min(1, magnitude);
+        touchMove.x = x / length * strength;
+        touchMove.y = y / length * strength;
+      }, () => { touchMove.x = 0; touchMove.y = 0; });
+
+      bindTouchStick('aimStick', 'aimKnob', (x, y, magnitude) => {
+        if (magnitude >= 0.12) touchAim.angle = Math.atan2(y, x);
+      }, () => {
+        touchAim.active = false;
+        mouse.down = false;
+        if (player) player.semiLocked = false;
+      });
+
+      const aimElement = document.getElementById('aimStick');
+      aimElement.addEventListener('pointerdown', (e) => {
+        if (gameState !== 'playing') return;
+        touchAim.active = true;
+        mouse.down = true;
+      });
+      aimElement.addEventListener('pointermove', (e) => {
+        if (touchAim.active && player && !player.pinnedBy) player.angle = touchAim.angle;
+      });
+
+      const action = (id, callback) => {
+        const button = document.getElementById(id);
+        if (!button) return;
+        button.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          if (gameState !== 'playing') return;
+          button.classList.add('pressed');
+          try { button.setPointerCapture(e.pointerId); } catch (_) {}
+          callback(e);
+        });
+        const release = () => button.classList.remove('pressed');
+        button.addEventListener('pointerup', release);
+        button.addEventListener('pointercancel', release);
+        button.addEventListener('lostpointercapture', release);
+      };
+
+      action('touchInteract', (e) => {
+        if (touchInteractHeld) return;
+        touchInteractHeld = true;
+        interactTapE();
+        keys['KeyE'] = true;
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      const stopInteract = () => { touchInteractHeld = false; keys['KeyE'] = false; };
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name =>
+        document.getElementById('touchInteract').addEventListener(name, stopInteract));
+
+      action('touchReload', () => startReload());
+      action('touchShove', () => {
+        if (player && player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle);
+      });
+      action('touchHeal', () => healKey());
+      action('touchVaccine', () => startChannel('vaccine'));
+      action('touchSlot', () => { if (player) switchSlot(player.activeSlot === 1 ? 2 : 1); });
+      action('touchDrop', () => dropCurrentWeapon());
+      action('touchLight', () => toggleFlashlight());
+
+      // Evita dejar una acción pulsada si el navegador interrumpe un gesto multitáctil.
+      window.addEventListener('pointerup', (e) => {
+        if (touchInteractHeld && e.target !== document.getElementById('touchInteract')) stopInteract();
+      });
+    }
+
     window.addEventListener('keydown', (e) => {
       if (document.activeElement.tagName === 'INPUT') {
         if (e.code === 'Enter' && document.activeElement.id === 'inGameChatInput') {
@@ -3192,13 +3452,15 @@
     window.addEventListener('mouseup', (e) => { if (e.button === 0) { mouse.down = false; if (player) player.semiLocked = false; } });
 
     function togglePause() {
-      if (gameState === 'playing') { gameState = 'paused'; document.getElementById('pauseScreen').classList.remove('hidden'); }
+      if (gameState === 'playing') { gameState = 'paused'; resetTouchInputs(); document.getElementById('pauseScreen').classList.remove('hidden'); }
       else if (gameState === 'paused') { gameState = 'playing'; document.getElementById('pauseScreen').classList.add('hidden'); lastTime = performance.now(); }
+      syncMobileControls();
     }
 
     function returnToLobby() {
       commitSession();
       gameState = 'lobby';
+      resetTouchInputs(); syncMobileControls();
       document.getElementById('pauseScreen').classList.add('hidden');
       document.getElementById('gameOverScreen').classList.add('hidden');
       document.getElementById('hudLayer').classList.add('hidden');
@@ -3213,6 +3475,7 @@
       document.getElementById('hudLayer').classList.remove('hidden');
       initGame();
       gameState = 'playing';
+      resetTouchInputs(); syncMobileControls();
       lastTime = performance.now();
     }
 
@@ -3544,6 +3807,7 @@
       generateMap(selectedMap);
       updateAuthUI();
       initSupabase();
+      syncMobileControls();
       lastTime = performance.now();
       requestAnimationFrame(loop);
     };
