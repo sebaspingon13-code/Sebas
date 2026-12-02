@@ -721,60 +721,63 @@
     }
     #shopPromptBanner.show { display: block; }
     .shop-card {
-      background: rgba(10, 14, 22, 0.98); border: 1.5px solid #fbbf24; border-radius: 14px;
-      padding: 16px; width: min(940px, 96vw); max-height: 90vh; display: flex; flex-direction: column;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88);
+      background: rgba(10, 14, 22, 0.98); border: 1.5px solid #fbbf24; border-radius: 13px;
+      padding: 12px 14px; width: min(700px, 90vw); max-height: 78vh; display: flex; flex-direction: column;
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.88);
     }
     .shop-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 10px; flex-wrap: wrap;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 8px; flex-wrap: wrap;
     }
-    .shop-title { font-family: 'Chakra Petch', sans-serif; font-size: 20px; font-weight: 700; color: #fbbf24; }
+    .shop-title { font-family: 'Chakra Petch', sans-serif; font-size: 17px; font-weight: 700; color: #fbbf24; }
     .shop-coins-pill {
       background: rgba(251, 191, 36, 0.16); border: 1px solid #fbbf24; color: #fde047;
-      font-family: 'Chakra Petch', sans-serif; font-size: 16px; font-weight: 700;
-      padding: 4px 12px; border-radius: 8px;
+      font-family: 'Chakra Petch', sans-serif; font-size: 14px; font-weight: 700;
+      padding: 3px 10px; border-radius: 7px;
     }
-    .shop-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .shop-tabs { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: wrap; }
     .shop-tab {
       background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #cbd5e1; font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700;
-      padding: 7px 12px; border-radius: 8px; cursor: pointer;
+      color: #cbd5e1; font-family: 'Chakra Petch', sans-serif; font-size: 11px; font-weight: 700;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer;
     }
     .shop-tab.active { background: rgba(251, 191, 36, 0.2); border-color: #fbbf24; color: #fef08a; }
     .shop-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 9px; overflow-y: auto; padding-right: 4px; flex: 1;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 7px; overflow-y: auto; padding-right: 4px; flex: 1;
     }
     .shop-item {
       background: linear-gradient(160deg, rgba(24, 32, 48, 0.85), rgba(13, 18, 28, 0.95));
-      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 9px;
-      display: flex; flex-direction: column; gap: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; padding: 7px;
+      display: flex; flex-direction: column; gap: 4px;
     }
     .shop-item.owned { border-color: #22c55e; background: rgba(22, 101, 52, 0.22); }
     .shop-item-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-    .shop-item-name { font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #f8fafc; }
-    .shop-item-cat { font-size: 10px; color: #94a3b8; }
+    .shop-item-name { font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700; color: #f8fafc; }
+    .shop-item-cat { font-size: 9.5px; color: #94a3b8; }
     .shop-item canvas {
-      width: 100%; height: 58px; background: rgba(0, 0, 0, 0.28);
-      border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.06);
+      width: 100%; height: 46px; background: rgba(0, 0, 0, 0.28);
+      border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.06);
     }
-    .shop-item-stats { font-size: 10.5px; color: #cbd5e1; line-height: 1.35; }
+    .shop-item-stats { font-size: 9.5px; color: #cbd5e1; line-height: 1.3; }
     .shop-buy-btn {
-      margin-top: auto; width: 100%; padding: 7px 8px; border-radius: 7px; cursor: pointer;
-      font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700;
+      margin-top: auto; width: 100%; padding: 5px 7px; border-radius: 6px; cursor: pointer;
+      font-family: 'Chakra Petch', sans-serif; font-size: 11px; font-weight: 700;
       background: linear-gradient(135deg, #d97706, #b45309); color: #fff;
       border: 1px solid rgba(253, 224, 71, 0.5);
     }
     .shop-buy-btn:hover:not(:disabled) { filter: brightness(1.15); }
     .shop-buy-btn:disabled { opacity: 0.42; cursor: not-allowed; background: #334155; border-color: rgba(255,255,255,0.12); }
     .shop-buy-btn.owned-btn { background: #15803d; border-color: #22c55e; opacity: 1; }
+    .touch-circle-btn.revive-accent { border-color: rgba(74, 222, 128, 0.85); background: rgba(21, 128, 61, 0.32); }
+    .touch-circle-btn.shop-accent { border-color: rgba(250, 204, 21, 0.85); background: rgba(180, 83, 9, 0.32); }
+    .touch-circle-btn.turret-accent { border-color: rgba(56, 189, 248, 0.85); background: rgba(14, 116, 144, 0.32); }
     @media (max-width: 760px) {
-      .shop-card { padding: 10px; max-height: 92vh; }
-      .shop-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-      .shop-title { font-size: 15px; }
-      .shop-coins-pill { font-size: 13px; padding: 3px 8px; }
-      .shop-tab { font-size: 10px; padding: 5px 8px; }
+      .shop-card { width: min(500px, 92vw); padding: 9px; max-height: 76vh; }
+      .shop-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 5px; }
+      .shop-title { font-size: 14px; }
+      .shop-coins-pill { font-size: 12px; padding: 2px 7px; }
+      .shop-tab { font-size: 9.5px; padding: 4px 7px; }
     }
     .vol-control {
       display: flex; align-items: center; gap: 8px;
@@ -961,9 +964,21 @@
       <span class="t-ic">🔦</span><span>LUZ</span>
     </button>
 
-    <!-- Botones contextuales (aparecen solo cuando se pueden usar) -->
+    <!-- Botones contextuales separados (aparecen solo cuando se pueden usar) -->
     <button class="touch-item touch-circle-btn ctx-btn warn-accent" id="btnInteract" data-ctrl="btnInteract" data-action="interact">
       <span class="t-ic">✋</span><span id="btnInteractLbl">AGARRAR</span>
+    </button>
+    <button class="touch-item touch-circle-btn ctx-btn revive-accent" id="btnRevive" data-ctrl="btnRevive" data-action="revive">
+      <span class="t-ic">✚</span><span>REVIVIR</span>
+    </button>
+    <button class="touch-item touch-circle-btn ctx-btn shop-accent" id="btnShop" data-ctrl="btnShop" data-action="shop">
+      <span class="t-ic">🛒</span><span>TIENDA</span>
+    </button>
+    <button class="touch-item touch-circle-btn ctx-btn turret-accent" id="btnTurret" data-ctrl="btnTurret" data-action="turret">
+      <span class="t-ic">🔫</span><span id="btnTurretLbl">TORRETA</span>
+    </button>
+    <button class="touch-item touch-circle-btn ctx-btn warn-accent" id="btnGen" data-ctrl="btnGen" data-action="gen">
+      <span class="t-ic">⚡</span><span>LUZ GEN</span>
     </button>
     <button class="touch-item touch-circle-btn ctx-btn danger-accent" id="btnDrop" data-ctrl="btnDrop" data-action="drop">
       <span class="t-ic">⬇</span><span>SOLTAR</span>
@@ -1080,13 +1095,14 @@
           <button class="small-btn" id="openCustomBtn">🎨 Personaje</button>
           <button class="small-btn" id="openAchBtn">🏆 Logros</button>
           <button class="small-btn" id="openZedBtn">🧟 Zombis</button>
+          <button class="small-btn" id="lobbyMusicBtn">🎵 Música: ON</button>
           <button class="small-btn" id="lobbyFsBtn">⛶ Pantalla completa</button>
           <label class="vol-control" title="Volumen del juego">🔊 <input type="range" id="lobbyVolSlider" min="0" max="250" step="5" value="140"><span id="lobbyVolVal">140%</span></label>
         </div>
       </div>
 
       <div class="lobby-title">NXS viruz zombie</div>
-      <div class="lobby-sub">SUPERVIVENCIA 2.5D · 41 ARMAS · 15 ZOMBIS · TIENDA & RASGOS · MAPAS ÚNICOS · MULTIPLAYER</div>
+      <div class="lobby-sub">SUPERVIVENCIA 2.5D · 51 ARMAS · 19 ZOMBIS · TIENDA & RASGOS · MÚSICA GITHUB · MULTIPLAYER</div>
 
       <div class="section-lbl">1. MODO DE JUEGO</div>
       <div class="mode-row">
@@ -1354,6 +1370,7 @@
       <div class="modal-actions">
         <button class="cta-btn" id="resumeBtn">CONTINUAR</button>
         <button class="cta-btn secondary" id="pauseInviteBtn" style="background:#0e7490;border-color:#22d3ee;">👥 INVITAR AMIGOS</button>
+        <button class="cta-btn secondary" id="pauseMusicBtn">🎵 MÚSICA: ON</button>
         <button class="cta-btn secondary" id="pauseFsBtn">⛶ PANTALLA COMPLETA</button>
         <button class="cta-btn secondary" id="editControlsBtn">🎛️ EDITAR CONTROLES</button>
         <button class="cta-btn secondary" id="pauseLobbyBtn">VOLVER AL LOBBY</button>
@@ -2592,16 +2609,17 @@
         osc.connect(g); g.connect(this.master || this.ctx.destination); osc.start(now); osc.stop(now + dur);
       }
       playFire(id, v = 1) {
-        if (['knife', 'machete', 'axe', 'katana', 'sledge'].includes(id)) { this.noise(0.09, id === 'sledge' ? 950 : (id === 'katana' ? 2800 : 1800), 'bandpass', 0.18 * v); return; }
+        if (['knife', 'machete', 'axe', 'katana', 'sledge', 'crowbar'].includes(id)) { this.noise(0.09, id === 'sledge' ? 950 : (id === 'katana' ? 2800 : 1800), 'bandpass', 0.18 * v); return; }
         if (id === 'chainsaw') { this.noise(0.07, 480, 'sawtooth', 0.18 * v); this.tone(110, 85, 0.07, 'sawtooth', 0.16 * v); return; }
         if (id === 'flamethrower') { this.noise(0.11, 900, 'bandpass', 0.14 * v); return; }
-        if (id === 'railgun') { this.tone(1550, 260, 0.14, 'sawtooth', 0.24 * v); this.noise(0.10, 3800, 'highpass', 0.18 * v); return; }
+        if (id === 'railgun' || id === 'plasma' || id === 'taser') { this.tone(id === 'taser' ? 1900 : 1550, 260, 0.13, 'sawtooth', 0.22 * v); this.noise(0.09, 3800, 'highpass', 0.16 * v); return; }
+        if (id === 'm4a1' || id === 'vss') { this.noise(0.06, 2600, 'bandpass', 0.14 * v); this.tone(360, 140, 0.05, 'triangle', 0.10 * v); return; }
         if (id === 'turret') { this.noise(0.09, 1450, 'lowpass', 0.30 * v); this.tone(210, 58, 0.08, 'sawtooth', 0.22 * v); return; }
         if (id === 'm79' || id === 'rpg7') { this.noise(0.32, 560, 'lowpass', 0.42 * v); this.tone(150, 34, 0.28, 'sine', 0.34 * v); return; }
-        if (['sawedoff', 'spas12', 'aa12', 'm1014'].includes(id)) { this.noise(0.24, 1300, 'lowpass', 0.38 * v); this.tone(150, 38, 0.18, 'sawtooth', 0.24 * v); return; }
+        if (['sawedoff', 'spas12', 'aa12', 'm1014', 'ksg'].includes(id)) { this.noise(0.24, 1300, 'lowpass', 0.38 * v); this.tone(150, 38, 0.18, 'sawtooth', 0.24 * v); return; }
         if (['mosin', 'barrett', 'awp', 'svd'].includes(id)) { this.noise(0.32, 2000, 'lowpass', 0.44 * v); this.tone(240, 36, 0.24, 'sawtooth', 0.30 * v); return; }
-        if (['m60', 'pkm'].includes(id)) { this.noise(0.13, 1600, 'lowpass', 0.32 * v); this.tone(220, 62, 0.11, 'sawtooth', 0.22 * v); return; }
-        if (['mp5', 'p90', 'vector', 'minigun', 'glock18', 'uzi', 'ump45', 'tec9', 'mp7'].includes(id)) { this.noise(0.06, 3000, 'bandpass', 0.17 * v); this.tone(420, 120, 0.05, 'square', 0.09 * v); return; }
+        if (['m60', 'pkm', 'mg42'].includes(id)) { this.noise(0.12, 1750, 'lowpass', 0.32 * v); this.tone(220, 62, 0.10, 'sawtooth', 0.22 * v); return; }
+        if (['mp5', 'p90', 'vector', 'minigun', 'glock18', 'uzi', 'ump45', 'tec9', 'mp7', 'b93r'].includes(id)) { this.noise(0.06, 3000, 'bandpass', 0.17 * v); this.tone(420, 120, 0.05, 'square', 0.09 * v); return; }
         this.noise(0.11, 2200, 'lowpass', 0.26 * v); this.tone(280, 70, 0.09, 'sawtooth', 0.17 * v);
       }
       playCoin() { this.tone(1040, 1560, 0.08, 'triangle', 0.13); }
@@ -2611,7 +2629,41 @@
       playExplosion() { this.noise(0.75, 340, 'lowpass', 0.62); this.tone(125, 20, 0.62, 'sine', 0.52); this.noise(0.35, 920, 'bandpass', 0.28); }
       playBossSiren() { this.tone(440, 880, 0.45, 'sawtooth', 0.2); setTimeout(() => this.tone(880, 440, 0.45, 'sawtooth', 0.2), 460); }
       playHunterScreech() { this.tone(720, 1320, 0.22, 'sawtooth', 0.18); }
-      playReload() { this.tone(620, 420, 0.05, 'square', 0.08); setTimeout(() => this.tone(480, 780, 0.06, 'square', 0.08), 110); }
+      playReload(id = '') {
+        this.init();
+        if (['sawedoff', 'spas12', 'm1014', 'ksg'].includes(id)) {
+          this.noise(0.08, 1200, 'bandpass', 0.16);
+          setTimeout(() => this.tone(320, 210, 0.07, 'square', 0.12), 140);
+          setTimeout(() => this.noise(0.09, 1600, 'bandpass', 0.18), 290);
+        } else if (['mosin', 'awp', 'barrett', 'svd', 'vss'].includes(id)) {
+          this.tone(740, 420, 0.07, 'sawtooth', 0.13);
+          setTimeout(() => this.noise(0.08, 2200, 'bandpass', 0.15), 150);
+          setTimeout(() => this.tone(520, 940, 0.07, 'square', 0.13), 300);
+        } else if (['m249', 'pkm', 'm60', 'mg42', 'minigun'].includes(id)) {
+          this.noise(0.11, 900, 'lowpass', 0.22);
+          setTimeout(() => this.tone(240, 150, 0.09, 'sawtooth', 0.16), 170);
+          setTimeout(() => this.noise(0.10, 1800, 'bandpass', 0.18), 340);
+        } else if (['m79', 'rpg7', 'flamethrower'].includes(id)) {
+          this.tone(280, 140, 0.12, 'triangle', 0.18);
+          setTimeout(() => this.noise(0.12, 800, 'lowpass', 0.20), 190);
+        } else if (['railgun', 'plasma', 'taser'].includes(id)) {
+          this.tone(360, 1240, 0.18, 'sine', 0.14);
+          setTimeout(() => this.tone(1240, 820, 0.09, 'triangle', 0.12), 200);
+        } else {
+          // Pistolas, subfusiles y rifles: sacar cargador + insertar cargador
+          this.noise(0.05, 2400, 'highpass', 0.14);
+          this.tone(640, 390, 0.05, 'square', 0.11);
+          setTimeout(() => { this.noise(0.06, 1900, 'bandpass', 0.15); this.tone(460, 780, 0.06, 'square', 0.12); }, 150);
+        }
+      }
+      playReloadDone(id = '') {
+        if (['railgun', 'plasma', 'taser'].includes(id)) {
+          this.tone(880, 1560, 0.09, 'sine', 0.14);
+        } else {
+          this.noise(0.06, 2600, 'bandpass', 0.17);
+          this.tone(540, 980, 0.06, 'square', 0.12);
+        }
+      }
       playPlane() { this.noise(1.2, 240, 'lowpass', 0.2); this.tone(92, 56, 1.2, 'sawtooth', 0.07); }
       playCrateLand() { this.noise(0.2, 420, 'lowpass', 0.3); this.tone(120, 32, 0.2, 'sine', 0.24); }
       playPickup() { this.tone(540, 920, 0.1, 'triangle', 0.14); }
@@ -2620,6 +2672,99 @@
       playHeartbeat() { this.tone(70, 42, 0.12, 'sine', 0.2); setTimeout(() => this.tone(62, 38, 0.1, 'sine', 0.15), 155); }
     }
     const sfx = new SoundEngine();
+
+    /* =========================================================================
+     * MÚSICA DE FONDO PERSONALIZADA DESDE GITHUB
+     * Sube tus canciones en tu repo de GitHub (en la carpeta "musica/")
+     * con los nombres musica1.mp3, musica2.mp3, musica3.mp3... o cámbialos aquí.
+     * ========================================================================= */
+    const GITHUB_MUSIC_CONFIG = {
+      enabled: true,        // Pon false si quieres desactivar la música por defecto
+      folder: 'musica/',    // Carpeta en GitHub Pages (usa '' si las subes junto a index.html)
+      tracks: [
+        'musica1.mp3',
+        'musica2.mp3',
+        'musica3.mp3',
+        'musica4.mp3',
+        'musica5.mp3'
+      ],
+      volume: 0.35,         // Volumen de la música de fondo (0.0 a 1.0)
+      shuffle: true         // true = orden aleatorio, false = en orden
+    };
+
+    class MusicPlayer {
+      constructor(cfg) {
+        this.cfg = cfg;
+        this.enabled = localStorage.getItem('nxs_music_on') !== '0' && cfg.enabled;
+        this.audio = new Audio();
+        this.audio.preload = 'auto';
+        this.idx = 0;
+        this.started = false;
+        this.failed = new Set();
+        this.queue = [];
+        this.buildQueue();
+        this.audio.addEventListener('ended', () => this.next());
+        this.audio.addEventListener('error', () => {
+          const cur = this.queue[this.idx];
+          if (cur) this.failed.add(cur);
+          if (this.failed.size < this.queue.length) this.next();
+        });
+      }
+      buildQueue() {
+        const list = (this.cfg.tracks || []).map(t => (t.startsWith('http') ? t : (this.cfg.folder || '') + t));
+        this.queue = this.cfg.shuffle ? list.slice().sort(() => Math.random() - 0.5) : list;
+        this.idx = 0;
+        this.failed.clear();
+      }
+      syncVolume() {
+        const v = (sfx.muted || !this.enabled) ? 0 : Math.min(1, Math.max(0, this.cfg.volume * Math.min(1.5, sfx.volume)));
+        this.audio.volume = v;
+      }
+      start() {
+        if (!this.enabled || !this.queue.length || this.failed.size >= this.queue.length) return;
+        this.started = true;
+        this.syncVolume();
+        if (!this.audio.src) this.audio.src = this.queue[this.idx];
+        this.audio.play().catch(() => {});
+      }
+      next() {
+        if (!this.queue.length || this.failed.size >= this.queue.length) return;
+        for (let i = 0; i < this.queue.length; i++) {
+          this.idx = (this.idx + 1) % this.queue.length;
+          if (!this.failed.has(this.queue[this.idx])) {
+            this.audio.src = this.queue[this.idx];
+            this.syncVolume();
+            if (this.enabled) this.audio.play().catch(() => {});
+            return;
+          }
+        }
+      }
+      toggle() {
+        this.enabled = !this.enabled;
+        localStorage.setItem('nxs_music_on', this.enabled ? '1' : '0');
+        if (this.enabled) { this.failed.clear(); this.start(); }
+        else this.audio.pause();
+        this.syncVolume();
+        this.updateUI();
+        return this.enabled;
+      }
+      updateUI() {
+        const lb = document.getElementById('lobbyMusicBtn');
+        const pb = document.getElementById('pauseMusicBtn');
+        if (lb) lb.textContent = this.enabled ? '🎵 Música: ON' : '🎵 Música: OFF';
+        if (pb) pb.textContent = this.enabled ? '🎵 MÚSICA: ON' : '🎵 MÚSICA: OFF';
+      }
+    }
+    const bgMusic = new MusicPlayer(GITHUB_MUSIC_CONFIG);
+    window.setMusicaGitHub = function (tracks, folder = 'musica/') {
+      GITHUB_MUSIC_CONFIG.folder = folder;
+      if (Array.isArray(tracks) && tracks.length) GITHUB_MUSIC_CONFIG.tracks = tracks;
+      bgMusic.buildQueue();
+      bgMusic.start();
+      showToast('🎵 Lista de música actualizada');
+    };
+    window.addEventListener('pointerdown', () => { if (!bgMusic.started && bgMusic.enabled) bgMusic.start(); }, { once: true });
+    window.addEventListener('keydown', () => { if (!bgMusic.started && bgMusic.enabled) bgMusic.start(); }, { once: true });
 
     /*************************************************************************
      * 23 WEAPONS ARSENAL (SLOT 1: 16 PRIMARY, SLOT 2: 7 SECONDARY/MELEE)
@@ -2655,6 +2800,12 @@
       barrett:      { id:'barrett', slot:1, tier:6, price:2450, name:'Barrett M82', cat:'Antimaterial', mode:'semi', dmg:265, rate:1.2, mag:10, res:20, reload:2.7, bSpeed:1680, spread:0.006, recoil:15, pierce:6, kb:300, speedPen:24, color:'#334155', len:42 },
       minigun:      { id:'minigun', slot:1, tier:6, price:2800, name:'Minigun M134', cat:'Rotativa Pesada', mode:'auto', dmg:24, rate:0.042, mag:200, res:200, reload:3.5, bSpeed:1100, spread:0.14, recoil:5.0, pierce:1, kb:70, speedPen:40, color:'#475569', len:38 },
       railgun:      { id:'railgun', slot:1, tier:6, price:3200, name:'Cañón de Riel X-09', cat:'Láser Automático', mode:'auto', isRail:true, dmg:148, rate:0.14, mag:50, res:200, reload:2.2, bSpeed:2150, spread:0.012, recoil:4.5, pierce:6, kb:190, speedPen:16, color:'#0284c7', len:40 },
+      m4a1:         { id:'m4a1', slot:1, tier:3, price:940, name:'M4A1 Silenciada', cat:'Rifle Táctico', mode:'auto', dmg:36, rate:0.095, mag:30, res:150, reload:1.55, bSpeed:1200, spread:0.022, recoil:3.0, pierce:1, kb:82, speedPen:6, color:'#1e293b', len:35 },
+      galil:        { id:'galil', slot:1, tier:4, price:1150, name:'Galil ACE 5.56', cat:'Rifle de Asalto', mode:'auto', dmg:40, rate:0.105, mag:35, res:140, reload:1.75, bSpeed:1160, spread:0.045, recoil:4.6, pierce:2, kb:98, speedPen:9, color:'#374151', len:34 },
+      ksg:          { id:'ksg', slot:1, tier:4, price:1260, name:'KSG-12 Doble Tubo', cat:'Escopeta Bullpup', mode:'semi', dmg:25, pellets:8, rate:0.56, mag:14, res:56, reload:2.1, bSpeed:910, spread:0.21, recoil:9.5, pierce:1, kb:195, speedPen:10, color:'#1f2937', len:29 },
+      vss:          { id:'vss', slot:1, tier:5, price:1560, name:'VSS Vintorez', cat:'Francotirador Auto', mode:'auto', dmg:74, rate:0.16, mag:20, res:100, reload:1.85, bSpeed:1420, spread:0.014, recoil:5.2, pierce:3, kb:145, speedPen:10, color:'#5c3317', len:36 },
+      mg42:         { id:'mg42', slot:1, tier:6, price:2580, name:'MG-42 Sierra', cat:'Ametralladora Extrema', mode:'auto', dmg:36, rate:0.055, mag:150, res:300, reload:3.3, bSpeed:1180, spread:0.12, recoil:5.4, pierce:2, kb:105, speedPen:32, color:'#334155', len:40 },
+      plasma:       { id:'plasma', slot:1, tier:6, price:3450, name:'Rifle de Plasma MK-II', cat:'Energía Térmica', mode:'auto', isRail:true, isFlame:false, dmg:135, rate:0.12, mag:60, res:240, reload:2.1, bSpeed:1950, spread:0.018, recoil:3.5, pierce:5, kb:170, speedPen:14, color:'#7c3aed', len:38 },
 
       // SLOT 2: PISTOLAS Y MELEES (10)
       knife:        { id:'knife', slot:2, tier:1, price:0, name:'Cuchillo Táctico', cat:'Melee Base', melee:true, dmg:48, range:66, rate:0.36, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:2, speedPen:0, color:'#cbd5e1', len:18 },
@@ -2668,7 +2819,11 @@
       magnum:       { id:'magnum', slot:2, tier:4, price:580, name:'Revólver Magnum .357', cat:'Revólver', mode:'semi', dmg:88, rate:0.42, mag:6, res:36, reload:1.7, bSpeed:1180, spread:0.025, recoil:8, pierce:2, kb:165, speedPen:0, color:'#cbd5e1', len:23 },
       katana:       { id:'katana', slot:2, tier:5, price:680, name:'Katana Táctica', cat:'Melee Maestro', melee:true, dmg:132, range:106, rate:0.30, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:2, speedPen:0, color:'#e2e8f0', len:34 },
       sledge:       { id:'sledge', slot:2, tier:4, price:460, name:'Mazo Táctico', cat:'Melee Aturdidor', melee:true, stuns:true, dmg:165, range:92, rate:0.78, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:6, speedPen:8, color:'#475569', len:32 },
-      chainsaw:     { id:'chainsaw', slot:2, tier:5, price:950, name:'Motosierra', cat:'Melee Automático', melee:true, mode:'auto', dmg:44, range:84, rate:0.08, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:3, speedPen:10, color:'#ea580c', len:30 }
+      chainsaw:     { id:'chainsaw', slot:2, tier:5, price:950, name:'Motosierra', cat:'Melee Automático', melee:true, mode:'auto', dmg:44, range:84, rate:0.08, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:3, speedPen:10, color:'#ea580c', len:30 },
+      usp:          { id:'usp', slot:2, tier:3, price:310, name:'USP .45 Táctica', cat:'Pistola Táctica', mode:'semi', dmg:52, rate:0.24, mag:12, res:72, reload:1.15, bSpeed:1080, spread:0.025, recoil:3.8, pierce:1, kb:110, speedPen:0, color:'#1e293b', len:23 },
+      b93r:         { id:'b93r', slot:2, tier:4, price:490, name:'Beretta 93R', cat:'Pistola Ráfaga', mode:'auto', dmg:27, rate:0.068, mag:24, res:120, reload:1.3, bSpeed:1020, spread:0.07, recoil:2.6, pierce:1, kb:58, speedPen:0, color:'#475569', len:22 },
+      crowbar:      { id:'crowbar', slot:2, tier:3, price:260, name:'Palanca Táctica', cat:'Melee Aturdidor', melee:true, stuns:true, dmg:96, range:82, rate:0.46, mag:Infinity, res:Infinity, reload:0, spread:0, recoil:3, speedPen:2, color:'#b91c1c', len:27 },
+      taser:        { id:'taser', slot:2, tier:5, price:740, name:'Pistola de Arco Volt', cat:'Energía Eléctrica', mode:'semi', isRail:true, dmg:92, rate:0.32, mag:10, res:60, reload:1.5, bSpeed:1550, spread:0.02, recoil:3.2, pierce:3, kb:140, speedPen:0, color:'#0284c7', len:22 }
     };
 
     const TRAITS = [
@@ -3061,6 +3216,54 @@
           box(-2, -1.2, 25.5, 2.4, '#38bdf8', 0.45);
           hl(-2, -0.6, 24.5, 1.2, '#e0f2fe');
           break;
+        case 'm4a1':
+          poly([[-24, -2.5], [-11, -2.0], [-11, 2.0], [-24, 2.5]], '#1f2937', 0.9);
+          box(-11, -2.4, 25, 4.8, '#334155', 0.95);
+          box(14, -1.7, 13, 3.4, '#0f172a', 0.85);
+          break;
+        case 'galil':
+          box(-23, -2.2, 11.5, 4.4, '#1f2937', 0.9);
+          box(-11.5, -2.6, 26.5, 5.2, '#374151', 0.95);
+          box(15, -1.3, 10, 2.6, '#525252', 0.85);
+          break;
+        case 'ksg':
+          box(-19, -3.2, 34, 6.4, '#1f2937', 0.95); hl(-18, -2.1, 32, 1.5);
+          box(15, -2.0, 5, 4.0, '#475569', 0.85);
+          break;
+        case 'vss':
+          poly([[-25, -2.5], [-11, -2.0], [-11, 2.0], [-25, 2.5]], '#78350f', 0.95);
+          box(-11, -2.3, 15, 4.6, '#27272a', 0.95);
+          box(4, -2.0, 22, 4.0, '#1e293b', 0.95);
+          break;
+        case 'mg42':
+          poly([[-26, -3.0], [-12, -2.2], [-12, 2.2], [-26, 3.0]], '#78350f', 0.95);
+          box(-12, -2.9, 24, 5.8, '#334155', 0.95);
+          box(-2, 2.8, 7.5, 4.4, '#eab308', 0.7);
+          box(12, -2.0, 17, 4.0, '#475569', 0.9);
+          break;
+        case 'plasma':
+          box(-23, -3.6, 22, 7.2, '#312e81', 0.95);
+          box(-1, -3.4, 24, 6.8, '#4c1d95', 0.95);
+          box(2, -1.4, 20, 2.8, '#c084fc', 0.5);
+          break;
+        case 'usp':
+          box(-11, -2.0, 4.8, 4.0, '#111827', 0.7);
+          box(-8.5, -2.3, 19, 4.6, '#334155', 0.9);
+          box(10.5, -1.6, 8, 3.2, '#0f172a', 0.8);
+          break;
+        case 'b93r':
+          box(-11, -2.1, 5, 4.2, '#1e293b', 0.7);
+          box(-8.5, -2.4, 21, 4.8, '#475569', 0.9);
+          box(12.5, -1.4, 4.2, 2.8, '#1f2937', 0.75);
+          break;
+        case 'crowbar':
+          box(-18, -1.6, 32, 3.2, '#b91c1c', 0.9);
+          poly([[14, -1.6], [20, -4.5], [22, -2.2], [16, 1.6]], '#cbd5e1', 0.85);
+          break;
+        case 'taser':
+          box(-11, -2.5, 19, 5.0, '#0284c7', 0.9);
+          box(8, -2.2, 7, 1.4, '#38bdf8', 0.6); box(8, 0.8, 7, 1.4, '#38bdf8', 0.6);
+          break;
         default:
           box(-12, -2.2, 24, 4.4, '#525252', 0.9);
           break;
@@ -3419,6 +3622,62 @@
           box(-2, -2.2, 33, 4.4, '#38bdf8', 0.55);
           hl(-2, -1.0, 32, 2.0, '#e0f2fe');
           break;
+        case 'm4a1':
+          poly([[-36, -3.2], [-17, -3.8], [-17, 3.2], [-35, 5.6]], '#1f2937');
+          grip(-13, 3.4, 5, 9.5, 2.4, '#18181b'); poly([[-1, 3.4], [5, 3.4], [6.5, 15], [0.8, 15]], '#334155');
+          box(-17, -4.2, 34, 7.6, '#334155'); hl(-16, -3.6, 32, 1.8);
+          box(17, -3.2, 16, 4.6, '#0f172a');
+          break;
+        case 'galil':
+          box(-35, -3.4, 17, 6.2, '#1f2937'); grip(-13, 3.4, 5, 9.5, 2.4, '#18181b');
+          poly([[0, 3.4], [6, 3.4], [8.5, 16], [2.5, 16]], '#27272a');
+          box(-18, -4.4, 36, 8.0, '#374151'); hl(-17, -3.8, 34, 1.8);
+          box(18, -2.0, 14, 3.2, '#525252');
+          break;
+        case 'ksg':
+          box(-28, -5.5, 48, 10.6, '#1f2937'); hl(-27, -4.7, 46, 2.2);
+          grip(-4, 5.1, 5.2, 9.5, 1.8, '#111827');
+          box(20, -3.2, 10, 5.4, '#475569');
+          break;
+        case 'vss':
+          poly([[-38, -3.0], [-18, -3.8], [-17, 4.5], [-36, 7.2]], '#78350f');
+          box(-18, -4.2, 20, 7.6, '#27272a'); box(-12, -10.2, 15, 4.0, '#1f2937');
+          box(-2, 3.4, 6.5, 11.5, '#3f3f46');
+          box(2, -3.6, 33, 5.6, '#1e293b'); hl(3, -2.8, 31, 1.6);
+          break;
+        case 'mg42':
+          poly([[-38, -3.4], [-20, -4.2], [-20, 4.2], [-36, 6.8]], '#78350f');
+          grip(-15, 4.4, 5, 9.5, 2.2, '#18181b');
+          box(-20, -5.2, 34, 9.6, '#334155'); hl(-19, -4.4, 32, 2.0);
+          box(-5, 4.4, 14, 11, '#3f6212'); box(-3, 4.4, 10, 2.8, '#eab308', 0.6);
+          box(14, -3.2, 25, 5.2, '#475569');
+          break;
+        case 'plasma':
+          box(-34, -5.8, 34, 11.6, '#312e81'); hl(-33, -4.8, 32, 2.4);
+          grip(-12, 5.8, 5.6, 9.6, 2, '#1e1b4b');
+          box(0, -5.4, 32, 10.6, '#4c1d95');
+          box(4, -2.2, 26, 4.4, '#c084fc', 0.55); hl(5, -1.0, 24, 2.0, '#f3e8ff');
+          break;
+        case 'usp':
+          grip(-14, 1.6, 6.2, 11.5, 2.6, '#111827'); tguard(-7.8, 2.2, 8.6, 4.2);
+          box(-15, -5.6, 27, 7.6, '#334155'); hl(-14.5, -5.0, 26, 2.0);
+          box(12, -4.6, 13, 4.4, '#0f172a');
+          break;
+        case 'b93r':
+          grip(-14, 1.5, 6.2, 11.5, 2.6, '#1e293b');
+          box(5, 2.2, 3.8, 8.0, '#111827');
+          box(-15, -5.6, 30, 7.6, '#475569'); hl(-14.5, -5.0, 29, 2.0);
+          box(15, -4.4, 6.5, 3.6, '#1f2937');
+          break;
+        case 'crowbar':
+          box(-32, -2.2, 54, 4.4, '#b91c1c'); hl(-31, -1.6, 52, 1.2);
+          poly([[22, -2.2], [30, -8.5], [34, -5.2], [26, 2.2]], '#cbd5e1');
+          break;
+        case 'taser':
+          grip(-13, 2.0, 6.2, 11.2, 2.4, '#0f172a');
+          box(-14, -5.8, 26, 8.2, '#0284c7'); hl(-13, -5.0, 24, 2.0);
+          box(12, -4.4, 11, 2.2, '#38bdf8'); box(12, -0.4, 11, 2.2, '#38bdf8');
+          break;
         default:
           box(-18, -4, 36, 8, '#525252');
           break;
@@ -3711,7 +3970,11 @@
       pyro:        { name: 'Incinerador',     hp: 135, spd: 104, r: 18, dmg: 16, reward: 70,  col: '#7f1d1d', skin: '#fb923c', zH: 31, minWave: 4, desc: 'HABILIDAD: inmune al fuego y detona en explosión ígnea al morir.' },
       shrieker:    { name: 'Chillón',         hp: 60,  spd: 118, r: 15, dmg: 8,  reward: 65,  col: '#701a75', skin: '#f0abfc', zH: 27, minWave: 5, desc: 'HABILIDAD: su chillido acelera a los zombis cercanos.' },
       necromancer: { name: 'Nigromante',      hp: 155, spd: 86,  r: 18, dmg: 14, reward: 95,  col: '#4c1d95', skin: '#c4b5fd', zH: 32, minWave: 5, desc: 'HABILIDAD: invoca refuerzos no-muertos y cura a zombis cercanos.' },
-      juggernaut:  { name: 'Coloso Blindado', hp: 380, spd: 66,  r: 26, dmg: 28, reward: 125, col: '#1f2937', skin: '#9ca3af', zH: 42, minWave: 6, desc: 'HABILIDAD: lleva un escudo balístico frontal que reduce el daño.' }
+      juggernaut:  { name: 'Coloso Blindado', hp: 380, spd: 66,  r: 26, dmg: 28, reward: 125, col: '#1f2937', skin: '#9ca3af', zH: 42, minWave: 6, desc: 'HABILIDAD: lleva un escudo balístico frontal que reduce el daño.' },
+      bomber:      { name: 'Kamikaze',        hp: 62,  spd: 158, r: 16, dmg: 22, reward: 55,  col: '#991b1b', skin: '#fef08a', zH: 28, minWave: 3, desc: 'HABILIDAD: corre a toda velocidad y detona con explosivos al acercarse o morir.' },
+      leech:       { name: 'Sanguijuela',     hp: 112, spd: 118, r: 16, dmg: 14, reward: 65,  col: '#881337', skin: '#fda4af', zH: 29, minWave: 4, desc: 'HABILIDAD: recupera vida cada vez que muerde a un superviviente.' },
+      volt:        { name: 'Voltio',          hp: 105, spd: 148, r: 16, dmg: 16, reward: 80,  col: '#1e3a8a', skin: '#38bdf8', zH: 29, minWave: 5, desc: 'HABILIDAD: cargado de electricidad; se desplaza rápido y su aura daña al contacto.' },
+      phantom:     { name: 'Sombra',          hp: 98,  spd: 136, r: 15, dmg: 18, reward: 90,  col: '#0f172a', skin: '#a855f7', zH: 28, minWave: 6, desc: 'HABILIDAD: al recibir daño se teletransporta lateralmente para esquivar balas.' }
     };
 
     function spawnZombie(forcedType = null, fx = null, fy = null) {
@@ -3728,10 +3991,10 @@
       if (!forcedType) {
         const pool = ['walker', 'walker', 'toxic'];
         if (wave >= 2) pool.push('runner', 'runner', 'hunter', 'bloater', 'spitter');
-        if (wave >= 3) pool.push('armored', 'charger', 'stalker', 'freezer');
-        if (wave >= 4) pool.push('regen', 'pyro', 'spitter');
-        if (wave >= 5) pool.push('shrieker', 'necromancer');
-        if (wave >= 6) pool.push('juggernaut', 'pyro', 'stalker');
+        if (wave >= 3) pool.push('armored', 'charger', 'stalker', 'freezer', 'bomber');
+        if (wave >= 4) pool.push('regen', 'pyro', 'spitter', 'leech');
+        if (wave >= 5) pool.push('shrieker', 'necromancer', 'volt');
+        if (wave >= 6) pool.push('juggernaut', 'pyro', 'stalker', 'phantom');
         type = pool[Math.floor(Math.random() * pool.length)];
       }
 
@@ -3856,7 +4119,7 @@
       if (def.melee || player.reloading || w.mag >= def.mag || w.reserve <= 0) return;
       const rTime = def.reload * (hasTrait('fastreload') ? 0.6 : 1);
       player.reloading = true; player.reloadTotal = rTime; player.reloadTimer = rTime;
-      sfx.playReload();
+      sfx.playReload(w.id);
     }
 
     function firePlayerWeapon() {
@@ -4061,6 +4324,12 @@
     function damageZombie(z, dmg, kbX, kbY, isFire, hitKind = 'bullet') {
       if (z.type === 'pyro' && isFire && hitKind !== 'explosive') dmg *= 0.2;
       if (z.type === 'juggernaut' && hitKind === 'bullet') dmg *= 0.55;
+      if (z.type === 'phantom' && z.hp > dmg && (!z.tpCd || z.tpCd <= 0)) {
+        z.tpCd = 2.4;
+        const ang = Math.random() * Math.PI * 2;
+        z.x += Math.cos(ang) * 78; z.y += Math.sin(ang) * 78;
+        keepInBounds(z); ripple(z.x, z.y, '#a855f7');
+      }
       z.hp -= dmg; z.hitFlash = 0.1; z.sinceHit = 0; z.lastHitKind = hitKind;
       if (floaters.length < 40 && (!isFire || hitKind === 'explosive')) {
         addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), hitKind === 'crit' ? '#f97316' : '#fde047');
@@ -4239,6 +4508,7 @@
           const w = getActiveWeapon(), def = WEAPONS[w.id];
           const take = Math.min(def.mag - w.mag, w.reserve);
           w.mag += take; w.reserve -= take; player.reloading = false;
+          sfx.playReloadDone(w.id);
         }
       }
 
@@ -4700,6 +4970,7 @@
       for (let i = zombies.length - 1; i >= 0; i--) {
         const z = zombies[i];
         if (z.hitFlash > 0) z.hitFlash -= dt;
+        if (z.tpCd > 0) z.tpCd -= dt;
         if (z.attackCd > 0) z.attackCd -= dt;
 
         // Habilidades: regeneración (Cadavérico) y chillido (Chillón acelera a los cercanos)
@@ -4742,7 +5013,7 @@
           if (decals.length > maxDecals) decals.shift();
           if (z.type === 'toxic' || z.type === 'spitter') toxicPuddles.push({ x: z.x, y: z.y, radius: z.type === 'toxic' ? 68 : 48, life: 9.0, maxLife: 9.0 });
           if (z.type === 'bloater') explodeAt(z.x, z.y, 160, 80, true);
-          if (z.type === 'pyro') explodeAt(z.x, z.y, 175, 75, true);
+          if (z.type === 'pyro' || z.type === 'bomber') explodeAt(z.x, z.y, z.type === 'bomber' ? 190 : 175, z.type === 'bomber' ? 95 : 75, true);
 
           const r = Math.random();
           if (r < 0.22) pickups.push({ x: z.x, y: z.y, type: 'ammo', life: 22 });
@@ -4871,6 +5142,8 @@
           if (z.type === 'freezer' && target === player && !hasTrait('warmblood')) {
             player.frostTimer = Math.min(3.5, (player.frostTimer || 0) + 2.2);
           }
+          if (z.type === 'leech') { z.hp = Math.min(z.maxHp, z.hp + 28); addFloater(z.x, z.y - 24, '+28', '#fb7185'); }
+          if (z.type === 'bomber') { z.hp = 0; }
         }
       }
     }
@@ -5917,6 +6190,13 @@
       } else if (z.type === 'pyro') {
         c.strokeStyle = 'rgba(249, 115, 22, 0.78)'; c.lineWidth = 2.4;
         c.beginPath(); c.ellipse(cx, cy + 4, 19 * sc, 10 * sc, 0, 0, TAU); c.stroke();
+      } else if (z.type === 'volt') {
+        c.strokeStyle = 'rgba(56, 189, 248, 0.85)'; c.lineWidth = 2.4;
+        c.beginPath(); c.ellipse(cx, cy + 4, 21 * sc, 11 * sc, 0, 0, TAU); c.stroke();
+      } else if (z.type === 'bomber') {
+        const bp = 0.5 + 0.5 * Math.sin(performance.now() * 0.02);
+        c.strokeStyle = `rgba(239, 68, 68, ${bp})`; c.lineWidth = 2.6;
+        c.beginPath(); c.ellipse(cx, cy + 4, 20 * sc, 11 * sc, 0, 0, TAU); c.stroke();
       } else if (z.type === 'necromancer') {
         const p = 0.5 + 0.35 * Math.sin(performance.now() * 0.005);
         c.strokeStyle = `rgba(192, 132, 252, ${p})`; c.lineWidth = 2.2;
@@ -6577,7 +6857,7 @@
     });
 
     // Posiciones por defecto de los controles táctiles (porcentajes responsive)
-    const LAYOUT_KEY = 'nxs_touch_layout_v2';
+    const LAYOUT_KEY = 'nxs_touch_layout_v3';
     function getDefaultTouchLayout() {
       const W = window.innerWidth, H = window.innerHeight;
       return {
@@ -6587,6 +6867,10 @@
         btnShove:    { x: Math.round(W - 124),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnFlash:    { x: Math.round(W - 182),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnInteract: { x: Math.round(W - 188),       y: Math.round(H - 132), scale: 1, opacity: 0.92 },
+        btnRevive:   { x: Math.round(W - 248),       y: Math.round(H - 132), scale: 1, opacity: 0.95 },
+        btnShop:     { x: Math.round(W - 248),       y: Math.round(H - 194), scale: 0.96, opacity: 0.95 },
+        btnTurret:   { x: Math.round(W - 248),       y: Math.round(H - 72),  scale: 0.96, opacity: 0.95 },
+        btnGen:      { x: Math.round(W - 306),       y: Math.round(H - 132), scale: 0.92, opacity: 0.92 },
         btnDrop:     { x: Math.round(W - 188),       y: Math.round(H - 72),  scale: 0.92, opacity: 0.85 },
         btnInv:      { x: Math.round(W * 0.03 + 128),y: Math.round(H - 128), scale: 0.9, opacity: 0.85 },
         btnMap:      { x: Math.round(W * 0.03 + 128),y: Math.round(H - 68),  scale: 0.9, opacity: 0.85 },
@@ -6639,15 +6923,19 @@
       applyTouchLayout();
     });
 
-    // Actualiza visibilidad de botones contextuales (Agarrar/Revivir, Soltar, Bot)
+    // Actualiza visibilidad de botones contextuales SEPARADOS (Agarrar solo armas, Revivir, Tienda, Torreta, Gen)
     function updateMobileContextualButtons() {
       if (!player || gameState !== 'playing' || document.body.classList.contains('editing-controls')) return;
       const btnInteract = document.getElementById('btnInteract');
-      const btnInteractLbl = document.getElementById('btnInteractLbl');
+      const btnRevive = document.getElementById('btnRevive');
+      const btnShop = document.getElementById('btnShop');
+      const btnTurret = document.getElementById('btnTurret');
+      const btnTurretLbl = document.getElementById('btnTurretLbl');
+      const btnGen = document.getElementById('btnGen');
       const btnDrop = document.getElementById('btnDrop');
       const btnBot = document.getElementById('btnBot');
 
-      // ¿Hay un aliado abatido cerca para revivir?
+      // 1) Botón REVIVIR: solo cuando hay un aliado abatido cerca
       let canRevive = false;
       if (!player.downed && !player.pinnedBy) {
         if (bots.some(b => b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 82)) canRevive = true;
@@ -6658,18 +6946,28 @@
           }
         }
       }
+      if (btnRevive) btnRevive.classList.toggle('visible', canRevive);
+
+      // 2) Botón AGARRAR: únicamente para tomar armas del suelo / paquetes
       const canPickup = !player.downed && !player.pinnedBy && !!nearbySwapTarget;
+      btnInteract.classList.toggle('visible', canPickup);
+
+      // 3) Botón TIENDA: solo cuando estás en la zona de tienda
+      const canShop = !player.downed && !player.pinnedBy && !player.mountedTurret && nearShop;
+      if (btnShop) btnShop.classList.toggle('visible', canShop);
+
+      // 4) Botón TORRETA: solo cerca de la torreta o montado en ella
       const canDismount = !!player.mountedTurret;
-      const canTurret = !player.downed && !player.pinnedBy && !!nearTurret && !canRevive && !canPickup;
-      const canGen = !player.downed && !player.pinnedBy && nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0 && !canRevive && !canPickup;
-      const canShop = !player.downed && !player.pinnedBy && nearShop && !canRevive && !canPickup && !canTurret && !canGen;
-      btnInteract.classList.toggle('visible', canDismount || canRevive || canPickup || canTurret || canGen || canShop);
-      if (canDismount) btnInteractLbl.textContent = 'BAJAR';
-      else if (canRevive) btnInteractLbl.textContent = 'REVIVIR';
-      else if (canPickup) btnInteractLbl.textContent = 'AGARRAR';
-      else if (canTurret) btnInteractLbl.textContent = 'TORRETA';
-      else if (canGen) btnInteractLbl.textContent = 'LUZ GEN';
-      else if (canShop) btnInteractLbl.textContent = 'TIENDA';
+      const canTurret = !player.downed && !player.pinnedBy && !!nearTurret;
+      if (btnTurret) {
+        btnTurret.classList.toggle('visible', canDismount || canTurret);
+        if (btnTurretLbl) btnTurretLbl.textContent = canDismount ? 'BAJAR' : 'TORRETA';
+      }
+
+      // 5) Botón GENERADOR: solo cerca del generador en Sector a Oscuras
+      const canGen = !player.downed && !player.pinnedBy && nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0;
+      if (btnGen) btnGen.classList.toggle('visible', canGen);
+
       const btnFlash = document.getElementById('btnFlash');
       if (btnFlash) btnFlash.classList.toggle('visible', darkMode());
 
@@ -6771,8 +7069,30 @@
         } else if (act === 'flash') {
           toggleFlashlight();
         } else if (act === 'interact') {
+          // Solo agarra armas del suelo o paquetes aéreos
+          if (nearbySwapTarget) interactTapE();
+        } else if (act === 'revive') {
           keys.KeyE = true;
-          interactTapE();
+        } else if (act === 'shop') {
+          if (nearShop) openShop();
+        } else if (act === 'turret') {
+          if (player.mountedTurret) {
+            player.mountedTurret = null;
+            pushFeed('⬇ Bajaste de la torreta pesada');
+          } else if (nearTurret && !player.downed && !player.pinnedBy) {
+            player.mountedTurret = nearTurret;
+            player.x = nearTurret.x; player.y = nearTurret.y + 8;
+            player.reloading = false; player.channel = null;
+            sfx.playPickup();
+            pushFeed('🔫 ¡Montaste la Torreta Pesada!');
+          }
+        } else if (act === 'gen') {
+          if (nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0) {
+            generator.activeTimer = 16; generator.cooldown = 36;
+            sess.genActivations = (sess.genActivations || 0) + 1;
+            sfx.playBuy();
+            showAlert('💡 ¡GENERADOR ACTIVADO! REFLECTORES ENCENDIDOS (16s)', 3.2);
+          }
         } else if (act === 'drop') {
           dropCurrentWeapon();
         } else if (act === 'bot') {
@@ -6790,7 +7110,7 @@
         if (document.body.classList.contains('editing-controls')) return;
         e.preventDefault();
         btn.classList.remove('pressed');
-        if (act === 'interact') keys.KeyE = false;
+        if (act === 'revive') keys.KeyE = false;
       };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
@@ -7008,7 +7328,9 @@
     document.getElementById('pauseLobbyBtn').onclick = returnToLobby;
     document.getElementById('goLobbyBtn').onclick = returnToLobby;
     document.getElementById('restartBtn').onclick = () => { document.getElementById('gameOverScreen').classList.add('hidden'); document.body.classList.add('in-game'); initGame(); gameState = 'playing'; lastTime = performance.now(); };
-    document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; };
+    document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; bgMusic.syncVolume(); };
+    ['lobbyMusicBtn', 'pauseMusicBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.onclick = () => { sfx.init(); bgMusic.toggle(); }; });
+    bgMusic.updateUI();
     function syncVolumeUI(pct) {
       const p = Math.max(0, Math.min(250, Math.round(pct)));
       ['lobbyVolSlider', 'pauseVolSlider'].forEach(id => { const el = document.getElementById(id); if (el) el.value = p; });
@@ -7020,6 +7342,7 @@
         sfx.init();
         const p = parseInt(el.value, 10) || 0;
         sfx.setVolume(p / 100);
+        bgMusic.syncVolume();
         syncVolumeUI(p);
       });
     });
