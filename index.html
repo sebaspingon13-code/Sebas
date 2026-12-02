@@ -2,7 +2,11 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#07090d" />
   <title>NXS viruz zombie</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -30,7 +34,9 @@
       background: radial-gradient(circle at center, transparent 35%, rgba(185, 28, 28, 0.55) 100%);
       align-items: center; justify-content: center;
     }
-    #pinnedOverlay.show { display: flex; }
+    #pinnedOverlay.show { display: flex; animation: pinPulse 0.7s ease-in-out infinite alternate; }
+    #pinnedOverlay .pinned-alert { display: none; }
+    @keyframes pinPulse { from { opacity: 0.55; } to { opacity: 1; } }
     .pinned-alert {
       background: rgba(153, 27, 27, 0.92); border: 2px solid #fca5a5; color: #fff;
       font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 700;
@@ -401,6 +407,34 @@
     #toast.gold { border-color:#fbbf24; box-shadow:0 0 22px rgba(251,191,36,.55); }
     #flashHint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:11; font-family:'Chakra Petch'; font-size:12px; color:#fde68a; background:rgba(10,13,19,.8); padding:4px 12px; border-radius:8px; display:none; pointer-events:none; }
     .bot-row { animation: popIn .25s ease-out; }
+    #botInvPanel { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 25; display: none; width: 260px; background: rgba(10,13,19,0.94); border: 1px solid rgba(56,189,248,0.5); border-radius: 12px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); pointer-events: auto; user-select: none; touch-action: none; }
+    .bi-head { display: flex; justify-content: space-between; align-items: center; font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #38bdf8; margin-bottom: 8px; }
+    .bi-x { background: none; border: none; color: #94a3b8; font-size: 15px; cursor: pointer; }
+    .bi-slot { background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.25); border-radius: 8px; padding: 8px; margin-bottom: 6px; cursor: grab; touch-action: none; }
+    .bi-slot.empty { opacity: 0.4; cursor: default; }
+    .bi-num { font-size: 10px; color: #94a3b8; letter-spacing: 0.06em; }
+    .bi-w { font-family: 'Chakra Petch', sans-serif; font-size: 14px; font-weight: 700; color: #fbbf24; }
+    .bi-hint { font-size: 10px; color: #94a3b8; text-align: center; }
+    .bi-ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -50%); background: rgba(251,191,36,0.92); color: #111827; font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 12px; padding: 6px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+    .slot-box.drop-ok { outline: 2px solid #4ade80; box-shadow: 0 0 14px rgba(74,222,128,0.6); }
+    .slot-box.drop-bad { outline: 2px solid #ef4444; }
+    .inv-card { background: rgba(10,13,19,0.97); border: 1px solid rgba(56,189,248,0.45); border-radius: 14px; padding: 16px; width: min(720px, 94vw); max-height: 92vh; overflow: auto; font-family: 'Inter', sans-serif; user-select: none; }
+    .inv-title { display: flex; justify-content: space-between; align-items: center; font-family: 'Chakra Petch', sans-serif; font-size: 18px; font-weight: 700; color: #38bdf8; margin-bottom: 12px; }
+    .inv-small { font-size: 11px; color: #94a3b8; font-family: 'Inter', sans-serif; }
+    .inv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .inv-sub { font-size: 11px; color: #94a3b8; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .inv-slot { min-height: 70px; background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.25); border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: grab; touch-action: none; }
+    .inv-slot.empty { opacity: 0.4; cursor: default; }
+    .inv-slot.drop-ok { outline: 2px solid #4ade80; box-shadow: 0 0 14px rgba(74,222,128,0.5); }
+    .inv-slot.drop-bad { outline: 2px solid #ef4444; }
+    .inv-note { font-size: 11px; color: #64748b; }
+    .inv-hint { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 10px; }
+    .inv-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .inv-pill { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #e5e7eb; border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; }
+    .inv-pill.on { background: rgba(56,189,248,0.25); border-color: #38bdf8; }
+    .map-big { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(94vw, 760px); }
+    .map-big canvas { width: 100%; height: auto; max-height: 80vh; }
+    #bigMapCanvas { width: 100%; height: auto; background: #0c1017; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); }
     @keyframes popIn { from { transform: scale(.92); opacity:.4; } to { transform:none; opacity:1; } }
 
     /* --- Perfil, foto y amigos --- */
@@ -622,6 +656,22 @@
       #botContextMenu { width: min(195px, 72vw); padding: 7px; }
       .bcm-btn { padding: 5px; font-size: 10px; }
     }
+
+    /* ===== Inventario grande tipo DayZ ===== */
+    .inv-card { width: min(980px, 96vw); padding: 20px; }
+    .inv-cols { gap: 18px; }
+    .inv-col { background: rgba(255,255,255,0.03); border: 2px solid transparent; border-radius: 12px; padding: 10px; transition: border-color .12s, background .12s; }
+    .inv-col.drop-ok { border-color: #4ade80; background: rgba(74,222,128,0.08); }
+    .inv-slot { min-height: 168px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; border-style: solid; border-color: rgba(255,255,255,0.18); background: linear-gradient(160deg, rgba(30,41,59,0.7), rgba(15,23,42,0.85)); }
+    .inv-slot canvas { width: 100%; max-width: 300px; height: auto; pointer-events: none; }
+    .inv-slot .bi-w { font-size: 16px; }
+    .bi-ammo { font-family: 'Chakra Petch', sans-serif; font-size: 12px; color: #94a3b8; }
+    .inv-slot .bi-num { align-self: flex-start; }
+    .inv-slot.empty canvas, .inv-slot.empty .bi-ammo { display: none; }
+    .inv-slot.empty { min-height: 168px; justify-content: center; }
+    .bi-ghost { padding: 8px; background: rgba(15,23,42,0.95); border: 2px solid #fbbf24; color: #fbbf24; text-align: center; }
+    .bi-ghost canvas { display: block; }
+    @media (max-width: 700px) { .inv-cols { grid-template-columns: 1fr; } .inv-slot, .inv-slot.empty { min-height: 110px; } }
 </style>
 </head>
 <body>
@@ -652,11 +702,6 @@
             <div class="consumable-pill" id="medkitPill" title="Tocar para usar botiquín"><span>🩹 BOTIQUÍN <span class="key">[H/3]</span></span><span id="medkitCount">1</span></div>
             <div class="consumable-pill" id="antiviralPill" title="Tocar para usar vacuna"><span>💉 VACUNA <span class="key">[Q/4]</span></span><span id="antiviralCount">1</span></div>
           </div>
-        </div>
-
-        <div class="hud-panel bots-panel">
-          <div class="bots-title"><span>ESCUADRÓN</span><span style="color:#38bdf8;">CLIC = ARMA</span></div>
-          <div id="botsHudList"></div>
         </div>
 
         <div id="tacticalFeed"></div>
@@ -691,9 +736,9 @@
     <div class="hud-bottom">
       <div class="controls-hint">
         <span class="key-cap">WASD</span> Mover · <span class="key-cap">1/2</span> Slots · <span class="key-cap">R</span> Recargar ·
-        <span class="key-cap">E</span> Recoger / Revivir (mantener) · <span class="key-cap">G</span> Tirar arma ·
+        <span class="key-cap">E</span> Recoger / Curarte / Revivir (mantener) · <span class="key-cap">G</span> Tirar arma ·
         <span class="key-cap">SPACE</span> Empujón · <span class="key-cap">H</span> Botiquín (2.5s) ·
-        <span class="key-cap">Q</span> Vacuna (1.5s) · <span class="key-cap">CLIC DER.</span> Menú Bot · <span class="key-cap">T</span> Chat
+        <span class="key-cap">Q</span> Vacuna (1.5s) · <span class="key-cap">CLIC DER.</span> Curar compañero · <span class="key-cap">B</span> Inventario · <span class="key-cap">M</span> Mapa · <span class="key-cap">U</span> Chat
       </div>
 
       <div class="hud-panel weapon-hud">
@@ -776,15 +821,33 @@
   </div>
 
   <!-- BOT TACTICAL CONTEXT MENU -->
-  <div id="botContextMenu">
-    <div class="bcm-head">
-      <span class="bcm-name" id="bcmBotName">GHOST</span>
-      <button class="bcm-close" id="bcmCloseBtn">✕</button>
+  <!-- INVENTARIO (B) -->
+  <div id="invScreen" class="overlay-screen hidden">
+    <div class="inv-card">
+      <div class="inv-title"><span>🎒 INVENTARIO</span><span class="inv-small">B cerrar · E curarte · Clic der. cura al compañero seleccionado</span></div>
+      <div class="inv-cols">
+        <div class="inv-col" id="invColMe" data-owner="me">
+          <div class="inv-sub" id="invMeTitle">TÚ</div>
+          <div class="inv-slot" data-owner="me" data-slot="1" id="invMe1"></div>
+          <div class="inv-slot" data-owner="me" data-slot="2" id="invMe2"></div>
+        </div>
+        <div class="inv-col" id="invColMate" data-owner="mate">
+          <div class="inv-sub" id="invMateTitle">COMPAÑERO</div>
+          <div class="inv-pick" id="invMatePick"></div>
+          <div class="inv-slot" data-owner="mate" data-slot="1" id="invMa1"></div>
+          <div class="inv-slot" data-owner="mate" data-slot="2" id="invMa2"></div>
+        </div>
+      </div>
+      <div class="inv-note">Arrastra un arma fuera del panel para tirarla · arrástrala al inventario de tu compañero para cambiársela.</div>
     </div>
-    <div class="bcm-slots" id="bcmSlotsInfo"></div>
-    <button class="bcm-btn" id="bcmGiveBtn">🎁 DAR MI ARMA ACTUAL</button>
-    <button class="bcm-btn" id="bcmSwapBtn">🔄 INTERCAMBIAR ARMA</button>
-    <button class="bcm-btn" id="bcmHealBtn">🩹 CURAR (1 botiquín)</button>
+  </div>
+
+  <!-- MAPA (M) -->
+  <div id="mapScreen" class="overlay-screen hidden">
+    <div class="map-big">
+      <canvas id="bigMapCanvas" width="1200" height="900"></canvas>
+      <div class="inv-hint">M para cerrar · ⚪ tú · 🔵 aliados · 🔴 zombis</div>
+    </div>
   </div>
 
   <!-- IN-GAME CHAT -->
@@ -811,6 +874,7 @@
           <button class="small-btn" id="openFriendsBtn" style="display:none;">👥 Amigos <span id="friendsBadge"></span></button>
           <button class="small-btn" id="openCustomBtn">🎨 Personaje</button>
           <button class="small-btn" id="openAchBtn">🏆 Logros</button>
+          <button class="small-btn" id="openZedBtn">🧟 Zombis</button>
         </div>
       </div>
 
@@ -979,8 +1043,16 @@
     </div>
   </div>
 
+  <!-- ZOMBIS -->
+  <div class="overlay-screen hidden" id="zedModal"><div class="lobby-card" style="max-width:600px;max-height:92vh;overflow:auto;">
+    <div class="lobby-title" style="font-size:22px;margin-bottom:4px;">🧟 ENCICLOPEDIA ZOMBI</div>
+    <p id="zedSummary" style="text-align:center;font-size:12px;color:#94a3b8;margin-bottom:10px;"></p>
+    <div class="ach-grid" id="zedGrid"></div>
+    <div class="modal-actions"><button class="cta-btn secondary" id="zedCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button></div>
+  </div></div>
+
   <!-- CUSTOMIZE -->
-  <div class="overlay-screen hidden" id="customModal"><div class="lobby-card" style="max-width:580px;">
+  <div class="overlay-screen hidden" id="customModal"><div class="lobby-card" style="max-width:580px;max-height:92vh;overflow:auto;">
     <div class="lobby-title" style="font-size:22px;margin-bottom:8px;">🎨 PERSONALIZAR PERSONAJE</div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
       <canvas id="custPreview" width="150" height="170" style="background:#0b0f16;border:1px solid rgba(255,255,255,.12);border-radius:10px;"></canvas>
@@ -990,6 +1062,12 @@
         <div class="section-lbl">PIEL</div><div class="swatches" id="swHead"></div>
         <div class="section-lbl">ACCESORIO</div><div class="swatches" id="hatSelect"></div>
         <div class="section-lbl">COLOR DEL ACCESORIO</div><div class="swatches" id="swHat"></div>
+        <div class="section-lbl">PANTALÓN</div><div class="swatches" id="swPants"></div>
+        <div class="section-lbl">PEINADO</div><div class="swatches" id="hairSelect"></div>
+        <div class="section-lbl">COLOR DE CABELLO / BARBA</div><div class="swatches" id="swHair"></div>
+        <div class="section-lbl">EXTRA</div><div class="swatches" id="gearSelect"></div>
+        <div class="section-lbl">PATRÓN DE ROPA</div><div class="swatches" id="patSelect"></div>
+        <div class="section-lbl">ESTILO RÁPIDO</div><div class="swatches" id="presetSelect"></div>
       </div>
     </div>
     <div class="modal-actions"><button class="cta-btn" id="custSaveBtn" style="padding:9px 20px;font-size:13px;">GUARDAR</button><button class="cta-btn secondary" id="custCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button></div>
@@ -1113,6 +1191,15 @@
     }
 
     /* ---------------- Perfil, estadísticas y logros ---------------- */
+    /* Pantalla completa: en Android/Chrome se activa al primer toque (iOS no lo permite en navegador; usar "Añadir a inicio") */
+    function tryFullscreen() {
+      const el = document.documentElement;
+      if (document.fullscreenElement || !el.requestFullscreen) return;
+      el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
+    document.addEventListener('touchend', tryFullscreen, { passive: true });
+    document.addEventListener('click', tryFullscreen);
+
     const ACHIEVEMENTS = [
       { id: 'first_blood', icon: '🩸', name: 'Primer contacto', desc: 'Elimina tu primer zombi', test: s => s.kills >= 1 },
       { id: 'kills_100', icon: '💀', name: 'Cazador', desc: '100 bajas en total', test: s => s.kills >= 100 },
@@ -1125,10 +1212,18 @@
       { id: 'angel', icon: '😇', name: 'Ángel guardián', desc: 'Revive a 3 compañeros', test: s => s.revives >= 3 },
       { id: 'generous', icon: '🎁', name: 'Generoso', desc: 'Da armas a compañeros 3 veces', test: s => s.gives >= 3 },
       { id: 'regular', icon: '🎮', name: 'Habitual', desc: 'Juega 10 partidas', test: s => s.games >= 10 },
-      { id: 'night', icon: '🔦', name: 'Ojos en la oscuridad', desc: 'Ronda 3 en mapa oscuro o dificultad máxima', test: s => s.nightWave >= 3 }
+      { id: 'night', icon: '🔦', name: 'Ojos en la oscuridad', desc: 'Ronda 3 en mapa oscuro o dificultad máxima', test: s => s.nightWave >= 3 },
+      { id: 'kills_1000', icon: '🧟', name: 'Plaga', desc: '1000 bajas en total', test: s => s.kills >= 1000 },
+      { id: 'wave30', icon: '🌟', name: 'Inmortal', desc: 'Llega a la ronda 30', test: s => s.bestWave >= 30 },
+      { id: 'boss3', icon: '🏆', name: 'Terror de jefes', desc: 'Derrota a 3 jefes', test: s => s.bosses >= 3 },
+      { id: 'regular50', icon: '🕹️', name: 'Veterano de guerra', desc: 'Juega 50 partidas', test: s => s.games >= 50 },
+      { id: 'medic10', icon: '⚕️', name: 'Cirujano', desc: 'Cura a compañeros 10 veces', test: s => s.heals >= 10 },
+      { id: 'angel10', icon: '🕊️', name: 'Ángel de la guarda', desc: 'Revive a 10 compañeros', test: s => s.revives >= 10 },
+      { id: 'generous10', icon: '📦', name: 'Proveedor', desc: 'Da armas a compañeros 10 veces', test: s => s.gives >= 10 },
+      { id: 'night_max', icon: '🌑', name: 'Dificultad infernal', desc: 'Ronda 10 en dificultad máxima', test: s => s.nightWave >= 10 }
     ];
     function ensureProfile() {
-      userProfile.look = Object.assign({ body: '#1d4ed8', head: '#e2e8f0', hat: 'none', hatColor: '#dc2626' }, userProfile.look || {});
+      userProfile.look = Object.assign({ body: '#1d4ed8', head: '#e2e8f0', hat: 'none', hatColor: '#dc2626', pants: '#1e293b', hair: 'short', hairColor: '#3f2a14', gear: 'none', pattern: 'none' }, userProfile.look || {});
       userProfile.stats = Object.assign({ kills: 0, games: 0, bestWave: 0, bosses: 0, revives: 0, heals: 0, gives: 0, nightWave: 0 }, userProfile.stats || {});
       userProfile.ach = userProfile.ach || [];
     }
@@ -1817,95 +1912,181 @@
     }
     function drawWeaponModel(c, id, cx, cy, scale = 1) {
       c.save(); c.translate(cx, cy); c.scale(scale, scale);
-      c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
-      const rect = (x, y, w, h, fill) => {
-        const g = c.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, shade(fill, 38)); g.addColorStop(0.45, fill); g.addColorStop(1, shade(fill, -48));
-        c.fillStyle = g; c.fillRect(x, y, w, h);
-        c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x, y, w, Math.min(1.2, h));
-        c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x, y + h - 1, w, 1);
+      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 3; c.shadowOffsetY = 1.5;
+      const TAU = Math.PI * 2, DARK = '#0b1220';
+      const G = (y0, y1, col) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, shade(col, 48)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -55)); return g; };
+      const rr = (x, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+      const poly = (pts, fill) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.fillStyle = fill; c.fill(); };
+      const edge = (a = 0.55) => { c.strokeStyle = `rgba(0,0,0,${a})`; c.lineWidth = 0.8; c.stroke(); };
+      const body = (x0, x1, h, col, r = 2.5) => { rr(x0, -h / 2, x1 - x0, h, r); c.fillStyle = G(-h / 2, h / 2, col); c.fill(); edge(); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x0 + r, -h / 2 + 0.7, x1 - x0 - 2 * r, 0.9); };
+      const barrel = (x0, x1, h, col) => { rr(x0, -h / 2, x1 - x0, h, Math.min(1.2, h / 2)); c.fillStyle = G(-h / 2, h / 2, col); c.fill(); edge(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x0, -h / 2 + 0.5, x1 - x0, 0.7); };
+      const muzzle = (x, h) => { c.fillStyle = DARK; c.beginPath(); c.ellipse(x, 0, 1.3, Math.max(0.8, h / 2 - 0.7), 0, 0, TAU); c.fill(); };
+      const stock = (pts, col) => { poly(pts, G(-6, 6, col)); edge(); };
+      const grip = (x, y0, w, len, col, lean = 2.5) => { poly([[x, y0], [x + w, y0], [x + w - lean, y0 + len], [x - lean, y0 + len]], G(y0, y0 + len, col)); edge(); };
+      const mag = (x, y0, w, len, col, lean = 1) => { poly([[x, y0], [x + w, y0], [x + w - lean, y0 + len], [x - lean + 0.5, y0 + len]], G(y0, y0 + len, col)); edge(); };
+      const guard = (x, w, y0 = 4, h = 3) => { c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y0); c.quadraticCurveTo(x + w / 2, y0 + h + 2, x + w, y0); c.stroke(); };
+      const sight = (x, col = '#0f172a') => { c.fillStyle = col; c.fillRect(x, -5, 2.2, 2.4); edge(0.5); };
+      const pistol = (bodyCol, gripCol, opt = {}) => {
+        body(-12, 14, opt.h || 8, bodyCol, 2);
+        c.fillStyle = 'rgba(0,0,0,0.35)'; for (let i = 0; i < 4; i++) c.fillRect(3 + i * 2.4, -(opt.h || 8) / 2 + 1.2, 0.9, (opt.h || 8) - 2.4);
+        barrel(12, opt.bl || 22, opt.bh || 3.2, opt.bc || '#334155'); muzzle(opt.bl || 22, opt.bh || 3.2);
+        sight(18, '#0f172a');
+        grip(-8, (opt.h || 8) / 2 - 0.5, opt.gw || 5, opt.gl || 10, gripCol, 2.5);
+        guard(-5, 9, (opt.h || 8) / 2, 3);
       };
       switch (id) {
-        case 'knife':
-          rect(-20, -3, 14, 6, '#334155'); rect(-6, -6, 3, 12, '#94a3b8');
-          c.fillStyle = '#e2e8f0'; c.beginPath(); c.moveTo(-3, -4); c.lineTo(22, -4); c.lineTo(28, 1); c.lineTo(-3, 4); c.closePath(); c.fill(); break;
-        case 'machete':
-          rect(-28, -3, 14, 6, '#1e293b');
-          c.fillStyle = '#cbd5e1'; c.beginPath(); c.moveTo(-14, -4); c.lineTo(28, -7); c.lineTo(34, 2); c.lineTo(-14, 5); c.closePath(); c.fill(); break;
-        case 'axe':
-          rect(-32, -2, 54, 5, '#92400e');
-          c.fillStyle = '#dc2626'; c.fillRect(14, -12, 14, 22);
-          c.fillStyle = '#e2e8f0'; c.fillRect(14, 7, 14, 4); break;
-        case 'm9': case 'glock18':
-          rect(-14, -8, 30, 7, id === 'glock18' ? '#334155' : '#64748b'); rect(-12, -1, 10, 14, '#1e293b'); break;
-        case 'deagle':
-          rect(-16, -9, 36, 9, '#cbd5e1'); rect(-13, 0, 11, 15, '#1e293b'); break;
-        case 'magnum':
-          rect(-14, -7, 14, 10, '#cbd5e1'); rect(0, -7, 24, 5, '#e2e8f0'); rect(-16, 2, 9, 13, '#78350f'); break;
-        case 'sawedoff':
-          rect(-22, -1, 14, 9, '#78350f'); rect(-8, -6, 28, 6, '#475569'); rect(0, 0, 14, 4, '#92400e'); break;
-        case 'spas12':
-          rect(-34, -5, 16, 8, '#334155'); rect(-18, -7, 26, 9, '#475569'); rect(8, -6, 26, 4, '#64748b'); rect(4, -1, 22, 4, '#1e293b'); break;
-        case 'aa12':
-          rect(-34, -7, 46, 12, '#334155'); rect(12, -5, 20, 5, '#64748b');
-          c.fillStyle = '#1e293b'; c.beginPath(); c.arc(-2, 10, 9, 0, Math.PI * 2); c.fill(); break;
-        case 'mp5': case 'vector':
-          rect(-26, -6, 12, 6, '#1e293b'); rect(-14, -8, 26, 10, '#334155'); rect(12, -5, 14, 4, '#64748b'); rect(0, 2, 6, 14, '#1e293b'); break;
-        case 'p90':
-          rect(-28, -7, 50, 13, '#475569'); rect(-18, -10, 32, 4, '#94a3b8'); rect(22, -4, 8, 4, '#1e293b'); break;
-        case 'm16a4': case 'an94':
-          rect(-36, -6, 16, 9, '#1e293b'); rect(-20, -7, 26, 9, '#334155'); rect(6, -5, 30, 4, '#64748b'); rect(-6, 2, 7, 13, '#475569'); break;
-        case 'ak47':
-          rect(-36, -4, 16, 9, '#92400e'); rect(-20, -7, 24, 9, '#334155'); rect(4, -6, 16, 6, '#92400e'); rect(20, -5, 16, 3, '#64748b'); rect(-4, 2, 7, 14, '#475569'); break;
-        case 'scarh':
-          rect(-36, -6, 16, 10, '#a16207'); rect(-20, -8, 36, 11, '#ca8a04'); rect(16, -5, 18, 4, '#334155'); rect(-5, 3, 9, 13, '#713f12'); break;
-        case 'mosin':
-          rect(-40, -3, 20, 8, '#92400e'); rect(-20, -5, 42, 6, '#92400e'); rect(22, -4, 22, 3, '#64748b'); rect(-12, -10, 18, 4, '#1e293b'); break;
-        case 'barrett':
-          rect(-42, -6, 18, 10, '#1e293b'); rect(-24, -8, 32, 11, '#334155'); rect(8, -6, 32, 4, '#64748b'); rect(38, -8, 7, 8, '#475569'); rect(-16, -14, 24, 5, '#0f172a'); break;
-        case 'm249':
-          rect(-38, -5, 14, 9, '#1e293b'); rect(-24, -8, 34, 12, '#365314'); rect(10, -5, 24, 5, '#475569'); rect(-8, 4, 16, 12, '#4d7c0f'); break;
-        case 'minigun':
-          rect(-30, -10, 26, 18, '#334155'); rect(-4, -8, 38, 3, '#94a3b8'); rect(-4, -3, 38, 3, '#cbd5e1'); rect(-4, 2, 38, 3, '#64748b'); break;
-        case 'flamethrower':
-          rect(-32, -9, 16, 16, '#b91c1c'); rect(-16, -5, 36, 7, '#475569'); rect(20, -7, 12, 11, '#991b1b'); break;
-        case 'm79':
-          rect(-32, -3, 18, 9, '#92400e'); rect(-14, -7, 36, 10, '#475569'); break;
+        case 'knife': {
+          rr(-21, -2.6, 13, 5.2, 2); c.fillStyle = G(-3, 3, '#451a03'); c.fill(); edge();
+          c.fillStyle = '#94a3b8'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(-18 + i * 4, 0, 0.9, 0, TAU); c.fill(); }
+          rr(-7.5, -5.5, 2.5, 11, 1); c.fillStyle = G(-5, 6, '#94a3b8'); c.fill(); edge();
+          poly([[-5, -3.6], [14, -3.9], [22, -3], [27, 1.4], [18, 3.9], [-5, 3.6]], G(-4, 4, '#e2e8f0')); edge();
+          c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-3, -2.6); c.lineTo(21, -2.4); c.stroke();
+          break; }
+        case 'machete': {
+          rr(-28, -3, 14, 6, 2.5); c.fillStyle = G(-3, 3, '#1e293b'); c.fill(); edge();
+          c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 0.8; for (let x = -26; x < -15; x += 2.5) { c.beginPath(); c.moveTo(x, -3); c.lineTo(x + 1.5, 3); c.stroke(); }
+          rr(-15, -5.5, 2.5, 11, 1); c.fillStyle = G(-5, 6, '#64748b'); c.fill(); edge();
+          poly([[-13, -3.4], [14, -6.6], [29, -6], [36, -1.5], [35, 2], [-13, 4.6]], G(-7, 5, '#cbd5e1')); edge();
+          c.strokeStyle = '#334155'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-13, -3.6); c.lineTo(29, -6.4); c.stroke();
+          c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-10, 2.5); c.lineTo(30, -1.5); c.stroke();
+          break; }
+        case 'axe': {
+          rr(-34, -2.3, 52, 4.6, 2.3); c.fillStyle = G(-3, 3, '#92400e'); c.fill(); edge();
+          c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 0.6; for (let x = -30; x < 14; x += 6) { c.beginPath(); c.moveTo(x, -2); c.quadraticCurveTo(x + 2, 0, x + 1, 2); c.stroke(); }
+          poly([[12, -3], [16, -11.5], [24, -12.5], [29, -8], [29, 8], [24, 12.5], [16, 11.5], [12, 3]], G(-12, 12, '#dc2626')); edge();
+          poly([[27, -8.5], [32, -6], [33.5, 0], [32, 6], [27, 8.5]], G(-9, 9, '#e2e8f0')); edge();
+          break; }
+        case 'm9': pistol('#64748b', '#1e293b', { h: 8, bl: 22, bh: 3.2, gw: 5, gl: 10 }); break;
+        case 'glock18': pistol('#334155', '#0f172a', { h: 8, bl: 21, bh: 3, gw: 6, gl: 11 }); break;
+        case 'deagle': pistol('#cbd5e1', '#1e293b', { h: 10, bl: 26, bh: 4.5, bc: '#94a3b8', gw: 6, gl: 12 }); break;
+        case 'magnum': {
+          body(-8, 12, 8, '#e2e8f0', 2);
+          c.fillStyle = G(-6, 6, '#cbd5e1'); c.beginPath(); c.arc(-2, 0, 6, 0, TAU); c.fill(); edge();
+          c.fillStyle = DARK; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(-2 + Math.cos(i * 1.047) * 3.4, Math.sin(i * 1.047) * 3.4, 0.9, 0, TAU); c.fill(); }
+          barrel(10, 27, 3.4, '#e2e8f0'); muzzle(27, 3.4);
+          sight(22, '#0f172a');
+          grip(-11, 3.5, 6, 12, '#78350f', 2); guard(-6, 10, 5, 3);
+          break; }
+        case 'sawedoff': {
+          stock([[-25, -2.5], [-12, -4], [-10, 4], [-23, 5.5]], '#78350f');
+          body(-12, 3, 8, '#475569', 2);
+          c.save(); c.translate(0, -1.8); barrel(3, 22, 2.6, '#64748b'); muzzle(22, 2.6); c.restore();
+          c.save(); c.translate(0, 1.6); barrel(3, 22, 2.6, '#64748b'); muzzle(22, 2.6); c.restore();
+          grip(-14, 4, 4, 9, '#78350f', 2); guard(-8, 6, 4, 2.5);
+          break; }
+        case 'spas12': {
+          stock([[-35, -3.5], [-17, -4.5], [-16, 4.5], [-33, 5]], '#334155');
+          body(-18, 8, 9, '#475569', 2);
+          c.save(); c.translate(0, -2.6); barrel(8, 34, 3.6, '#334155'); c.restore();
+          c.save(); c.translate(0, 2.4); barrel(6, 30, 2.4, '#1e293b'); c.restore();
+          rr(8, -5.5, 14, 7.5, 2.5); c.fillStyle = G(-5, 2, '#1e293b'); c.fill(); edge();
+          muzzle(34, 3.6);
+          grip(-10, 4.5, 4, 9, '#1e293b', 2); guard(-6, 7, 4.5, 3);
+          break; }
+        case 'aa12': {
+          stock([[-35, -4.5], [-18, -6], [-17, 6], [-33, 6.5]], '#1f2937');
+          body(-18, 22, 12, '#334155', 3);
+          c.fillStyle = G(2, 22, '#1e293b'); c.beginPath(); c.arc(0, 9, 8.5, 0, TAU); c.fill(); edge();
+          c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 0.7; for (let a = 0; a < 6; a++) { c.beginPath(); c.moveTo(0, 9); c.lineTo(Math.cos(a) * 8, 9 + Math.sin(a) * 8); c.stroke(); }
+          barrel(20, 36, 5.5, '#64748b'); muzzle(36, 5.5);
+          grip(-9, 6, 5, 10, '#0f172a', 2); guard(-5, 8, 6, 3);
+          break; }
+        case 'mp5': case 'vector': {
+          const col = id === 'vector' ? '#4b5563' : '#334155';
+          stock([[-27, -2.5], [-17, -2.5], [-17, 1.5], [-27, 1.5]], '#1e293b');
+          body(-18, 14, 8, col, 2);
+          barrel(14, 26, 3.2, '#475569'); muzzle(26, 3.2);
+          sight(11, '#0f172a');
+          mag(-2, 4, 5, 11, '#1e293b', 1);
+          grip(-10, 4, 4, 9, '#1e293b', 2); guard(-7, 7, 4, 2.5);
+          break; }
+        case 'p90': {
+          body(-18, 20, 12, '#475569', 4);
+          rr(-8, -11, 22, 4.5, 2); c.fillStyle = G(-11, -6.5, '#94a3b8'); c.fill(); edge();
+          rr(-2, -4, 8, 3, 1); c.fillStyle = DARK; c.fill();
+          barrel(20, 28, 4, '#94a3b8'); muzzle(28, 4);
+          grip(-12, 6, 6, 8, '#1e293b', 1);
+          break; }
+        case 'm16a4': case 'an94': {
+          const col = id === 'an94' ? '#3f3f46' : '#334155', hg = id === 'an94' ? '#27272a' : '#1e293b';
+          stock([[-36, -3.2], [-18, -3.8], [-17, 3], [-34, 4.2]], '#1f2937');
+          body(-18, 16, 8, col, 2);
+          rr(-12, -11.5, 22, 3.6, 1.5); c.fillStyle = '#0f172a'; c.fill(); edge();
+          rr(4, -4.2, 14, 8.4, 2); c.fillStyle = G(-4, 4, hg); c.fill(); edge();
+          barrel(16, 30, 3, '#64748b'); rr(28, -2.5, 6, 5, 1); c.fillStyle = DARK; c.fill();
+          mag(-2, 4, 5, 14, '#1e293b', 1);
+          grip(-10, 4, 4, 9, '#0f172a', 2); guard(-7, 7, 4, 2.5);
+          break; }
+        case 'ak47': case 'scarh': {
+          const wood = id === 'ak47' ? '#92400e' : '#a16207', body2 = id === 'ak47' ? '#334155' : '#57534e';
+          stock([[-37, -3.4], [-18, -4.4], [-16, 3.4], [-35, 6.4]], wood);
+          body(-18, 14, 9, body2, 2);
+          rr(4, -4.6, 16, 9.2, 2.5); c.fillStyle = G(-5, 5, wood); c.fill(); edge();
+          c.strokeStyle = 'rgba(0,0,0,0.2)'; c.lineWidth = 0.6; for (let x = 6; x < 19; x += 3) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x, 4); c.stroke(); }
+          barrel(8, 20, 2, '#475569');
+          barrel(14, 30, 3.4, '#52525b'); muzzle(30, 3.4);
+          sight(24, '#0f172a');
+          mag(-4, 4.5, 7, 13, '#475569', -2);
+          grip(-10, 4.5, 5, 10, id === 'ak47' ? '#4a2c0e' : '#78350f', 3); guard(-7, 7, 4.5, 3);
+          break; }
+        case 'mosin': {
+          stock([[-41, -3.5], [-21, -3.5], [-19, 4], [-37, 6.5], [-41, 2]], '#92400e');
+          body(-21, 4, 7, '#78350f', 2);
+          rr(-8.5, -6.5, 4.5, 2.2, 1); c.fillStyle = '#94a3b8'; c.fill(); edge();
+          c.fillStyle = '#94a3b8'; c.beginPath(); c.arc(-6.2, -7.2, 1.6, 0, TAU); c.fill(); edge();
+          rr(4, -3.6, 14, 7.2, 1.5); c.fillStyle = G(-4, 4, '#92400e'); c.fill(); edge();
+          barrel(4, 36, 2.8, '#64748b'); muzzle(36, 2.8);
+          grip(-13, 4, 4, 8, '#78350f', 2);
+          break; }
+        case 'barrett': {
+          stock([[-44, -4.5], [-22, -5.5], [-20, 4], [-42, 6]], '#0f172a');
+          body(-22, 8, 9, '#334155', 2);
+          rr(-10, -14, 22, 6, 3); c.fillStyle = G(-14, -8, '#1f2937'); c.fill(); edge();
+          c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(12, -11, 1.8, 0, TAU); c.fill();
+          rr(-4, -8.6, 8, 3, 1); c.fillStyle = '#475569'; c.fill(); edge();
+          barrel(8, 40, 3.6, '#64748b');
+          rr(36, -3.6, 8, 7.2, 1.5); c.fillStyle = G(-4, 4, '#475569'); c.fill(); edge();
+          mag(-6, 4.5, 4, 9, '#1e293b', 1);
+          grip(-12, 4, 4, 9, '#0f172a', 2);
+          break; }
+        case 'm249': {
+          stock([[-32, -4], [-20, -5], [-18, 4], [-30, 6]], '#1e293b');
+          body(-22, 16, 11, '#365314', 3);
+          rr(-4, -9, 12, 3, 1.5); c.fillStyle = '#1e293b'; c.fill(); edge();
+          rr(14, -3.5, 14, 7, 1.5); c.fillStyle = G(-4, 4, '#3f6212'); c.fill(); edge();
+          barrel(14, 32, 3.6, '#475569'); muzzle(32, 3.6);
+          rr(-6, 5.5, 14, 9, 1.5); c.fillStyle = G(5, 15, '#4d7c0f'); c.fill(); edge();
+          c.fillStyle = '#facc15'; for (let i = 0; i < 6; i++) c.fillRect(-18 + i * 2.6, 4.8, 1.7, 3);
+          grip(-12, 5, 4, 9, '#1e293b', 2);
+          break; }
+        case 'minigun': {
+          body(-30, 8, 18, '#334155', 4);
+          rr(-26, -4, 3, 8, 1); c.fillStyle = '#94a3b8'; c.fill(); edge();
+          for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; c.save(); c.translate(0, Math.sin(a) * 4.2); barrel(8, 34, 2.6, '#94a3b8'); c.restore(); }
+          rr(30, -7.5, 6, 15, 2); c.fillStyle = G(-8, 8, '#64748b'); c.fill(); edge();
+          c.fillStyle = DARK; c.beginPath(); c.arc(36, 0, 3.6, 0, TAU); c.fill();
+          grip(-10, 9, 4, 9, '#1e293b', 2);
+          break; }
+        case 'flamethrower': {
+          c.strokeStyle = '#1f2937'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-19, -2); c.quadraticCurveTo(-14, 8, -6, 2); c.stroke();
+          rr(-34, -10, 15, 18, 4); c.fillStyle = G(-10, 8, '#b91c1c'); c.fill(); edge();
+          c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(-33, -3, 13, 1.2);
+          body(-20, 12, 9, '#475569', 2);
+          poly([[12, -3], [30, -2.5], [30, 2.5], [12, 3]], G(-3, 3, '#991b1b')); edge();
+          c.fillStyle = 'rgba(249,115,22,0.35)'; c.beginPath(); c.arc(31, 0, 3.4, 0, TAU); c.fill();
+          c.fillStyle = '#f97316'; c.beginPath(); c.arc(31, 0, 1.6, 0, TAU); c.fill();
+          grip(-10, 4.5, 4, 9, '#1e293b', 2);
+          break; }
+        case 'm79': {
+          stock([[-30, -3], [-14, -3.5], [-14, 4], [-30, 7]], '#92400e');
+          body(-14, 8, 8, '#475569', 2);
+          rr(-4, -5.5, 30, 11, 5); c.fillStyle = G(-6, 6, '#475569'); c.fill(); edge();
+          c.fillStyle = DARK; c.beginPath(); c.ellipse(26, 0, 1.8, 4.6, 0, 0, TAU); c.fill();
+          sight(14, '#0f172a');
+          grip(-8, 4, 4, 9, '#1e293b', 2);
+          break; }
+        default: break;
       }
-      // --- detalles de modelado ---
-      c.shadowColor = 'transparent';
-      const ln = (x1, y1, x2, y2, col, w = 1) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
-      const dot = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
-      const dk = 'rgba(0,0,0,0.42)';
-      if (id === 'm9' || id === 'glock18' || id === 'deagle') {
-        for (let i = 0; i < 4; i++) ln(2 + i * 2.5, -8, 2 + i * 2.5, -1, dk);
-        c.strokeStyle = dk; c.lineWidth = 1.4; c.beginPath(); c.arc(-1, 2, 4, 0, Math.PI); c.stroke();
-        c.fillStyle = '#0b1220'; c.fillRect(id === 'deagle' ? 18 : 14, -6, 2.5, 3);
-      } else if (id === 'magnum') {
-        dot(-7, -2, 5.5, '#94a3b8'); for (let a = 0; a < 3; a++) ln(-7 + Math.cos(a * 2.1) * 5, -2 + Math.sin(a * 2.1) * 5, -7, -2, dk);
-        c.fillStyle = '#0b1220'; c.fillRect(22, -6, 2.5, 3);
-      } else if (id === 'knife' || id === 'machete') {
-        ln(0, -1, id === 'knife' ? 22 : 26, id === 'knife' ? -1 : -2, 'rgba(0,0,0,0.25)', 1.3); ln(2, -4, id === 'knife' ? 24 : 28, id === 'knife' ? -3.5 : -6, 'rgba(255,255,255,0.7)', 1);
-      } else if (id === 'axe') {
-        ln(29, -12, 29, 11, 'rgba(255,255,255,0.65)', 1.4); for (let i = 0; i < 4; i++) ln(-28 + i * 3, -2, -28 + i * 3, 3, dk);
-      } else if (id === 'spas12') { for (let i = 0; i < 4; i++) ln(8 + i * 4, -1, 8 + i * 4, 3, dk); dot(33, -5, 1.4, '#0b1220');
-      } else if (id === 'sawedoff') { ln(-8, -3, 20, -3, dk, 1.2); dot(20, -3, 1.6, '#0b1220'); for (let i = 0; i < 3; i++) ln(-20 + i * 3, 0, -20 + i * 3, 7, dk);
-      } else if (id === 'aa12') { dot(-2, 10, 5, '#0f172a'); for (let a = 0; a < 6; a++) ln(-2, 10, -2 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, dk);
-      } else if (['m16a4', 'an94', 'ak47', 'scarh'].includes(id)) {
-        c.fillStyle = '#0b1220'; c.fillRect(-8, -5, 6, 2); c.fillRect(30, -8.5, 2, 3.5); ln(-10, -9, 4, -9, 'rgba(255,255,255,0.18)', 1);
-        if (id === 'ak47') { c.fillStyle = '#4a2c0e'; c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(-2, 14, 8, 17); c.lineTo(11, 13); c.quadraticCurveTo(4, 11, 4, 2); c.fill(); }
-        if (id === 'm16a4') { c.fillStyle = '#0f172a'; c.fillRect(-16, -11, 14, 3); }
-        if (id === 'scarh') for (let i = 0; i < 5; i++) ln(18 + i * 3, -5, 18 + i * 3, -2, dk);
-      } else if (id === 'mp5' || id === 'vector') {
-        c.fillStyle = '#0f172a'; c.fillRect(-6, -12, 9, 3); dot(-1.5, -10.5, 1.3, '#ef4444'); ln(-26, -3, -14, -3, dk);
-      } else if (id === 'p90') { for (let i = 0; i < 6; i++) c.fillRect(-14 + i * 5, -11.5, 2, 1.5);
-        dot(8, -3, 2, 'rgba(0,0,0,.35)');
-      } else if (id === 'mosin') { dot(6, -8, 3.2, '#38bdf8'); ln(-12, -10, 6, -10, 'rgba(255,255,255,.3)'); ln(-18, -2, 22, -2, 'rgba(0,0,0,.25)', 1);
-      } else if (id === 'barrett') { dot(8, -11.5, 3.6, '#38bdf8'); c.fillStyle = '#0b1220'; c.fillRect(38, -8, 2, 8); ln(-14, -14, 8, -14, 'rgba(255,255,255,.25)');
-      } else if (id === 'm249') { for (let i = 0; i < 6; i++) dot(-6 + i * 3.6, 12.5, 1.4, '#facc15'); c.fillStyle = '#0f172a'; c.fillRect(-12, -12, 18, 3);
-      } else if (id === 'minigun') { for (let i = 0; i < 3; i++) c.fillRect(8 + i * 10, -10, 2, 16); dot(34, -4, 5, 'rgba(0,0,0,.35)'); dot(34, -4, 2.2, '#0b1220');
-      } else if (id === 'flamethrower') { dot(31, -2, 3.2, 'rgba(249,115,22,.35)'); dot(31, -2, 1.7, '#f97316'); ln(-30, -7, -18, -7, 'rgba(255,255,255,.35)', 1.4);
-      } else if (id === 'm79') { c.fillStyle = '#0f172a'; c.fillRect(8, -11, 2, 4); for (let i = 0; i < 3; i++) ln(-30 + i * 4, -2, -30 + i * 4, 5, dk); dot(22, -2, 2.4, '#0b1220'); }
       c.restore();
     }
 
@@ -2010,7 +2191,7 @@
       sessionOpen = true; sess.revives = 0; sess.heals = 0; sess.gives = 0; flashlightOn = false; takenSup.clear(); floaters = []; ripples = [];
       selectedBot = null; lastHudWeaponId = null;
       document.getElementById('bossBarWrap').classList.remove('show');
-      document.getElementById('botContextMenu').classList.remove('show');
+      closeInventory(); closeMap();
       document.getElementById('pinnedOverlay').classList.remove('show');
 
       player = {
@@ -2130,6 +2311,18 @@
       showAlert(`⚠ RONDA ${completedWave} CONCLUIDA — JEFE DETECTADO: ${name} ⚠`, 5.0);
     }
 
+    const ZOMBIE_DEF = {
+      walker:   { name: 'Caminante', hp: 72, spd: 92, r: 16, dmg: 12, col: '#4d7c0f', skin: '#65a30d', zH: 28, minWave: 1, desc: 'Zombi común. Lento y sin habilidades; ataca de cerca.' },
+      toxic:    { name: 'Tóxico', hp: 88, spd: 102, r: 17, dmg: 12, col: '#14532d', skin: '#bef264', zH: 30, minWave: 1, desc: 'Deja charcos tóxicos al moverse y al morir.' },
+      hunter:   { name: 'Cazador', hp: 84, spd: 132, r: 15, dmg: 10, col: '#1e1b4b', skin: '#dc2626', zH: 26, minWave: 2, desc: 'Se agacha y salta sobre sus presas.' },
+      runner:   { name: 'Corredor', hp: 48, spd: 162, r: 14, dmg: 9, col: '#991b1b', skin: '#84cc16', zH: 26, minWave: 2, desc: 'Muy rápido pero frágil. Llega en grupo antes que los demás.' },
+      bloater:  { name: 'Hinchado', hp: 125, spd: 72, r: 22, dmg: 14, col: '#c2410c', skin: '#fb923c', zH: 34, minWave: 2, desc: 'Explota al morir y daña a los cercanos.' },
+      armored:  { name: 'Blindado', hp: 210, spd: 76, r: 20, dmg: 18, col: '#334155', skin: '#64748b', zH: 34, minWave: 3, desc: 'Mucha vida y daño alto. Aguanta muchos disparos.' },
+      charger:  { name: 'Embestidor', hp: 240, spd: 84, r: 24, dmg: 24, col: '#451a03', skin: '#9a3412', zH: 40, minWave: 3, desc: 'Gran tanque que embiste con mucho daño.' },
+      regen:    { name: 'Cadavérico', hp: 95, spd: 80, r: 17, dmg: 11, col: '#312e81', skin: '#a3e635', zH: 30, minWave: 4, desc: 'HABILIDAD: se regenera si no lo golpean unos segundos.' },
+      shrieker: { name: 'Chillón', hp: 60, spd: 118, r: 15, dmg: 8, col: '#701a75', skin: '#f0abfc', zH: 27, minWave: 5, desc: 'HABILIDAD: su chillido acelera a los zombis cercanos.' }
+    };
+
     function spawnZombie() {
       let x, y;
       const side = Math.floor(Math.random() * 4);
@@ -2146,17 +2339,11 @@
       else if (wave >= 1 && r < 0.44) type = 'toxic';
       else if (wave >= 3 && r < 0.56) type = 'armored';
       else if (wave >= 2 && r < 0.72) type = 'runner';
+      else if (wave >= 4 && r < 0.80) type = 'regen';
+      else if (wave >= 5 && r < 0.88) type = 'shrieker';
 
       const sc = 1 + (wave - 1) * 0.11;
-      const cfg = {
-        walker:  { hp:72*sc, spd:92, r:16, dmg:12, col:'#4d7c0f', skin:'#65a30d', zH:28 },
-        runner:  { hp:48*sc, spd:162, r:14, dmg:9, col:'#991b1b', skin:'#84cc16', zH:26 },
-        armored: { hp:210*sc, spd:76, r:20, dmg:18, col:'#334155', skin:'#64748b', zH:34 },
-        toxic:   { hp:88*sc, spd:102, r:17, dmg:12, col:'#14532d', skin:'#bef264', zH:30 },
-        hunter:  { hp:84*sc, spd:132, r:15, dmg:10, col:'#1e1b4b', skin:'#dc2626', zH:26 },
-        charger: { hp:240*sc, spd:84, r:24, dmg:24, col:'#451a03', skin:'#9a3412', zH:40 },
-        bloater: { hp:125*sc, spd:72, r:22, dmg:14, col:'#c2410c', skin:'#fb923c', zH:34 }
-      }[type];
+      const cfg = Object.assign({}, ZOMBIE_DEF[type], { hp: ZOMBIE_DEF[type].hp * sc });
 
       const dm = difficulty === 'max' ? { hp: 1.45, sp: 1.15, dm: 1.25 } : { hp: 1, sp: 1, dm: 1 };
       zombies.push({
@@ -2311,7 +2498,7 @@
 
     function interactTapE() {
       if (player.downed || player.pinnedBy) return;
-      if (!nearbySwapTarget) return;
+      if (!nearbySwapTarget) { if (!downedAllyNear()) selfHealE(); return; }
       const newWep = { ...nearbySwapTarget.weapon };
       const tRef = nearbySwapTarget.ref;
       if (tRef.id) takenSup.add(tRef.id);
@@ -2360,7 +2547,7 @@
     }
 
     function damageZombie(z, dmg, kbX, kbY, isFire) {
-      z.hp -= dmg; z.hitFlash = 0.1;
+      z.hp -= dmg; z.hitFlash = 0.1; z.sinceHit = 0;
       if (floaters.length < 40 && !isFire) addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), '#fde047'); z.vx += kbX * (z === boss ? 0.15 : 1); z.vy += kbY * (z === boss ? 0.15 : 1);
       if (isFire && z !== boss) z.burnT = 3.0;
       else { sfx.playHit(); spawnBlood(z.x, z.y, 4, z.type === 'toxic' ? '#84cc16' : '#dc2626'); }
@@ -2405,7 +2592,7 @@
       document.getElementById('goKills').textContent = kills;
       document.getElementById('goInfection').textContent = `${Math.round(player.infection)}%`;
       document.getElementById('swapPreviewCard').classList.remove('show');
-      document.getElementById('botContextMenu').classList.remove('show');
+      closeInventory(); closeMap();
       document.body.classList.remove('in-game', 'editing-controls');
       document.getElementById('gameOverScreen').classList.remove('hidden');
     }
@@ -2415,6 +2602,7 @@
      *************************************************************************/
     function update(dt) {
       if (gameState !== 'playing') return;
+      if (overlayOpen()) return;
 
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) document.getElementById('alertBanner').classList.remove('show'); }
 
@@ -2651,7 +2839,7 @@
           mpState.syncTimer = 0.06;
           sendMpMessage({
             type: 'player_state',
-            state: { x: player.x, y: player.y, angle: player.angle, hp: player.hp, maxHp: player.maxHp, downed: player.downed, weaponId: getActiveWeapon().id, tag: userProfile.tag, look: userProfile.look, muzzle: player.muzzleFlash > 0 }
+            state: { x: player.x, y: player.y, angle: player.angle, hp: player.hp, maxHp: player.maxHp, downed: player.downed, weaponId: getActiveWeapon().id, tag: userProfile.tag, look: userProfile.look, muzzle: player.muzzleFlash > 0, flash: flashlightOn }
           });
           if (mpState.isHost) { sendMpMessage({ type: 'zombies_sync', zombies, wave, boss }); mpState.worldTimer = (mpState.worldTimer || 0) + 1; if (mpState.worldTimer % 2 === 0) sendMpMessage(packWorld()); }
         }
@@ -2713,7 +2901,7 @@
 
         // 2. Second Priority: Revive Downed Player
         let moveGoal = null;
-        if (player.downed && !priorityTarget) {
+        if (player.downed && !priorityTarget && !bots.some(o => o !== b && !o.downed && o.channel && o.channel.type === 'revive_player')) {
           const distP = Math.hypot(player.x - b.x, player.y - b.y);
           if (distP < 58) {
             b.channel = { type: 'revive_player', timer: 3.0, total: 3.0, label: `${b.name} REVIVIÉNDOTE...` };
@@ -2824,6 +3012,14 @@
         if (z.hitFlash > 0) z.hitFlash -= dt;
         if (z.attackCd > 0) z.attackCd -= dt;
 
+        // Habilidades: regeneración (Cadavérico) y chillido (Chillón acelera a los cercanos)
+        z.sinceHit = (z.sinceHit || 0) + dt;
+        if (z.baseSpeed === undefined) z.baseSpeed = z.speed;
+        if (z.type === 'regen' && z.hp > 0 && z.hp < z.maxHp && z.sinceHit > 3) z.hp = Math.min(z.maxHp, z.hp + 5 * dt);
+        let aura = false;
+        if (z.type !== 'shrieker') for (const o of zombies) if (o !== z && o.type === 'shrieker' && o.hp > 0 && Math.hypot(o.x - z.x, o.y - z.y) < 170) { aura = true; break; }
+        z.speed = z.baseSpeed * (aura ? 1.35 : 1);
+
         if (z.burnT > 0) {
           z.burnT -= dt; z.burnTick -= dt;
           if (z.burnTick <= 0) { z.burnTick = 0.25; z.hp -= 14; particles.push({ x: z.x, y: z.y - 12, vx: 0, vy: -35, size: 5, color: '#f97316', life: 0.3, maxLife: 0.3 }); }
@@ -2872,21 +3068,20 @@
             z.stateT -= dt;
             if (z.stateT <= 0) {
               const a = Math.atan2(target.y - z.y, target.x - z.x);
-              z.pounceVx = Math.cos(a) * 560; z.pounceVy = Math.sin(a) * 560;
-              z.state = 'pounce'; z.stateT = 0.45; sfx.playHunterScreech();
+              z.pounceVx = Math.cos(a) * 680; z.pounceVy = Math.sin(a) * 680;
+              z.state = 'pounce'; z.stateT = 0.72; sfx.playHunterScreech();
             }
             continue;
           } else if (z.state === 'pounce') {
             z.x += z.pounceVx * dt; z.y += z.pounceVy * dt; z.stateT -= dt;
             if (!target.downed && !target.pinnedBy && Math.hypot(target.x - z.x, target.y - z.y) < target.radius + z.radius + 8) {
               z.state = 'pinning'; z.targetRef = target; target.pinnedBy = z; target.channel = null;
-              if (target === player) showAlert('⚠ ¡ATRAPADO POR ACECHADOR!', 2.5);
-              else pushFeed(`⚠ ¡${target.name} atrapado por un Acechador! Empújalo [SPACE]`);
+              if (target !== player) pushFeed(`⚠ ¡${target.name} atrapado por un Acechador! Empújalo [SPACE]`);
               continue;
             }
             if (z.stateT <= 0) z.state = 'chase';
             keepInBounds(z); continue;
-          } else if (minDist > 120 && minDist < 310 && !target.pinnedBy && !target.downed && Math.random() < 0.02) {
+          } else if (minDist > 150 && minDist < 520 && !target.pinnedBy && !target.downed && Math.random() < 0.03) {
             z.state = 'crouch'; z.stateT = 0.55; continue;
           }
         }
@@ -3002,16 +3197,6 @@
         document.getElementById('bossBarFill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
       }
 
-      // Bots HUD (clickable)
-      document.getElementById('botsHudList').innerHTML = bots.map(b => `
-        <div class="bot-row ${selectedBot === b ? 'selected' : ''}" onclick="openBotMenuById('${b.id}', event)">
-          <span class="bot-dot" style="background:${b.color}"></span>
-          <span class="bot-name">${b.name}</span>
-          <div class="bot-hp-track"><div class="bot-hp-fill" style="width:${(b.hp / b.maxHp) * 100}%;background:${b.downed ? '#ef4444' : '#22c55e'}"></div></div>
-          <span class="bot-status ${b.downed ? 'downed' : ''}">${b.downed ? 'ABATIDO' : WEAPONS[b.slots[1].id].name.slice(0, 8)}</span>
-        </div>
-      `).join('');
-
       // Active Weapon + 2 Slots
       const w = getActiveWeapon(), def = WEAPONS[w.id];
       document.getElementById('hudWeaponName').textContent = def.name;
@@ -3063,54 +3248,172 @@
     /*************************************************************************
      * BOT TACTICAL MENU (GIVE / SWAP WEAPON)
      *************************************************************************/
-    function openBotMenu(bot, screenX, screenY) {
-      selectedBot = bot;
-      const m = document.getElementById('botContextMenu');
-      document.getElementById('bcmBotName').textContent = bot.name;
-      document.getElementById('bcmSlotsInfo').innerHTML =
-        `<b>Slot 1:</b> ${WEAPONS[bot.slots[1].id].name}<br><b>Slot 2:</b> ${WEAPONS[bot.slots[2].id].name}`;
-      m.style.left = Math.min(window.innerWidth - 235, Math.max(12, screenX + 10)) + 'px';
-      m.style.top = Math.min(window.innerHeight - 165, Math.max(12, screenY + 10)) + 'px';
-      m.classList.add('show');
+    /* ============ INVENTARIO (B) ============ */
+    const invUI = { open: false, mate: null, drag: null, key: '' };
+    const mapUI = { open: false };
+    const TAU = Math.PI * 2;
+    function overlayOpen() { return invUI.open || mapUI.open; }
+    function slotLabel(n) { return n === 1 ? 'ARMA GRANDE' : 'PISTOLA / MELEE'; }
+    function nearestBot() { return bots.slice().sort((a, b) => Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y))[0] || null; }
+    function openInventory() {
+      if (gameState !== 'playing' || !player) return;
+      if (mapUI.open) closeMap();
+      invUI.open = true; invUI.key = '';
+      document.getElementById('invScreen').classList.remove('hidden');
+      if (!invUI.mate || !bots.includes(invUI.mate)) invUI.mate = (selectedBot && bots.includes(selectedBot)) ? selectedBot : nearestBot();
+      selectedBot = invUI.mate;
+      renderInventory();
     }
-    window.openBotMenuById = function(id, ev) {
-      const b = bots.find(x => x.id === id);
-      if (b) openBotMenu(b, ev.clientX, ev.clientY);
-    };
+    function closeInventory() { invUI.open = false; document.getElementById('invScreen').classList.add('hidden'); }
+    window.openInventoryFor = function (id) { const b = bots.find(x => x.id === id); if (b) invUI.mate = b; if (invUI.open) { invUI.key = ''; renderInventory(); } else openInventory(); };
+    function fillSlot(el, w, n) {
+      el.innerHTML = `<div class="bi-num">[${n}] ${slotLabel(n)}</div><canvas width="300" height="110"></canvas><div class="bi-w">${w ? WEAPONS[w.id].name : 'Vacío'}</div><div class="bi-ammo">${w ? (WEAPONS[w.id].melee ? 'MELEE ∞' : w.mag + ' / ' + w.reserve) : ''}</div>`;
+      el.classList.toggle('empty', !w);
+      if (w) drawWeaponModel(el.querySelector('canvas').getContext('2d'), w.id, 150, 55, 2.4);
+    }
+    function renderInventory() {
+      if (!invUI.open || !player) return;
+      const m = invUI.mate;
+      document.getElementById('invMeTitle').textContent = `TÚ · ❤ ${Math.ceil(player.hp)}/${player.maxHp} · 🩹 ${player.medkits}`;
+      document.getElementById('invMateTitle').textContent = m ? `COMPAÑERO · ${m.name} · ${m.downed ? 'ABATIDO' : '❤ ' + Math.ceil(m.hp) + '/' + m.maxHp}` : 'SIN COMPAÑEROS';
+      if (invUI.drag) return;
+      const sk = w => w ? w.id + ':' + w.mag + ':' + w.reserve : '-';
+      const key = [1, 2].map(n => sk(player.slots[n])).join('|') + '#' + (m ? [m.id, m.downed, sk(m.slots[1]), sk(m.slots[2])].join('|') : '') + '#' + bots.length;
+      if (key === invUI.key) return;
+      invUI.key = key;
+      for (const n of [1, 2]) fillSlot(document.getElementById('invMe' + n), player.slots[n], n);
+      for (const n of [1, 2]) fillSlot(document.getElementById('invMa' + n), m ? m.slots[n] : null, n);
+      document.getElementById('invMatePick').innerHTML = bots.map(b => `<button class="inv-pill ${m === b ? 'on' : ''}" data-bot="${b.id}">${b.name}${b.downed ? ' ✖' : ''}</button>`).join('');
+    }
+    function setMate(b) { invUI.mate = b; selectedBot = b; invUI.key = ''; }
+    window.openInventoryFor = function (id) { const b = bots.find(x => x.id === id); if (b) setMate(b); if (invUI.open) renderInventory(); else openInventory(); };
+    document.getElementById('invMatePick').addEventListener('click', e => {
+      const id = e.target.dataset && e.target.dataset.bot; if (!id) return;
+      const b = bots.find(x => x.id === id); if (b) { setMate(b); renderInventory(); }
+    });
+    document.getElementById('invScreen').addEventListener('contextmenu', e => e.preventDefault());
 
-    document.getElementById('bcmCloseBtn').onclick = () => { selectedBot = null; document.getElementById('botContextMenu').classList.remove('show'); };
-    function closeBotMenu() { document.getElementById('botContextMenu').classList.remove('show'); }
-    document.getElementById('bcmGiveBtn').onclick = () => {
-      if (!selectedBot || player.downed) return;
-      const myW = getActiveWeapon();
-      if (myW.id === 'knife') { pushFeed('⚠ No puedes dar el cuchillo base'); return; }
-      const slot = WEAPONS[myW.id].slot, b = selectedBot, giving = { ...myW };
-      if (isGuest()) sendMpMessage({ type: 'bot_give', botId: b.id, slot, weapon: giving });
-      else { const old = b.slots[slot]; if (old) groundWeapons.push({ x: b.x, y: b.y, vx: 0, vy: 0, weapon: old }); }
-      b.slots[slot] = giving;
-      if (slot === 1) { player.slots[1] = null; player.activeSlot = 2; } else player.slots[2] = makeWeaponObj('knife');
-      sess.gives++; addFloater(b.x, b.y - 46, '🎁', '#fbbf24'); ripple(b.x, b.y, '#fbbf24');
-      sfx.playPickup(); pushFeed(`🎁 Diste ${WEAPONS[myW.id].name} a ${b.name}`);
-      closeBotMenu(); updateHUD();
-    };
-    document.getElementById('bcmSwapBtn').onclick = () => {
-      if (!selectedBot || player.downed) return;
-      const myW = getActiveWeapon(), slot = WEAPONS[myW.id].slot, b = selectedBot, botW = b.slots[slot];
-      if (!botW) return;
-      if (isGuest()) sendMpMessage({ type: 'bot_swap', botId: b.id, slot, weapon: { ...myW } });
-      b.slots[slot] = { ...myW }; player.slots[slot] = { ...botW };
+    function invSlotAt(x, y) { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.inv-slot') : null; }
+    function invColAt(x, y) { const el = document.elementFromPoint(x, y); const c = el && el.closest ? el.closest('.inv-col') : null; return c ? c.dataset.owner : null; }
+    function insideInvCard(x, y) { const el = document.elementFromPoint(x, y); return !!(el && el.closest && el.closest('.inv-card')); }
+    function clearInvHints() { document.querySelectorAll('.inv-col').forEach(s => s.classList.remove('drop-ok')); }
+    function moveInvDrag(e) {
+      const d = invUI.drag;
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      clearInvHints();
+      const o = invColAt(e.clientX, e.clientY);
+      if (o && o !== d.owner) document.getElementById(o === 'me' ? 'invColMe' : 'invColMate').classList.add('drop-ok');
+    }
+    function endInvDrag(e) {
+      const d = invUI.drag; invUI.drag = null; d.ghost.remove(); clearInvHints();
+      const o = invColAt(e.clientX, e.clientY), inside = insideInvCard(e.clientX, e.clientY);
+      if (o && o !== d.owner) transferWeapon(d.owner, d.slot);
+      else if (!inside && d.owner === 'me') dropSlotToGround(d.slot);
+      else if (!inside) pushFeed('⚠ Arrastra el arma de tu compañero a tu inventario para quedártela');
+      invUI.key = ''; renderInventory();
+    }
+    document.querySelectorAll('#invScreen .inv-slot').forEach(el => {
+      el.addEventListener('pointerdown', e => {
+        const owner = el.dataset.owner, n = +el.dataset.slot;
+        const w = owner === 'me' ? player.slots[n] : (invUI.mate ? invUI.mate.slots[n] : null);
+        if (!w || player.downed) return;
+        e.preventDefault();
+        const ghost = document.createElement('div'); ghost.className = 'bi-ghost';
+        ghost.innerHTML = '<canvas width="200" height="76"></canvas><div>' + WEAPONS[w.id].name + '</div>';
+        drawWeaponModel(ghost.querySelector('canvas').getContext('2d'), w.id, 100, 38, 1.6);
+        document.body.appendChild(ghost);
+        invUI.drag = { owner, slot: n, ghost };
+        el.setPointerCapture(e.pointerId);
+        moveInvDrag(e);
+      });
+      el.addEventListener('pointermove', e => { if (invUI.drag) moveInvDrag(e); });
+      el.addEventListener('pointerup', e => { if (invUI.drag) endInvDrag(e); });
+      el.addEventListener('pointercancel', () => { if (invUI.drag) { invUI.drag.ghost.remove(); invUI.drag = null; clearInvHints(); } });
+    });
+
+    // Cambio de armas con el compañero seleccionado (del mismo slot, en ambos sentidos)
+    function transferWeapon(owner, slot) {
+      const b = invUI.mate;
+      if (!b || b.downed) { pushFeed('⚠ Ese compañero no puede recibir armas ahora'); return; }
+      const myW = player.slots[slot], botW = b.slots[slot];
+      const src = owner === 'me' ? myW : botW; if (!src) return;
+      const give = owner === 'me' ? myW : botW;      // arma que se mueve
+      const back = owner === 'me' ? botW : myW;      // arma que vuelve (puede no haber)
+      const fallback = slot === 2 ? makeWeaponObj('knife') : null;
+      const newMine = owner === 'me' ? (back ? { ...back } : fallback) : { ...give };
+      const newBot = owner === 'me' ? { ...give } : (back ? { ...back } : fallback);
+      if (!newBot) { pushFeed('⚠ Tu compañero se quedaría sin arma: dale una a cambio'); return; }
+      if (isGuest()) sendMpMessage({ type: 'bot_swap', botId: b.id, slot, weapon: { ...newBot } });
+      player.slots[slot] = newMine; b.slots[slot] = newBot;
+      if (!player.slots[player.activeSlot]) player.activeSlot = 2;
+      player.reloading = false; b.reloading = false;
       addFloater(b.x, b.y - 46, '🔄', '#38bdf8'); ripple(b.x, b.y, '#38bdf8');
-      sfx.playPickup(); pushFeed(`🔄 Intercambiaste arma con ${b.name}: ${WEAPONS[botW.id].name}`);
-      closeBotMenu(); updateHUD();
-    };
-    document.getElementById('bcmHealBtn').onclick = () => {
-      if (!selectedBot || player.downed || player.channel) return;
+      sfx.playPickup(); pushFeed(`🔄 ${b.name}: ${WEAPONS[newBot.id].name} ⇄ ${newMine ? WEAPONS[newMine.id].name : 'nada'}`);
+      updateHUD();
+    }
+    // Tirar un arma de tu inventario al suelo (arrastrar fuera de la ventana)
+    function dropSlotToGround(n) {
+      const w = player.slots[n]; if (!w) return;
+      if (n === 2 && w.id === 'knife') { pushFeed('⚠ No puedes tirar el cuchillo base'); return; }
+      addGround({
+        x: player.x + Math.cos(player.angle) * 24, y: player.y + Math.sin(player.angle) * 24,
+        vx: Math.cos(player.angle) * 120, vy: Math.sin(player.angle) * 120, weapon: { ...w }
+      });
+      if (n === 1) { player.slots[1] = null; if (player.activeSlot === 1) player.activeSlot = 2; }
+      else player.slots[2] = makeWeaponObj('knife');
+      player.reloading = false; sfx.playPickup();
+      pushFeed(`⬇ Tiraste ${WEAPONS[w.id].name}`);
+      updateHUD();
+    }
+
+    /* ============ CURAR: E (a ti) · clic derecho (a un compañero) ============ */
+    function selfHealE() {
+      if (!player || player.downed || player.pinnedBy || player.channel) return;
+      if (player.hp >= player.maxHp) { pushFeed('✔ Ya estás sano'); return; }
       if (player.medkits <= 0) { pushFeed('⚠ No tienes botiquines'); return; }
-      if (selectedBot.downed) { pushFeed('⚠ Está abatido: mantén [E] para revivirlo'); return; }
-      if (selectedBot.hp >= selectedBot.maxHp) { pushFeed('✔ Está en perfecto estado'); return; }
-      player.channel = { type: 'healally', target: { kind: 'bot', id: selectedBot.id, name: selectedBot.name }, timer: 2.5, total: 2.5, label: `CURANDO A ${selectedBot.name}...` };
-      closeBotMenu();
-    };
+      startChannel('medkit');
+    }
+    function downedAllyNear() {
+      return bots.some(b => b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 75) ||
+             Object.values(mpState.remoteStates).some(r => r.downed && Math.hypot(r.x - player.x, r.y - player.y) < 75);
+    }
+    function healTeammateAt(wx, wy) {
+      if (!player || player.downed || player.pinnedBy || player.channel) return;
+      let best = null, bd = 45;
+      for (const b of bots) { const d = Math.hypot(b.x - wx, b.y - wy); if (d < bd) { bd = d; best = b; } }
+      if (best) selectedBot = best; else best = selectedBot && bots.includes(selectedBot) ? selectedBot : null;
+      let t = best ? { kind: 'bot', id: best.id, name: best.name } : null;
+      if (!t) for (const rid in mpState.remoteStates) { const r = mpState.remoteStates[rid]; if (!r.downed && Math.hypot(r.x - wx, r.y - wy) < 45) t = { kind: 'remote', id: rid, name: r.tag || 'ALIADO' }; }
+      if (!t) { pushFeed('⚠ Selecciona un compañero (clic izquierdo sobre él)'); return; }
+      const live = best || mpState.remoteStates[t.id];
+      if (live.downed) { pushFeed('⚠ Está abatido: mantén [E] para revivirlo'); return; }
+      if (live.hp >= live.maxHp) { pushFeed(`✔ ${t.name} ya está sano`); return; }
+      if (player.medkits <= 0) { pushFeed('⚠ No tienes botiquines'); return; }
+      if (Math.hypot(live.x - player.x, live.y - player.y) > 120) { pushFeed(`⚠ Acércate a ${t.name} para curarlo`); return; }
+      player.channel = { type: 'healally', target: t, timer: 2.5, total: 2.5, label: `CURANDO A ${t.name}...` };
+    }
+
+    /* ============ MAPA (M) ============ */
+    function openMap() {
+      if (gameState !== 'playing' || !player) return;
+      if (invUI.open) closeInventory();
+      mapUI.open = true; document.getElementById('mapScreen').classList.remove('hidden'); drawBigMap();
+    }
+    function closeMap() { mapUI.open = false; document.getElementById('mapScreen').classList.add('hidden'); }
+    function drawBigMap() {
+      const cv = document.getElementById('bigMapCanvas'), c = cv.getContext('2d');
+      const W = cv.width, H = cv.height, sx = W / WORLD_W, sy = H / WORLD_H;
+      c.fillStyle = '#0c1017'; c.fillRect(0, 0, W, H);
+      c.fillStyle = '#334155'; for (const ob of obstacles) c.fillRect(ob.x * sx, ob.y * sy, ob.w * sx, ob.h * sy);
+      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
+      c.fillStyle = '#facc15'; for (const gw of groundWeapons) c.fillRect(gw.x * sx - 3, gw.y * sy - 3, 6, 6);
+      c.fillStyle = '#ef4444'; for (const z of zombies) { c.fillStyle = z.type === 'toxic' ? '#a3e635' : '#ef4444'; c.fillRect(z.x * sx - 2, z.y * sy - 2, 4, 4); }
+      if (boss) { c.fillStyle = '#f97316'; c.beginPath(); c.arc(boss.x * sx, boss.y * sy, 8, 0, TAU); c.fill(); }
+      c.font = 'bold 13px Chakra Petch, sans-serif';
+      for (const b of bots) { c.fillStyle = b.downed ? '#ef4444' : '#38bdf8'; c.beginPath(); c.arc(b.x * sx, b.y * sy, 6, 0, TAU); c.fill(); c.fillStyle = '#e5e7eb'; c.fillText(b.name, b.x * sx + 8, b.y * sy + 4); }
+      for (const rid in mpState.remoteStates) { const r = mpState.remoteStates[rid]; c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(r.x * sx, r.y * sy, 6, 0, TAU); c.fill(); }
+      if (player) { c.fillStyle = '#fff'; c.beginPath(); c.arc(player.x * sx, player.y * sy, 7, 0, TAU); c.fill(); }
+    }
 
     /*************************************************************************
      * 2.5D RENDERER
@@ -3213,6 +3516,15 @@
             cone.addColorStop(0, `rgba(0,0,0,${flick})`); cone.addColorStop(0.7, `rgba(0,0,0,${0.7 * flick})`); cone.addColorStop(1, 'rgba(0,0,0,0)');
             d.fillStyle = cone; d.beginPath(); d.moveTo(px, py); d.arc(px, py, 480, player.angle - 0.42, player.angle + 0.42); d.closePath(); d.fill();
           }
+          for (const b of bots) {
+            if (b.downed) continue;
+            addLight(d, b.x - camera.x + canvas.width / 2, b.y - 16 - camera.y + canvas.height / 2, b.angle, true, 0.7);
+          }
+          for (const rid in mpState.remoteStates) {
+            const rs = mpState.remoteStates[rid];
+            if (rs.downed) continue;
+            addLight(d, rs.x - camera.x + canvas.width / 2, rs.y - 16 - camera.y + canvas.height / 2, rs.angle, !!rs.flash, 0.8);
+          }
           if (player.muzzleFlash > 0) { const mf = d.createRadialGradient(px, py, 5, px, py, 190); mf.addColorStop(0, 'rgba(0,0,0,0.9)'); mf.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = mf; d.beginPath(); d.arc(px, py, 190, 0, Math.PI * 2); d.fill(); }
           ctx.drawImage(darkCv, 0, 0);
           if (flashlightOn && !player.downed) {
@@ -3227,6 +3539,17 @@
           ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
         drawMinimap();
+      }
+    }
+
+    function addLight(d, sx, sy, ang, withCone, alpha = 0.8) {
+      const halo = d.createRadialGradient(sx, sy, 8, sx, sy, 85);
+      halo.addColorStop(0, 'rgba(0,0,0,0.85)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+      d.fillStyle = halo; d.beginPath(); d.arc(sx, sy, 85, 0, Math.PI * 2); d.fill();
+      if (withCone) {
+        const cone = d.createRadialGradient(sx, sy, 20, sx, sy, 480);
+        cone.addColorStop(0, `rgba(0,0,0,${alpha})`); cone.addColorStop(0.7, `rgba(0,0,0,${0.7 * alpha})`); cone.addColorStop(1, 'rgba(0,0,0,0)');
+        d.fillStyle = cone; d.beginPath(); d.moveTo(sx, sy); d.arc(sx, sy, 480, ang - 0.42, ang + 0.42); d.closePath(); d.fill();
       }
     }
 
@@ -3260,15 +3583,72 @@
     }
 
     function drawZombie(z) {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(z.x, z.y + 6, z.radius * 0.95, z.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+      const TAU = Math.PI * 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(z.x, z.y + 6, z.radius * 0.95, z.radius * 0.5, 0, 0, TAU); ctx.fill();
       const bob = z.state === 'crouch' ? -6 : Math.sin(z.wobble) * 2.5;
-      ctx.fillStyle = z.hitFlash > 0 ? '#fff' : z.color;
-      ctx.beginPath(); ctx.arc(z.x, z.y - z.zH * 0.45 + bob, z.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = z.hitFlash > 0 ? '#fff' : z.skin;
-      ctx.beginPath(); ctx.arc(z.x, z.y - z.zH * 0.85 + bob, z.radius * 0.65, 0, Math.PI * 2); ctx.fill();
-      if (z.type === 'hunter' && z.state === 'crouch') {
-        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(z.x, z.y - 12, z.radius + 8, 0, Math.PI * 2); ctx.stroke();
+      const flash = z.hitFlash > 0, r = z.radius, cx = z.x;
+      const bodyY = z.y - z.zH * 0.45 + bob, headY = z.y - z.zH * 0.85 + bob;
+      const fa = z.angle || 0, fx = Math.cos(fa), fy = Math.sin(fa);
+      const bodyC = flash ? '#fff' : z.color, skinC = flash ? '#fff' : z.skin;
+
+      // auras de habilidades
+      if (z.type === 'regen') { ctx.strokeStyle = 'rgba(163,230,53,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, bodyY, r + 3, 0, TAU); ctx.stroke(); }
+      if (z.type === 'shrieker') { const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120); ctx.strokeStyle = `rgba(240,171,252,${0.25 + pulse * 0.35})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, bodyY, r + 6 + pulse * 3, 0, TAU); ctx.stroke(); }
+
+      // pies (como los supervivientes)
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath(); ctx.ellipse(cx - r * 0.42, z.y + 5, r * 0.34, r * 0.2, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + r * 0.42, z.y + 5, r * 0.34, r * 0.2, 0, 0, TAU); ctx.fill();
+
+      // brazos cortos en los costados, manos al frente (proporción de supervivientes)
+      ctx.lineCap = 'round';
+      for (const sd of [-1, 1]) {
+        const sx = cx - fy * r * 0.72 * sd, sy = bodyY + fx * r * 0.72 * sd;
+        const ex = sx + fx * r * 0.55, ey = sy + fy * r * 0.55;
+        ctx.strokeStyle = flash ? '#fff' : shade(z.color, -12); ctx.lineWidth = r * 0.44;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.fillStyle = skinC; ctx.beginPath(); ctx.arc(ex + fx * 1, ey + fy * 1, r * 0.24, 0, TAU); ctx.fill();
       }
+
+      // cuerpo según tipo
+      ctx.fillStyle = bodyC; ctx.beginPath();
+      if (z.type === 'runner') ctx.ellipse(cx + fx * 2, bodyY, r * 0.8, r * 1.08, fa, 0, TAU);
+      else if (z.type === 'charger') ctx.ellipse(cx, bodyY, r * 1.15, r * 0.95, 0, 0, TAU);
+      else ctx.arc(cx, bodyY, r, 0, TAU);
+      ctx.fill();
+      if (z.type === 'bloater') {
+        ctx.fillStyle = bodyC; ctx.beginPath(); ctx.arc(cx, bodyY + 3, r * 1.14, 0, TAU); ctx.fill();
+        if (!flash) { ctx.fillStyle = 'rgba(253,186,116,0.35)'; for (const [dx, dy, rad] of [[-5, 2, 3.5], [4, -3, 2.5], [6, 6, 2]]) { ctx.beginPath(); ctx.arc(cx + dx, bodyY + dy, rad, 0, TAU); ctx.fill(); } }
+      }
+
+      // detalles de ropa / armadura
+      if (!flash) {
+        if (z.type === 'walker' || z.type === 'toxic' || z.type === 'regen' || z.type === 'hunter') {
+          ctx.strokeStyle = 'rgba(0,0,0,0.42)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx - r * 0.7, bodyY - r * 0.2); ctx.lineTo(cx - r * 0.1, bodyY + r * 0.4); ctx.moveTo(cx + r * 0.1, bodyY - r * 0.6); ctx.lineTo(cx + r * 0.6, bodyY - r * 0.05); ctx.stroke();
+        }
+        if (z.type === 'toxic') { ctx.fillStyle = 'rgba(190,242,100,0.55)'; for (const [dx, dy] of [[-r * 0.8, -r * 0.6], [r * 0.6, -r * 0.8], [0, r * 0.7]]) { ctx.beginPath(); ctx.arc(cx + dx, bodyY + dy, 2.2, 0, TAU); ctx.fill(); } }
+        if (z.type === 'armored') { ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - r * 0.62, bodyY - r * 0.5, r * 1.24, r * 0.95); ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(cx - r * 0.62, bodyY - r * 0.5, r * 1.24, r * 0.95); ctx.fillStyle = '#334155'; for (const dx of [-0.4, 0.4]) { ctx.beginPath(); ctx.arc(cx + r * dx, bodyY - r * 0.2, 1.3, 0, TAU); ctx.fill(); } }
+        if (z.type === 'charger') { ctx.fillStyle = '#78350f'; for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sd * r * 0.95, bodyY - r * 0.25, r * 0.42, 0, TAU); ctx.fill(); } }
+        if (z.type === 'runner') { ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx + fx * r * 0.1, headY - r * 0.1, r * 0.62, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); }
+      }
+
+      // cabeza
+      ctx.fillStyle = skinC; ctx.beginPath(); ctx.arc(cx + fx * r * 0.12, headY, r * 0.65, 0, TAU); ctx.fill();
+      if (z.type === 'armored') { ctx.fillStyle = flash ? '#fff' : '#475569'; ctx.beginPath(); ctx.arc(cx, headY - r * 0.1, r * 0.78, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillRect(cx - r * 0.6, headY - r * 0.12, r * 1.2, 2); }
+      if (z.type === 'regen' && !flash) { ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx - 3, headY - 1); ctx.lineTo(cx + 3, headY + 1); ctx.moveTo(cx - 1, headY - 3); ctx.lineTo(cx + 1, headY + 3); ctx.stroke(); }
+
+      // ojos (color según tipo)
+      const eyeC = z.type === 'hunter' ? '#ef4444' : z.type === 'toxic' ? '#a3e635' : z.type === 'charger' ? '#fbbf24' : z.type === 'shrieker' ? '#f5d0fe' : '#111827';
+      const ex = cx + fx * r * 0.42, ey = headY - r * 0.05 + fy * r * 0.2;
+      for (const sd of [-1, 1]) {
+        const px = ex - fy * r * 0.22 * sd, py = ey + fx * r * 0.22 * sd;
+        if (eyeC !== '#111827' && !flash) { ctx.fillStyle = eyeC; ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(px, py, 2.6, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
+        ctx.fillStyle = eyeC; ctx.beginPath(); ctx.arc(px, py, 1.3, 0, TAU); ctx.fill();
+      }
+      if (z.type === 'shrieker' && !flash) { ctx.fillStyle = '#4a044e'; ctx.beginPath(); ctx.ellipse(cx + fx * r * 0.42, headY + r * 0.3, r * 0.2, r * 0.28, fa, 0, TAU); ctx.fill(); ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.ellipse(cx + fx * r * 0.42, headY + r * 0.36, r * 0.1, r * 0.12, fa, 0, TAU); ctx.fill(); }
+
+      if (z.type === 'hunter' && z.state === 'crouch') { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(z.x, z.y - 12, z.radius + 8, 0, TAU); ctx.stroke(); }
       if (z.hp < z.maxHp) {
         const bw = z.radius * 2;
         ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(z.x - bw / 2, z.y - z.zH - 16, bw, 4);
@@ -3314,14 +3694,27 @@
         const ph = o.phase || 0, moving = Math.abs(Math.sin(ph)) > 0.001;
         const bob = Math.abs(Math.sin(ph)) * 2.2 + Math.sin(t * 2.2 + x) * 0.5;
         const sw = Math.sin(ph) * 5;
-        c.fillStyle = '#1e293b';
+        c.fillStyle = look.pants || '#1e293b';
         c.beginPath(); c.ellipse(x - 5, y + 2 + sw * 0.4, 4, 6.5, 0, 0, TAU); c.fill();
         c.beginPath(); c.ellipse(x + 5, y + 2 - sw * 0.4, 4, 6.5, 0, 0, TAU); c.fill();
+        c.fillStyle = '#0f172a';
+        c.beginPath(); c.ellipse(x - 5, y + 7 + sw * 0.4, 4.4, 2.2, 0, 0, TAU); c.fill();
+        c.beginPath(); c.ellipse(x + 5, y + 7 - sw * 0.4, 4.4, 2.2, 0, 0, TAU); c.fill();
+        const gear = look.gear || 'none';
+        if (gear === 'backpack') { c.fillStyle = shade(look.body, -55); c.fillRect(x - 19, y - 25 - bob, 9, 18); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x - 18, y - 19 - bob, 7, 2); }
         // torso
         const tg = c.createRadialGradient(x - 4, y - 18 - bob, 2, x, y - 14 - bob, 16);
         tg.addColorStop(0, shade(look.body, 45)); tg.addColorStop(1, shade(look.body, -35));
         c.fillStyle = tg; c.beginPath(); c.arc(x, y - 14 - bob, 14.5, 0, TAU); c.fill();
         c.strokeStyle = 'rgba(0,0,0,0.4)'; c.lineWidth = 1.6; c.stroke();
+        c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x - 11, y - 7 - bob, 22, 2.5); // cinturón
+        if (look.pattern && look.pattern !== 'none') { c.save(); c.beginPath(); c.arc(x, y - 14 - bob, 14.5, 0, TAU); c.clip(); drawPattern(c, look, x, y - 14 - bob); c.restore(); }
+        if (gear === 'vest') { c.fillStyle = '#374151'; c.fillRect(x - 8, y - 24 - bob, 16, 16); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 1; c.strokeRect(x - 8, y - 24 - bob, 16, 16); c.fillStyle = '#6b7280'; c.fillRect(x - 5, y - 20 - bob, 4, 4); c.fillRect(x + 1, y - 20 - bob, 4, 4); }
+        // brazos con manga (hombro -> mano)
+        const hx = x + Math.cos(ang) * 14, hyy = y - 16 - bob + Math.sin(ang) * 14;
+        c.lineCap = 'round';
+        c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 6.4; c.beginPath(); c.moveTo(x - 2, y - 22 - bob); c.lineTo(hx, hyy); c.stroke();
+        c.strokeStyle = shade(look.body, -8); c.lineWidth = 4.6; c.beginPath(); c.moveTo(x - 2, y - 22 - bob); c.lineTo(hx, hyy); c.stroke();
         // arma en mano
         const def = WEAPONS[wid];
         c.save(); c.translate(x, y - 16 - bob); c.rotate(ang);
@@ -3340,8 +3733,18 @@
         c.restore();
         // cabeza
         const hy = y - 26 - bob;
+        c.fillStyle = shade(look.head, -28); c.fillRect(x - 4, hy + 6, 8, 7); // cuello
+        const hairC = look.hairColor || '#3f2a14';
+        if (look.hair === 'long') { c.fillStyle = hairC; c.beginPath(); c.ellipse(x, hy + 6, 11, 10, 0, 0, TAU); c.fill(); }
         c.fillStyle = look.head; c.beginPath(); c.arc(x, hy, 10, 0, TAU); c.fill();
+        // sombra de la cara para más volumen
+        c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.arc(x - 2 + Math.cos(ang) * 2, hy + 4, 7, 0, TAU); c.fill();
         c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1; c.stroke();
+        if (look.hair === 'short') { c.fillStyle = hairC; c.beginPath(); c.arc(x, hy - 1, 10.4, Math.PI * 1.02, Math.PI * 1.98); c.fill(); }
+        else if (look.hair === 'mohawk') { c.fillStyle = hairC; c.beginPath(); c.moveTo(x - 3, hy - 6); c.lineTo(x + 3, hy - 6); c.lineTo(x + 2, hy - 17); c.lineTo(x - 2, hy - 17); c.closePath(); c.fill(); }
+        if (gear === 'beard') { c.fillStyle = hairC; c.beginPath(); c.arc(x + Math.cos(ang) * 2, hy + 5, 7, 0.1 * Math.PI, 0.9 * Math.PI); c.fill(); }
+        if (gear === 'scarf') { c.fillStyle = look.hatColor || '#dc2626'; c.fillRect(x - 8, hy + 8, 16, 4); }
+        if (gear === 'glasses') { c.strokeStyle = '#0f172a'; c.lineWidth = 1.3; c.beginPath(); c.arc(x + Math.cos(ang) * 5, hy + 1 + Math.sin(ang) * 3, 3.2, 0, TAU); c.stroke(); }
         const hc = look.hatColor || '#dc2626';
         if (look.hat === 'cap') {
           c.fillStyle = hc; c.beginPath(); c.arc(x, hy - 1, 10.5, Math.PI, 0); c.fill();
@@ -3364,6 +3767,18 @@
         c.fillStyle = o.hp / o.maxHp > 0.4 ? '#22c55e' : '#ef4444'; c.fillRect(x - 16, y - 54, 32 * Math.max(0, o.hp / o.maxHp), 4);
       }
       if (o.tag) { c.fillStyle = o.tagColor || '#fff'; c.font = 'bold 10px Chakra Petch'; c.textAlign = 'center'; c.fillText(o.tag, x, y - (o.downed ? 24 : 44)); }
+    }
+
+    function drawPattern(c, look, x, y) {
+      const TAU = Math.PI * 2;
+      if (look.pattern === 'camo') {
+        const spots = [[-6, -5, 5, '#3f6212'], [4, -6, 6, '#713f12'], [-2, 4, 5, '#1c1917'], [7, 3, 4, '#3f6212'], [-8, 6, 4, '#713f12'], [2, -1, 3.5, '#1c1917'], [-1, -10, 3.5, '#713f12']];
+        for (const [dx, dy, rad, col] of spots) { c.fillStyle = col; c.beginPath(); c.ellipse(x + dx, y + dy, rad * 1.3, rad, 0.4, 0, TAU); c.fill(); }
+      } else if (look.pattern === 'stripes') {
+        c.fillStyle = 'rgba(248,250,252,0.35)'; for (let i = -3; i <= 3; i++) c.fillRect(x + i * 5 - 1, y - 16, 2, 32);
+      } else if (look.pattern === 'dots') {
+        c.fillStyle = 'rgba(255,255,255,0.4)'; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { c.beginPath(); c.arc(x + i * 5 + (j % 2) * 2.5, y + j * 5, 1.2, 0, TAU); c.fill(); }
+      }
     }
 
     function drawBot(b) {
@@ -3423,6 +3838,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (document.activeElement.tagName === 'INPUT') {
+        if (e.code === 'Escape' && document.activeElement.id === 'inGameChatInput') { document.activeElement.value = ''; document.getElementById('inGameChatBox').classList.remove('show'); document.activeElement.blur(); }
         if (e.code === 'Enter' && document.activeElement.id === 'inGameChatInput') {
           const txt = document.activeElement.value.trim();
           if (txt) { pushFeed(`💬 ${userProfile.tag}: ${txt}`); if (gameMode === 'multiplayer') sendMpMessage({ type: 'chat', tag: userProfile.tag, text: txt }); }
@@ -3431,7 +3847,15 @@
         return;
       }
       keys[e.code] = true;
+      if (gameState === 'playing' && overlayOpen()) {
+        if (e.code === 'KeyB') { invUI.open ? closeInventory() : openInventory(); }
+        else if (e.code === 'KeyM') { mapUI.open ? closeMap() : openMap(); }
+        else if (e.code === 'Escape') { closeInventory(); closeMap(); }
+        return;
+      }
       if (gameState === 'playing') {
+        if (e.code === 'KeyB') openInventory();
+        if (e.code === 'KeyM') openMap();
         if (e.code === 'Digit1') switchSlot(1);
         if (e.code === 'Digit2') switchSlot(2);
         if (e.code === 'KeyR') startReload();
@@ -3441,7 +3865,7 @@
         if (e.code === 'Space' || e.code === 'KeyV') { e.preventDefault(); if (player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle); }
         if (e.code === 'KeyH' || e.code === 'Digit3') healKey();
         if (e.code === 'KeyQ' || e.code === 'Digit4') startChannel('vaccine');
-        if (e.code === 'KeyT') { e.preventDefault(); const cb = document.getElementById('inGameChatBox'); cb.classList.add('show'); document.getElementById('inGameChatInput').focus(); }
+        if (e.code === 'KeyU') { e.preventDefault(); const cb = document.getElementById('inGameChatBox'); cb.classList.add('show'); document.getElementById('inGameChatInput').focus(); }
         if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
       } else if (gameState === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) togglePause();
     });
@@ -3452,11 +3876,11 @@
     canvas.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
     canvas.addEventListener('mousedown', (e) => {
       if (gameState !== 'playing') return;
-      if (e.button === 0) mouse.down = true;
+      if (e.button === 0) { mouse.down = true; if (hoveredBot) selectedBot = hoveredBot; }
     });
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      if (gameState === 'playing' && hoveredBot) openBotMenu(hoveredBot, e.clientX, e.clientY);
+      if (gameState === 'playing' && !overlayOpen()) healTeammateAt(mouse.worldX, mouse.worldY);
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) { mouse.down = false; if (player) player.semiLocked = false; } });
 
@@ -3678,7 +4102,7 @@
           if (target && Math.hypot(target.x - player.x, target.y - player.y) < 260) {
             const sx = target.x - camera.x + canvas.width / 2;
             const sy = target.y - camera.y + canvas.height / 2;
-            openBotMenu(target, Math.max(8, Math.min(innerWidth - 210, sx)), Math.max(8, Math.min(innerHeight - 160, sy)));
+            openInventoryFor(target.id);
           }
         }
         try { btn.setPointerCapture(e.pointerId); } catch (_) {}
@@ -3792,7 +4216,7 @@
       document.getElementById('hudLayer').classList.add('hidden');
       document.body.classList.remove('in-game', 'editing-controls');
       document.getElementById('swapPreviewCard').classList.remove('show');
-      document.getElementById('botContextMenu').classList.remove('show');
+      closeInventory(); closeMap();
       document.getElementById('lobbyScreen').classList.remove('hidden');
     }
 
@@ -3888,6 +4312,19 @@
       const SW_SKIN = ['#e2e8f0', '#fcd9b6', '#e0ac7e', '#c68642', '#8d5524', '#a7f3d0'];
       const SW_HAT = ['#dc2626', '#2563eb', '#16a34a', '#f59e0b', '#111827', '#a855f7'];
       const HATS = [['none', 'Sin nada'], ['cap', 'Gorra'], ['helmet', 'Casco'], ['bandana', 'Bandana'], ['hood', 'Capucha']];
+      const SW_PANTS = ['#1e293b', '#4b5563', '#78350f', '#14532d', '#1e3a8a', '#7c2d12', '#e5e7eb'];
+      const SW_HAIR = ['#3f2a14', '#111827', '#facc15', '#b91c1c', '#e5e7eb', '#7c3aed'];
+      const HAIRS = [['none', 'Rapado'], ['short', 'Corto'], ['long', 'Largo'], ['mohawk', 'Cresta']];
+      const GEARS = [['none', 'Nada'], ['backpack', 'Mochila'], ['vest', 'Chaleco'], ['scarf', 'Bufanda'], ['glasses', 'Lentes'], ['beard', 'Barba']];
+      const PATS = [['none', 'Liso'], ['camo', 'Camuflaje'], ['stripes', 'Rayas'], ['dots', 'Puntos']];
+      const PRESETS = [
+        { name: 'Civil', look: { body: '#2563eb', pants: '#1e3a8a', hair: 'short', hairColor: '#3f2a14', gear: 'none', hat: 'cap', hatColor: '#f8fafc', pattern: 'none' } },
+        { name: 'Militar', look: { body: '#4d5d2e', pants: '#3f4a2a', hair: 'none', hairColor: '#111827', gear: 'vest', hat: 'helmet', hatColor: '#4d5d2e', pattern: 'camo' } },
+        { name: 'Táctico', look: { body: '#111827', pants: '#1f2937', hair: 'none', hairColor: '#111827', gear: 'vest', hat: 'helmet', hatColor: '#0f172a', pattern: 'none' } },
+        { name: 'Explorador', look: { body: '#ea580c', pants: '#78350f', hair: 'long', hairColor: '#7c2d12', gear: 'backpack', hat: 'bandana', hatColor: '#dc2626', pattern: 'dots' } },
+        { name: 'Científico', look: { body: '#f1f5f9', pants: '#334155', hair: 'short', hairColor: '#111827', gear: 'glasses', hat: 'none', hatColor: '#dc2626', pattern: 'none' } },
+        { name: 'Capucha', look: { body: '#18181b', pants: '#18181b', hair: 'none', hairColor: '#111827', gear: 'none', hat: 'hood', hatColor: '#27272a', pattern: 'stripes' } }
+      ];
       let draft = null, prevT = 0, prevAnim = null;
 
       function swatches(el, list, key) {
@@ -3898,6 +4335,15 @@
         swatches($('swBody'), SW_BODY, 'body'); swatches($('swHead'), SW_SKIN, 'head'); swatches($('swHat'), SW_HAT, 'hatColor');
         $('hatSelect').innerHTML = HATS.map(h => `<div class="sw txt ${draft.hat === h[0] ? 'on' : ''}" data-v="${h[0]}">${h[1]}</div>`).join('');
         $('hatSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft.hat = v; renderCustom(); } };
+        swatches($('swPants'), SW_PANTS, 'pants'); swatches($('swHair'), SW_HAIR, 'hairColor');
+        $('hairSelect').innerHTML = HAIRS.map(h => `<div class="sw txt ${(draft.hair || 'none') === h[0] ? 'on' : ''}" data-v="${h[0]}">${h[1]}</div>`).join('');
+        $('hairSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft.hair = v; renderCustom(); } };
+        $('gearSelect').innerHTML = GEARS.map(g => `<div class="sw txt ${(draft.gear || 'none') === g[0] ? 'on' : ''}" data-v="${g[0]}">${g[1]}</div>`).join('');
+        $('gearSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft.gear = v; renderCustom(); } };
+        $('patSelect').innerHTML = PATS.map(p => `<div class="sw txt ${(draft.pattern || 'none') === p[0] ? 'on' : ''}" data-v="${p[0]}">${p[1]}</div>`).join('');
+        $('patSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { draft.pattern = v; renderCustom(); } };
+        $('presetSelect').innerHTML = PRESETS.map((p, i) => `<div class="sw txt" data-v="${i}">${p.name}</div>`).join('');
+        $('presetSelect').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v !== undefined && v !== '') { Object.assign(draft, PRESETS[+v].look); renderCustom(); } };
       }
       function previewLoop() {
         if ($('customModal').classList.contains('hidden')) { prevAnim = null; return; }
@@ -3918,6 +4364,22 @@
         const n = $('custName').value.trim(); if (n && !authUser) userProfile.tag = n.slice(0, 16);
         saveProfile(); saveCloud(); $('customModal').classList.add('hidden'); showToast('✔ Personaje guardado');
       };
+      function drawZedSprite(c, d) {
+        c.clearRect(0, 0, 80, 80);
+        c.save(); c.translate(40, 60); c.scale(1.1, 1.1);
+        c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(0, 6, d.r * 0.95, d.r * 0.5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = d.col; c.beginPath(); c.arc(0, -d.zH * 0.45, d.r, 0, Math.PI * 2); c.fill();
+        c.fillStyle = d.skin; c.beginPath(); c.arc(0, -d.zH * 0.85, d.r * 0.65, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+      function renderZed() {
+        const keys = Object.keys(ZOMBIE_DEF);
+        $('zedSummary').textContent = `${keys.length} tipos de zombi · HP, velocidad y daño en ronda 1`;
+        $('zedGrid').innerHTML = keys.map(k => { const d = ZOMBIE_DEF[k]; return `<div class="ach"><canvas class="zc" data-k="${k}" width="80" height="80" style="width:56px;height:56px;flex-shrink:0;"></canvas><div><b>${d.name}</b><small>${d.desc}<br><span style="color:#fbbf24">Aparece desde la ronda ${d.minWave}</span> · HP ${d.hp} · Vel ${d.spd} · Daño ${d.dmg}</small></div></div>`; }).join('');
+        document.querySelectorAll('#zedGrid canvas.zc').forEach(cv => drawZedSprite(cv.getContext('2d'), ZOMBIE_DEF[cv.dataset.k]));
+      }
+      $('openZedBtn').onclick = () => { renderZed(); $('zedModal').classList.remove('hidden'); };
+      $('zedCloseBtn').onclick = () => $('zedModal').classList.add('hidden');
       $('openAchBtn').onclick = () => { renderAchievements(); $('achModal').classList.remove('hidden'); };
       $('achCloseBtn').onclick = () => $('achModal').classList.add('hidden');
       $('logoutBtn').onclick = logout;
@@ -4124,6 +4586,8 @@
       lastTime = ts;
       update(dt);
       render();
+      if (mapUI.open) drawBigMap();
+      if (invUI.open) renderInventory();
       requestAnimationFrame(loop);
     }
 
