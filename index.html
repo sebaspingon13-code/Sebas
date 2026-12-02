@@ -688,9 +688,12 @@
       <p id="nickHint" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Es tu nombre en las partidas. Se guarda en tu cuenta de Google.</p>
       <div style="display:flex;justify-content:center;margin-bottom:10px;"><div class="acc-avatar" id="nickAvatar" style="width:64px;height:64px;font-size:26px;">S</div></div>
       <div id="nickIdLine" style="font-family:'Chakra Petch';color:#fbbf24;font-size:13px;margin-bottom:10px;"></div>
-      <input type="text" id="nickInput" class="field-input" maxlength="16" placeholder="Apodo (3 a 16 caracteres)" />
+      <div class="section-lbl" style="text-align:left;">APODO</div>
+      <input type="text" id="nickInput" class="field-input" maxlength="16" placeholder="Apodo (3 a 16 caracteres)" disabled style="text-align:center;font-weight:700;" />
       <div class="modal-actions">
-        <button class="cta-btn" id="nickSaveBtn" style="padding:9px 20px;font-size:13px;">GUARDAR</button>
+        <button class="cta-btn" id="nickEditBtn" style="padding:9px 20px;font-size:13px;">✏️ EDITAR APODO</button>
+        <button class="cta-btn" id="nickSaveBtn" style="padding:9px 20px;font-size:13px;display:none;">GUARDAR</button>
+        <button class="cta-btn secondary" id="nickCancelBtn" style="padding:9px 18px;font-size:13px;display:none;">CANCELAR</button>
         <button class="cta-btn secondary" id="nickCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button>
         <button class="cta-btn secondary" id="nickLogoutBtn" style="padding:9px 18px;font-size:13px;background:#7f1d1d;">CERRAR SESIÓN</button>
       </div>
@@ -977,11 +980,15 @@
       return true;
     }
     function upsertPlayerDB() { return saveCloud(); }
+    const getLocalNick = id => { try { return localStorage.getItem('nxs_nick_' + id) || ''; } catch (e) { return ''; } };
+    const setLocalNick = (id, v) => { try { localStorage.setItem('nxs_nick_' + id, v); } catch (e) {} };
     async function loadCloud() {
+      let ok = true, found = false;
       try {
         const { data, error } = await supabaseClient.from('perfiles').select('*').eq('id', authUser.id).maybeSingle();
-        if (error) { console.warn('loadCloud', error); showToast('⚠ No se pudo leer tu perfil: ' + (error.message || error.code)); }
+        if (error) { ok = false; console.warn('loadCloud', error); showToast('⚠ No se pudo leer tu perfil: ' + (error.message || error.code)); }
         if (data) {
+          found = true;
           if (data.tag) userProfile.tag = data.tag;
           if (data.numero) userProfile.numero = Number(data.numero);
           userProfile.apodoOk = !!data.apodo_elegido;
@@ -990,10 +997,9 @@
           userProfile.ach = [...new Set([...(data.logros || []), ...userProfile.ach])];
           const st = data.estadisticas || {};
           for (const k in userProfile.stats) userProfile.stats[k] = Math.max(userProfile.stats[k] || 0, st[k] || 0);
-          return true;
         }
-      } catch (e) {}
-      return false;
+      } catch (e) { ok = false; console.warn(e); }
+      return { ok, found };
     }
     async function onLogin(user) {
       if (authUser && authUser.id === user.id) return;
@@ -1003,11 +1009,15 @@
       userProfile.numero = null; userProfile.apodoOk = false;
       const googleName = String(md.full_name || md.name || '').slice(0, 16);
       ensureProfile();
-      const found = await loadCloud();
-      if (!found && googleName) userProfile.tag = googleName; // sugerencia solo la primera vez
+      let res = await loadCloud();
+      if (res.ok && !res.found) { await new Promise(r => setTimeout(r, 700)); res = await loadCloud(); }
+      // El apodo elegido manda siempre: nube (si ya lo elegiste) > copia guardada en este navegador > nombre de Google solo si es cuenta nueva
+      const keepLocal = getLocalNick(user.id);
+      if (res.found && userProfile.apodoOk) setLocalNick(user.id, userProfile.tag);
+      else if (keepLocal) userProfile.tag = keepLocal;
+      else if (!res.found && googleName && (!userProfile.tag || userProfile.tag === 'SOBREVIVIENTE')) userProfile.tag = googleName;
       saveProfile(); updateAuthUI();
-      await saveCloud();
-      saveProfile();
+      if (res.ok) { await saveCloud(); saveProfile(); } // si no se pudo leer la nube, no se escribe nada para no pisar datos
       startInbox(); loadFriends();
       showToast('✔ Sesión iniciada: ' + userProfile.tag);
       if (!userProfile.apodoOk) {
@@ -3264,13 +3274,13 @@
         prevAnim = requestAnimationFrame(previewLoop);
       }
       $('openCustomBtn').onclick = () => {
-        draft = Object.assign({}, userProfile.look); $('custName').value = userProfile.tag;
+        draft = Object.assign({}, userProfile.look); $('custName').value = userProfile.tag; $('custName').disabled = !!authUser; $('custName').title = authUser ? 'El apodo se cambia en Mi perfil' : '';
         renderCustom(); $('customModal').classList.remove('hidden'); if (!prevAnim) previewLoop();
       };
       $('custCloseBtn').onclick = () => $('customModal').classList.add('hidden');
       $('custSaveBtn').onclick = () => {
         userProfile.look = Object.assign({}, draft);
-        const n = $('custName').value.trim(); if (n) { userProfile.tag = n.slice(0, 16); if (authUser) userProfile.apodoOk = true; }
+        const n = $('custName').value.trim(); if (n && !authUser) userProfile.tag = n.slice(0, 16);
         saveProfile(); saveCloud(); $('customModal').classList.add('hidden'); showToast('✔ Personaje guardado');
       };
       $('openAchBtn').onclick = () => { renderAchievements(); $('achModal').classList.remove('hidden'); };
@@ -3300,12 +3310,21 @@
       try { navigator.clipboard.writeText(String(userProfile.numero)); showToast('ID copiado: ' + userProfile.numero); } catch (e) { showToast('Tu ID es ' + userProfile.numero); }
     };
     window.retryNumero = async function () { await ensureNumero(true); renderNickId(); renderFriends(); if (userProfile.numero) showToast('Tu ID es ' + userProfile.numero); };
+    function setNickEditing(on) {
+      $id('nickInput').disabled = !on;
+      $id('nickEditBtn').style.display = on ? 'none' : 'inline-block';
+      $id('nickSaveBtn').style.display = on ? 'inline-block' : 'none';
+      $id('nickCancelBtn').style.display = on ? 'inline-block' : 'none';
+      $id('nickCloseBtn').style.display = on ? 'none' : 'inline-block';
+      $id('nickLogoutBtn').style.display = on ? 'none' : 'inline-block';
+      if (on) { $id('nickInput').focus(); $id('nickInput').select(); }
+    }
     function openNickModal(first) {
       if (!authUser) return;
-      $id('nickInput').value = userProfile.tag;
+      $id('nickInput').value = userProfile.tag; setNickEditing(!!first);
       $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
       renderNickId(); if (!userProfile.numero) ensureNumero(true).then(renderNickId);
-      $id('nickHint').textContent = first ? '¡Bienvenido! Elige tu apodo. Se guardará en tu cuenta y lo verás siempre que entres.' : 'Es tu nombre en las partidas. Se guarda en tu cuenta de Google.';
+      $id('nickHint').textContent = first ? '¡Bienvenido! Elige tu apodo (esta ventana solo sale una vez). Podrás cambiarlo después desde Mi perfil.' : 'Tu apodo se guarda en tu cuenta y no cambia al cerrar sesión. Solo se modifica con Editar.';
       $id('nickModal').classList.remove('hidden');
     }
     $id('accProfileBox').onclick = () => { if (authUser) openNickModal(false); };
@@ -3315,9 +3334,14 @@
     $id('nickSaveBtn').onclick = async () => {
       const v = $id('nickInput').value.trim();
       if (!/^[\p{L}\p{N}_ .\-]{3,16}$/u.test(v)) { showToast('El apodo debe tener 3-16 letras, números, espacio, _ . o -'); return; }
-      userProfile.tag = v; userProfile.apodoOk = true; saveProfile(); await saveCloud();
-      $id('nickModal').classList.add('hidden'); showToast('✔ Apodo guardado: ' + v);
+      userProfile.tag = v; userProfile.apodoOk = true; setLocalNick(authUser.id, v); saveProfile();
+      const ok = await saveCloud();
+      $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
+      setNickEditing(false);
+      showToast(ok ? '✔ Apodo guardado: ' + v : '⚠ Apodo guardado solo en este navegador (falló la nube)');
     };
+    $id('nickEditBtn').onclick = () => setNickEditing(true);
+    $id('nickCancelBtn').onclick = () => { $id('nickInput').value = userProfile.tag; setNickEditing(false); };
 
     /* ---- Bandeja de entrada en tiempo real (invitaciones y avisos) ---- */
     function startInbox() {
@@ -3406,7 +3430,7 @@
       box.innerHTML = `<div class="fr-row" style="border:1px solid rgba(56,189,248,.45);"><div class="fr-av" style="width:52px;height:52px;font-size:20px;">${avatarHTML(f.foto_url, f.tag)}</div><div class="fr-info"><b style="font-size:15px;">${esc(f.tag)}</b><small style="font-size:14px;">ID ${esc(f.numero)}</small></div><div class="fr-btns">${btn}</div></div>`;
     };
     $id('friendSearchInput').onkeydown = e => { if (e.key === 'Enter') $id('friendSearchBtn').onclick(); e.stopPropagation(); };
-    $id('nickInput').onkeydown = e => { if (e.key === 'Enter') $id('nickSaveBtn').onclick(); e.stopPropagation(); };
+    $id('nickInput').onkeydown = e => { if (e.key === 'Enter' && !$id('nickInput').disabled) $id('nickSaveBtn').onclick(); e.stopPropagation(); };
 
     window.addFriend = async function (numero) {
       const { data, error } = await supabaseClient.rpc('enviar_solicitud', { p_numero: numero });
