@@ -443,7 +443,18 @@
     .acc-profile.clickable { cursor: pointer; }
     .acc-profile.clickable:hover .acc-info-name { text-decoration: underline; }
     .fr-row { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,0.05); padding:6px 8px; border-radius:8px; margin-bottom:5px; }
+    .fr-av-wrap { position:relative; display:inline-flex; flex-shrink:0; }
     .fr-av { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#0ea5e9); display:flex; align-items:center; justify-content:center; overflow:hidden; font-weight:700; color:#fff; flex-shrink:0; }
+    .st-dot { position:absolute; right:-1px; bottom:-1px; width:11px; height:11px; border-radius:50%; border:2px solid #0b101a; background:#64748b; }
+    .st-dot.online { background:#22c55e; box-shadow:0 0 6px rgba(34,197,94,0.85); }
+    .st-dot.playing { background:#38bdf8; box-shadow:0 0 6px rgba(56,189,248,0.85); }
+    .st-dot.afk { background:#facc15; box-shadow:0 0 6px rgba(250,204,21,0.8); }
+    .st-dot.offline { background:#64748b; }
+    .st-pill { display:inline-flex; align-items:center; gap:4px; font-family:'Chakra Petch',sans-serif; font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; width:fit-content; margin-top:2px; letter-spacing:0.03em; }
+    .st-pill.online { background:rgba(34,197,94,0.16); color:#4ade80; border:1px solid rgba(34,197,94,0.45); }
+    .st-pill.playing { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); }
+    .st-pill.afk { background:rgba(250,204,21,0.16); color:#fde047; border:1px solid rgba(250,204,21,0.45); }
+    .st-pill.offline { background:rgba(100,116,139,0.15); color:#94a3b8; border:1px solid rgba(100,116,139,0.3); }
     .fr-info { flex:1; min-width:0; display:flex; flex-direction:column; }
     .fr-info b { font-family:'Chakra Petch',sans-serif; font-size:13px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .fr-info small { font-size:12px; color:#fbbf24; font-weight:600; }
@@ -1526,7 +1537,7 @@
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const isGuest = () => gameMode === 'multiplayer' && mpState.inRoom && !mpState.isHost;
     const darkMode = () => selectedMap === 'dark';
-    Object.assign(mpState, { hostId: null, lastHostMsg: 0, joinedAt: 0, votes: {}, banned: new Set(), worldTimer: 0, takeoverByPlayer: {} });
+    Object.assign(mpState, { hostId: null, lastHostMsg: 0, joinedAt: 0, votes: {}, banned: new Set(), worldTimer: 0, takeoverByPlayer: {}, lastPlayerSeen: {}, lastSlotSig: '' });
 
     function addFloater(x, y, text, col) { floaters.push({ x, y, text, col, life: 1.1 }); }
     function ripple(x, y, col) { ripples.push({ x, y, col, t: 0 }); }
@@ -2106,23 +2117,123 @@
       }
     }
 
-    function removePlayer(id) {
+    function cloneValidWeapon(w) {
+      if (!w || !w.id || !WEAPONS[w.id]) return null;
+      const d = WEAPONS[w.id];
+      return {
+        id: d.id,
+        mag: d.melee ? Infinity : (typeof w.mag === 'number' && Number.isFinite(w.mag) ? Math.max(0, w.mag) : d.mag),
+        reserve: d.melee ? Infinity : (typeof w.reserve === 'number' && Number.isFinite(w.reserve) ? Math.max(0, w.reserve) : d.res)
+      };
+    }
+
+    function replaceDisconnectedPlayerWithBot(pid, reasonText = 'se desconectó') {
+      if (!mpState.isHost || (gameState !== 'playing' && gameState !== 'paused')) return;
+      const pInfo = mpState.players.find(p => p.id === pid);
+      const rs = mpState.remoteStates[pid];
+      if (!pInfo && !rs) return;
+
+      // Liberar cualquier Acechador que estuviera sujetando al jugador remoto
+      for (const z of zombies) {
+        if (z.state === 'pinning' && z.pinnedRemoteId === pid) releaseHunterPin(z);
+      }
+
+      const usedNames = new Set(bots.map(b => b.name));
+      const botDefs = [
+        { name: 'GHOST', color: '#38bdf8' },
+        { name: 'VIPER', color: '#f59e0b' },
+        { name: 'TITAN', color: '#a855f7' },
+        { name: 'ECHO', color: '#22c55e' },
+        { name: 'NOVA', color: '#ec4899' },
+        { name: 'REX', color: '#f97316' }
+      ];
+      const pick = botDefs.find(d => !usedNames.has(d.name)) || { name: 'BOT-' + (bots.length + 1), color: '#38bdf8' };
+
+      // Reconstruir inventario exacto del jugador que se desconectó
+      let s1 = null, s2 = null;
+      if (rs && rs.slots) {
+        s1 = cloneValidWeapon(rs.slots[1]);
+        s2 = cloneValidWeapon(rs.slots[2]);
+      }
+      if (!s1 && !s2 && rs && rs.weaponId && WEAPONS[rs.weaponId]) {
+        const wd = WEAPONS[rs.weaponId];
+        if (wd.slot === 1) s1 = makeWeaponObj(wd.id);
+        else s2 = makeWeaponObj(wd.id);
+      }
+      if (!s2) s2 = makeWeaponObj('m9');
+      let actSlot = (rs && (rs.activeSlot === 1 || rs.activeSlot === 2)) ? rs.activeSlot : (s1 ? 1 : 2);
+      if (!((actSlot === 1 && s1) || (actSlot === 2 && s2))) actSlot = s1 ? 1 : 2;
+
+      const bx = rs && Number.isFinite(rs.x) ? Math.max(WALL_T + 20, Math.min(WORLD_W - WALL_T - 20, rs.x)) : (player ? player.x + 60 : WORLD_W / 2);
+      const by = rs && Number.isFinite(rs.y) ? Math.max(WALL_T + 20, Math.min(WORLD_H - WALL_T - 20, rs.y)) : (player ? player.y + 60 : WORLD_H / 2);
+      const maxHp = (rs && typeof rs.maxHp === 'number' && rs.maxHp > 0) ? rs.maxHp : 100;
+      const dead = !!(rs && rs.dead);
+      const downed = !!(rs && rs.downed) || dead;
+      const hp = dead ? 0 : (rs && typeof rs.hp === 'number' ? Math.max(0, Math.min(maxHp, rs.hp)) : maxHp);
+      const bleedTimer = dead ? 0 : ((rs && typeof rs.bleedTimer === 'number' && rs.bleedTimer > 0) ? rs.bleedTimer : 35);
+
+      const newBot = {
+        id: 'bot_' + uid().slice(0, 6),
+        name: pick.name,
+        color: pick.color,
+        x: bx, y: by, vx: 0, vy: 0,
+        radius: 16, hp, maxHp,
+        infection: rs && typeof rs.infection === 'number' ? rs.infection : 0,
+        infectionRate: rs && typeof rs.infectionRate === 'number' ? rs.infectionRate : 0,
+        downed, dead, bleedTimer, pinnedBy: null,
+        angle: (rs && typeof rs.angle === 'number') ? rs.angle : 0,
+        fireCd: 0, shoveCd: 0, muzzle: 0,
+        slots: { 1: s1, 2: s2 },
+        activeSlot: actSlot,
+        reloading: false, reloadT: 0, channel: null,
+        roamX: bx, roamY: by, roamTimer: 1.2,
+        deliverToPlayer: false, pendingSwap: null
+      };
+      bots.push(newBot);
+
+      const oldTag = (pInfo && pInfo.tag) || (rs && rs.tag) || 'Jugador';
+      const wepLabel = s1 ? WEAPONS[s1.id].name : WEAPONS[s2.id].name;
+      pushFeed(`🤖 ${oldTag} ${reasonText}. ${newBot.name} tomó su lugar (${Math.ceil(hp)} HP · ${wepLabel})`);
+      showAlert(`🤖 ${oldTag} ${reasonText.toUpperCase()} — ${newBot.name} LO REEMPLAZA`, 3.4);
+    }
+
+    function removePlayer(id, opts = null) {
+      const replaceBot = !!(opts && opts.replaceWithBot);
+      const reasonText = (opts && opts.reasonText) || 'se desconectó';
+      if (mpState.isHost && replaceBot && (gameState === 'playing' || gameState === 'paused')) {
+        replaceDisconnectedPlayerWithBot(id, reasonText);
+      }
       mpState.players = mpState.players.filter(p => p.id !== id);
-      delete mpState.remoteStates[id]; delete mpState.votes[id]; if (mpState.takeoverByPlayer) delete mpState.takeoverByPlayer[id];
+      delete mpState.remoteStates[id];
+      delete mpState.votes[id];
+      if (mpState.lastPlayerSeen) delete mpState.lastPlayerSeen[id];
+      if (mpState.takeoverByPlayer) delete mpState.takeoverByPlayer[id];
       renderWaitingRoom();
-      if (mpState.isHost) broadcastRoom();
+      if (mpState.isHost) {
+        broadcastRoom();
+        if (gameState === 'playing' || gameState === 'paused') {
+          const wp = packWorld(); wp.ts = Math.round(performance.now());
+          sendMpMessage(wp);
+        }
+      }
     }
     function handleMpMessage(msg) {
       if (!msg || msg.senderId === userProfile.id) return;
       if (msg.to && msg.to !== userProfile.id) return;
       if (mpState.hostId && msg.senderId === mpState.hostId) mpState.lastHostMsg = Date.now();
+      if (mpState.isHost && msg.senderId && msg.type !== 'leave') {
+        if (!mpState.lastPlayerSeen) mpState.lastPlayerSeen = {};
+        mpState.lastPlayerSeen[msg.senderId] = Date.now();
+      }
       const host = mpState.isHost;
       switch (msg.type) {
+        case 'ping_alive': break;
         case 'join_req': {
           if (!host) break;
           if (mpState.banned.has(msg.player.id)) { sendMpMessage({ type: 'kick', target: msg.player.id }); break; }
           const alreadyIn = !!mpState.players.find(p => p.id === msg.player.id);
           if (!alreadyIn) mpState.players.push(msg.player);
+          mpState.lastPlayerSeen[msg.player.id] = Date.now();
           renderWaitingRoom(); broadcastRoom();
           if (gameState === 'playing' || gameState === 'paused') {
             let takeover = mpState.takeoverByPlayer[msg.player.id] || null;
@@ -2162,7 +2273,7 @@
           }
           break;
         }
-        case 'leave': if (host) removePlayer(msg.senderId); break;
+        case 'leave': if (host) removePlayer(msg.senderId, { replaceWithBot: true, reasonText: 'salió de la partida' }); break;
         case 'room_sync':
           if (host || !mpState.inRoom) break;
           mpState.hostId = msg.senderId; mpState.lastHostMsg = Date.now();
@@ -2179,7 +2290,7 @@
           if (!host && gameState !== 'lobby') finishAllDeadToLobby(msg.wave, msg.kills);
           break;
         case 'kick':
-          if (msg.target === userProfile.id) leaveRoomLocal('⛔ Fuiste expulsado de la sala');
+          if (msg.target === userProfile.id) leaveRoomLocal(msg.reason === 'timeout' ? '⚠ Fuiste sacado de la partida por desconexión (>10s)' : '⛔ Fuiste expulsado de la sala');
           else if (!host) { mpState.players = mpState.players.filter(p => p.id !== msg.target); delete mpState.remoteStates[msg.target]; renderWaitingRoom(); }
           break;
         case 'chat':
@@ -2211,6 +2322,11 @@
             pushSnapshot(rs, st.x, st.y, st.vx || 0, st.vy || 0, st.angle || 0, st.t);
             rs.hp = st.hp; rs.maxHp = st.maxHp; rs.downed = st.downed; rs.dead = !!st.dead;
             rs.weaponId = st.weaponId;
+            if (typeof st.infection === 'number') rs.infection = st.infection;
+            if (typeof st.infectionRate === 'number') rs.infectionRate = st.infectionRate;
+            if (typeof st.bleedTimer === 'number') rs.bleedTimer = st.bleedTimer;
+            if (st.slots) rs.slots = st.slots;
+            if (st.activeSlot === 1 || st.activeSlot === 2) rs.activeSlot = st.activeSlot;
             if (st.tag) { rs.tag = st.tag; rs.name = st.tag; }
             if (st.look) rs.look = st.look;
             rs.flash = st.flash;
@@ -2533,6 +2649,9 @@
     };
 
     function hostStartGame() {
+      const now = Date.now();
+      mpState.lastPlayerSeen = {};
+      for (const p of mpState.players) mpState.lastPlayerSeen[p.id] = now;
       sendMpMessage({ type: 'start_game', map: selectedMap, difficulty, fillBots: mpState.fillBots });
       if (isSupabaseOnline) supabaseClient.rpc('actualizar_estado_sala', { p_codigo: mpState.roomCode, p_host_id: userProfile.id, p_estado: 'jugando' }).then(() => {}, () => {});
     }
@@ -2760,7 +2879,9 @@
         }
         const role = (p.isHost || p.id === mpState.hostId) ? '<span style="color:#fbbf24;">HOST</span>' : '<span style="color:#38bdf8;">JUGADOR</span>';
         const pBtn = p.numero ? `<button class="mini-btn" onclick="inspectPlayerById(${Number(p.numero)})">👁</button>` : '';
-        return `<div class="wr-player"><span style="display:flex;align-items:center;gap:6px;"><span class="pl-av">${avatarHTML(p.foto, p.tag)}</span><b>${esc(p.tag)}</b> <small style="color:#94a3b8;">${p.numero ? '#' + esc(p.numero) : ''}</small></span><span>${role}${pBtn}${btns}</span></div>`;
+        const pst = getPresenceStatus(p.id);
+        const pDot = pst === 'afk' ? '🟡' : (pst === 'playing' ? '🔵' : (pst === 'online' ? '🟢' : ''));
+        return `<div class="wr-player"><span style="display:flex;align-items:center;gap:6px;"><span class="pl-av">${avatarHTML(p.foto, p.tag)}</span><b>${esc(p.tag)}</b> ${pDot ? `<small title="${presenceMeta(pst).label}">${pDot}</small>` : ''}<small style="color:#94a3b8;">${p.numero ? '#' + esc(p.numero) : ''}</small></span><span>${role}${pBtn}${btns}</span></div>`;
       }).join('');
     }
     function renderWaitingRoom() {
@@ -2786,13 +2907,30 @@
     function roomTick() {
       if (!mpState.inRoom) return;
       roomTickN++;
+      const now = Date.now();
       if (mpState.isHost) {
         if (roomTickN % 3 === 0) broadcastRoom();
+        // Si un jugador se desconecta por más de 10 segundos en partida, el Host lo saca y lo reemplaza por un Bot con sus cosas y vida
+        if (gameState === 'playing' || gameState === 'paused') {
+          const timedOut = [];
+          for (const p of mpState.players) {
+            if (p.id === userProfile.id) continue;
+            const rs = mpState.remoteStates[p.id];
+            const last = Math.max((mpState.lastPlayerSeen && mpState.lastPlayerSeen[p.id]) || 0, (rs && rs.lastSeen) || 0);
+            if (last > 0 && (now - last > 10000)) timedOut.push(p.id);
+          }
+          for (const pid of timedOut) {
+            sendMpMessage({ type: 'kick', target: pid, reason: 'timeout' });
+            removePlayer(pid, { replaceWithBot: true, reasonText: 'se desconectó (>10s)' });
+          }
+        }
         const l = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]'); const r = l.find(x => x.code === mpState.roomCode);
-        if (r) { r.ts = Date.now(); r.map = selectedMap; localStorage.setItem('nxs_local_rooms', JSON.stringify(l)); }
+        if (r) { r.ts = now; r.map = selectedMap; localStorage.setItem('nxs_local_rooms', JSON.stringify(l)); }
       } else if (mpState.hostId) {
-        if (Date.now() - mpState.lastHostMsg > 12000) { leaveRoomLocal('⚠ El host se desconectó'); return; }
-      } else if (Date.now() - mpState.joinedAt > 10000) { leaveRoomLocal('⚠ El host no responde'); return; }
+        // Latido ligero para que el Host sepa que seguimos conectados incluso en pausa, tienda o inventario
+        if (roomTickN % 2 === 0) sendMpMessage({ type: 'ping_alive' });
+        if (now - mpState.lastHostMsg > 12000) { leaveRoomLocal('⚠ El host se desconectó'); return; }
+      } else if (now - mpState.joinedAt > 10000) { leaveRoomLocal('⚠ El host no responde'); return; }
       if (roomTickN % 4 === 0 && isSupabaseOnline && supabaseClient) {
         supabaseClient.rpc('latido_sala', { p_codigo: mpState.roomCode, p_jugadores: Math.max(1, mpState.players.length) }).then(() => {}, () => {});
       }
@@ -4625,7 +4763,7 @@
       for (const rid in mpState.remoteStates) {
         const rs = mpState.remoteStates[rid];
         if (!rs) continue;
-        if (rs.lastSeen && now - rs.lastSeen > 12000) { delete mpState.remoteStates[rid]; continue; }
+        if (!mpState.isHost && rs.lastSeen && now - rs.lastSeen > 11000) { delete mpState.remoteStates[rid]; continue; }
         rs.id = rid; rs.isRemote = true; rs.radius = 17; rs.name = rs.tag || 'ALIADO';
         list.push(rs);
       }
@@ -5408,9 +5546,22 @@
             vx: r1(player.vx || 0), vy: r1(player.vy || 0),
             angle: r2(player.angle),
             hp: r1(player.hp), maxHp: player.maxHp, downed: player.downed, dead: !!player.dead,
+            infection: r1(player.infection || 0),
+            bleedTimer: r1(player.bleedTimer || 30),
             weaponId: getActiveWeapon().id,
+            activeSlot: player.activeSlot,
             muzzle: player.muzzleFlash > 0, flash: flashlightOn
           };
+          const slotSig = (player.slots[1] ? `${player.slots[1].id}:${player.slots[1].mag}:${player.slots[1].reserve}` : '-') + '|' +
+                          (player.slots[2] ? `${player.slots[2].id}:${player.slots[2].mag}:${player.slots[2].reserve}` : '-');
+          if (mpState.pTick <= 3 || mpState.pTick % 12 === 0 || mpState.lastSlotSig !== slotSig) {
+            mpState.lastSlotSig = slotSig;
+            pState.infectionRate = r2(player.infectionRate || 0);
+            pState.slots = {
+              1: player.slots[1] ? { id: player.slots[1].id, mag: WEAPONS[player.slots[1].id].melee ? 0 : player.slots[1].mag, reserve: WEAPONS[player.slots[1].id].melee ? 0 : player.slots[1].reserve } : null,
+              2: player.slots[2] ? { id: player.slots[2].id, mag: WEAPONS[player.slots[2].id].melee ? 0 : player.slots[2].mag, reserve: WEAPONS[player.slots[2].id].melee ? 0 : player.slots[2].reserve } : null
+            };
+          }
           if (mpState.pTick <= 3 || mpState.pTick % 20 === 0) {
             pState.tag = userProfile.tag;
             pState.look = userProfile.look;
@@ -8027,6 +8178,7 @@
       commitSession();
       bgMusic.stop();
       gameState = 'lobby';
+      syncMyPresence(true);
       document.getElementById('deadSpectateBanner').classList.remove('show');
       document.getElementById('pauseScreen').classList.add('hidden');
       document.getElementById('gameOverScreen').classList.add('hidden');
@@ -8051,6 +8203,8 @@
       document.getElementById('hudLayer').classList.remove('hidden');
       document.body.classList.add('in-game');
       mpState.takeoverByPlayer = {};
+      mpState.lastSlotSig = '';
+      if (mpState.isHost) { mpState.lastPlayerSeen = {}; const n = Date.now(); for (const p of mpState.players) mpState.lastPlayerSeen[p.id] = n; }
       initGame();
       if (takeover && player) {
         player.x = takeover.x; player.y = takeover.y;
@@ -8071,6 +8225,7 @@
       gameState = 'playing';
       lastTime = performance.now();
       bgMusic.start();
+      syncMyPresence(true);
     }
 
     // Lobby UI Events
@@ -8334,7 +8489,99 @@
     /*************************************************************************
      * APODO, AMIGOS E INVITACIONES
      *************************************************************************/
-    const social = { list: [], inbox: null, pendingInvite: null, inviteTimer: null };
+    const social = { list: [], inbox: null, presenceCh: null, presence: {}, pendingInvite: null, inviteTimer: null, lastActivity: Date.now(), isAfk: false, lastTrackedStatus: '' };
+    const AFK_MS = 45000; // 45 segundos sin actividad o pestaña oculta => AFK
+
+    function computeMyPresenceStatus() {
+      if (document.hidden || (Date.now() - social.lastActivity >= AFK_MS)) return 'afk';
+      if (gameState === 'playing') return 'playing';
+      return 'online';
+    }
+    function presenceMeta(st) {
+      if (st === 'online') return { cls: 'online', label: '🟢 En línea', rank: 0 };
+      if (st === 'playing') return { cls: 'playing', label: '🔵 En partida', rank: 1 };
+      if (st === 'afk') return { cls: 'afk', label: '🟡 AFK', rank: 2 };
+      return { cls: 'offline', label: '⚫ Desconectado', rank: 3 };
+    }
+    function getPresenceStatus(uid) {
+      if (!uid) return 'offline';
+      if (authUser && uid === authUser.id) return computeMyPresenceStatus();
+      const p = social.presence[uid];
+      if (!p) return 'offline';
+      return p.status || 'online';
+    }
+    function syncMyPresence(force = false) {
+      if (!authUser || !social.presenceCh) return;
+      const st = computeMyPresenceStatus();
+      social.isAfk = (st === 'afk');
+      if (!force && st === social.lastTrackedStatus) return;
+      social.lastTrackedStatus = st;
+      try {
+        social.presenceCh.track({
+          uid: authUser.id,
+          tag: userProfile.tag || 'SOBREVIVIENTE',
+          numero: userProfile.numero || null,
+          status: st,
+          map: gameState === 'playing' ? selectedMap : null,
+          updatedAt: Date.now()
+        });
+      } catch (e) {}
+      renderFriends();
+    }
+    function markUserActive() {
+      social.lastActivity = Date.now();
+      if (social.isAfk) syncMyPresence(true);
+    }
+    ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, markUserActive, { passive: true }));
+    let lastMoveMark = 0;
+    window.addEventListener('pointermove', () => {
+      const n = Date.now();
+      if (n - lastMoveMark > 1500) { lastMoveMark = n; markUserActive(); }
+    }, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) social.lastActivity = Date.now();
+      syncMyPresence(true);
+    });
+    setInterval(() => { if (authUser && social.presenceCh) syncMyPresence(false); }, 5000);
+
+    function startPresence() {
+      stopPresence();
+      if (!authUser || !supabaseClient) return;
+      social.lastTrackedStatus = '';
+      const ch = supabaseClient.channel('nxs_presence_global', { config: { presence: { key: authUser.id } } });
+      const readPresence = () => {
+        const raw = ch.presenceState ? ch.presenceState() : {};
+        const next = {};
+        for (const k in raw) {
+          const arr = raw[k];
+          if (!Array.isArray(arr) || !arr.length) continue;
+          let best = arr[0];
+          for (const item of arr) {
+            if (presenceMeta(item.status).rank < presenceMeta(best.status).rank) best = item;
+          }
+          next[k] = best;
+        }
+        social.presence = next;
+        renderFriends();
+        if (mpState.inRoom) renderWaitingRoom();
+      };
+      ch.on('presence', { event: 'sync' }, readPresence)
+        .on('presence', { event: 'join' }, readPresence)
+        .on('presence', { event: 'leave' }, readPresence)
+        .subscribe(st => {
+          if (st === 'SUBSCRIBED') syncMyPresence(true);
+        });
+      social.presenceCh = ch;
+    }
+    function stopPresence() {
+      if (social.presenceCh && supabaseClient) {
+        try { social.presenceCh.untrack(); } catch (e) {}
+        try { supabaseClient.removeChannel(social.presenceCh); } catch (e) {}
+      }
+      social.presenceCh = null;
+      social.presence = {};
+      social.lastTrackedStatus = '';
+    }
     const $id = id => document.getElementById(id);
 
     /* ---- Apodo ---- */
@@ -8385,6 +8632,7 @@
     function startInbox() {
       stopInbox();
       if (!authUser || !supabaseClient) return;
+      startPresence();
       social.inbox = supabaseClient.channel('nxs_inbox_' + authUser.id)
         .on('broadcast', { event: 'invite' }, ({ payload }) => onInvite(payload))
         .on('broadcast', { event: 'friends_changed' }, ({ payload }) => {
@@ -8394,6 +8642,7 @@
         .subscribe();
     }
     function stopInbox() {
+      stopPresence();
       if (social.inbox && supabaseClient) { try { supabaseClient.removeChannel(social.inbox); } catch (e) {} }
       social.inbox = null;
     }
@@ -8420,20 +8669,33 @@
       } catch (e) {}
       renderFriends();
     }
-    function frRow(f, btns) {
-      return `<div class="fr-row"><div class="fr-av">${avatarHTML(f.foto_url, f.tag)}</div><div class="fr-info"><b>${esc(f.tag)}</b><small>ID ${esc(f.numero)}</small></div><div class="fr-btns">${btns}</div></div>`;
+    function frRow(f, btns, showStatus = true) {
+      const st = getPresenceStatus(f.uid);
+      const pm = presenceMeta(st);
+      const statusHtml = showStatus ? `<span class="st-pill ${pm.cls}">${pm.label}</span>` : '';
+      const dotHtml = showStatus ? `<span class="st-dot ${pm.cls}" title="${pm.label}"></span>` : '';
+      return `<div class="fr-row"><div class="fr-av-wrap"><div class="fr-av">${avatarHTML(f.foto_url, f.tag)}</div>${dotHtml}</div><div class="fr-info"><b>${esc(f.tag)}</b><small>ID ${esc(f.numero)}</small>${statusHtml}</div><div class="fr-btns">${btns}</div></div>`;
     }
     function renderFriends() {
       const incoming = social.list.filter(f => f.estado === 'pendiente' && f.entrante);
       const sent = social.list.filter(f => f.estado === 'pendiente' && !f.entrante);
-      const ok = social.list.filter(f => f.estado === 'aceptado');
-      $id('friendsBadge').textContent = incoming.length ? '(' + incoming.length + ')' : '';
+      const ok = social.list.filter(f => f.estado === 'aceptado').slice().sort((a, b) => {
+        const ra = presenceMeta(getPresenceStatus(a.uid)).rank;
+        const rb = presenceMeta(getPresenceStatus(b.uid)).rank;
+        return ra - rb || String(a.tag || '').localeCompare(String(b.tag || ''));
+      });
+      const onlineCount = ok.filter(f => getPresenceStatus(f.uid) !== 'offline').length;
+      const parts = [];
+      if (incoming.length) parts.push(`(${incoming.length})`);
+      if (onlineCount) parts.push(`🟢 ${onlineCount}`);
+      $id('friendsBadge').textContent = parts.join(' ');
       $id('friendMyId').textContent = userProfile.numero || '…';
       $id('friendRequests').innerHTML = (incoming.length ? incoming.map(f => frRow(f,
         `<button class="small-btn" style="background:#15803d;border-color:#22c55e;" onclick="answerFriend('${esc(f.uid)}',true)">✔</button><button class="small-btn" style="background:#7f1d1d;border-color:#ef4444;" onclick="answerFriend('${esc(f.uid)}',false)">✕</button>`)).join('') : '<div class="fr-empty">Sin solicitudes pendientes.</div>')
         + sent.map(f => frRow(f, `<small style="color:#94a3b8;align-self:center;">Enviada</small><button class="small-btn" onclick="removeFriend('${esc(f.uid)}')">Cancelar</button>`)).join('');
       const canInvite = !!mpState.inRoom;
-      $id('friendInviteHint').textContent = canInvite ? '' : '(crea una sala para invitar)';
+      const onlineSummary = ok.length ? `· ${onlineCount}/${ok.length} conectados ` : '';
+      $id('friendInviteHint').textContent = onlineSummary + (canInvite ? '' : '(crea una sala para invitar)');
       $id('friendList').innerHTML = ok.length ? ok.map(f => frRow(f,
         `<button class="small-btn" style="background:#334155;" onclick="inspectPlayerById(${Number(f.numero)})">👁 Perfil</button><button class="small-btn" style="background:#0e7490;border-color:#22d3ee;" ${canInvite ? '' : 'disabled'} onclick="inviteFriend('${esc(f.uid)}')">📨 Invitar</button><button class="small-btn" onclick="removeFriend('${esc(f.uid)}')" title="Eliminar">🗑</button>`)).join('')
         : '<div class="fr-empty">Aún no tienes amigos. Búscalos por su ID.</div>';
@@ -8478,7 +8740,8 @@
       if (f.uid === authUser.id) btn = '<small style="color:#94a3b8;align-self:center;">Eres tú</small>';
       else if (social.list.find(x => x.uid === f.uid && x.estado === 'aceptado')) btn = '<small style="color:#4ade80;align-self:center;">Ya son amigos</small>';
       else btn = `<button class="small-btn" style="background:#1d4ed8;border-color:#3b82f6;" onclick="addFriend(${Number(f.numero)})">➕ Agregar</button>`;
-      box.innerHTML = `<div class="fr-row" style="border:1px solid rgba(56,189,248,.45);"><div class="fr-av" style="width:52px;height:52px;font-size:20px;">${avatarHTML(f.foto_url, f.tag)}</div><div class="fr-info"><b style="font-size:15px;">${esc(f.tag)}</b><small style="font-size:14px;">ID ${esc(f.numero)}</small></div><div class="fr-btns"><button class="small-btn" style="background:#334155;" onclick="inspectPlayerById(${Number(f.numero)})">👁 Ver perfil</button>${btn}</div></div>`;
+      const sPm = presenceMeta(getPresenceStatus(f.uid));
+      box.innerHTML = `<div class="fr-row" style="border:1px solid rgba(56,189,248,.45);"><div class="fr-av-wrap"><div class="fr-av" style="width:52px;height:52px;font-size:20px;">${avatarHTML(f.foto_url, f.tag)}</div><span class="st-dot ${sPm.cls}" title="${sPm.label}"></span></div><div class="fr-info"><b style="font-size:15px;">${esc(f.tag)}</b><small style="font-size:14px;">ID ${esc(f.numero)}</small><span class="st-pill ${sPm.cls}">${sPm.label}</span></div><div class="fr-btns"><button class="small-btn" style="background:#334155;" onclick="inspectPlayerById(${Number(f.numero)})">👁 Ver perfil</button>${btn}</div></div>`;
     };
     $id('friendSearchInput').onkeydown = e => { if (e.key === 'Enter') $id('friendSearchBtn').onclick(); e.stopPropagation(); };
     $id('nickInput').onkeydown = e => { if (e.key === 'Enter' && !$id('nickInput').disabled) $id('nickSaveBtn').onclick(); e.stopPropagation(); };
@@ -8577,7 +8840,11 @@
       $id('profTag').textContent = tag;
       $id('profIdBadge').textContent = 'ID #' + num;
       $id('profAchBadge').textContent = `🏆 ${ach.length} / ${ACHIEVEMENTS.length} logros desbloqueados`;
-      $id('profLastSeen').textContent = prof.ultimo_acceso ? ('Última vez activo: ' + new Date(prof.ultimo_acceso).toLocaleDateString()) : '';
+      const pUid = prof.id || prof.uid || (Object.values(social.presence).find(x => x && Number(x.numero) === Number(num)) || {}).uid || null;
+      const pSt = pUid ? getPresenceStatus(pUid) : 'offline';
+      const pPm = presenceMeta(pSt);
+      const lastTxt = prof.ultimo_acceso ? (' · Última vez: ' + new Date(prof.ultimo_acceso).toLocaleDateString()) : '';
+      $id('profLastSeen').innerHTML = `<span class="st-pill ${pPm.cls}">${pPm.label}</span>${esc(lastTxt)}`;
 
       const statCards = [
         ['Bajas', st.kills || 0], ['Mejor Ronda', st.bestWave || 0], ['Jefes', st.bosses || 0],
