@@ -964,9 +964,9 @@
     }
     async function saveCloud() {
       if (!authUser || !supabaseClient) return false;
-      const base = { id: authUser.id, tag: userProfile.tag, email: userProfile.email, apariencia: userProfile.look,
+      const base = { id: authUser.id, email: userProfile.email, apariencia: userProfile.look,
         logros: userProfile.ach, estadisticas: userProfile.stats, ultimo_acceso: new Date().toISOString() };
-      const full = Object.assign({}, base, { foto_url: userProfile.foto || null, apodo_elegido: !!userProfile.apodoOk });
+      const full = Object.assign({}, base, { foto_url: userProfile.foto || null });
       try {
         let { error } = await supabaseClient.from('perfiles').upsert(full);
         if (error) { console.warn('saveCloud completo', error); ({ error } = await supabaseClient.from('perfiles').upsert(base)); }
@@ -989,9 +989,10 @@
         if (error) { ok = false; console.warn('loadCloud', error); showToast('⚠ No se pudo leer tu perfil: ' + (error.message || error.code)); }
         if (data) {
           found = true;
-          if (data.tag) userProfile.tag = data.tag;
+          userProfile.cloudApodo = (data.apodo || '').trim();
+          if (userProfile.cloudApodo) userProfile.tag = userProfile.cloudApodo; else if (data.tag) userProfile.tag = data.tag;
           if (data.numero) userProfile.numero = Number(data.numero);
-          userProfile.apodoOk = !!data.apodo_elegido;
+          userProfile.apodoOk = !!userProfile.cloudApodo;
           if (!userProfile.foto && data.foto_url) userProfile.foto = data.foto_url;
           if (data.apariencia && Object.keys(data.apariencia).length) userProfile.look = Object.assign(userProfile.look, data.apariencia);
           userProfile.ach = [...new Set([...(data.logros || []), ...userProfile.ach])];
@@ -1001,20 +1002,29 @@
       } catch (e) { ok = false; console.warn(e); }
       return { ok, found };
     }
+    async function saveNickCloud(v) {
+      if (!authUser || !supabaseClient) return { ok: false, msg: 'sin conexión' };
+      try {
+        const r = await supabaseClient.rpc('guardar_apodo', { p_apodo: v });
+        if (r.error) { console.warn('guardar_apodo', r.error); return { ok: false, msg: r.error.message || r.error.code }; }
+        userProfile.cloudApodo = v; return { ok: true };
+      } catch (e) { return { ok: false, msg: String(e) }; }
+    }
     async function onLogin(user) {
       if (authUser && authUser.id === user.id) return;
       authUser = user; userProfile.id = user.id; userProfile.email = user.email || userProfile.email;
       const md = user.user_metadata || {};
       userProfile.foto = md.avatar_url || md.picture || '';
-      userProfile.numero = null; userProfile.apodoOk = false;
+      userProfile.numero = null; userProfile.apodoOk = false; userProfile.cloudApodo = '';
       const googleName = String(md.full_name || md.name || '').slice(0, 16);
       ensureProfile();
       let res = await loadCloud();
       if (res.ok && !res.found) { await new Promise(r => setTimeout(r, 700)); res = await loadCloud(); }
-      // El apodo elegido manda siempre: nube (si ya lo elegiste) > copia guardada en este navegador > nombre de Google solo si es cuenta nueva
+      // El apodo elegido manda siempre: nube > copia de este navegador (se sube a la nube) > nombre de Google solo en cuenta nueva
+      const cloudNick = userProfile.cloudApodo || '';
       const keepLocal = getLocalNick(user.id);
-      if (res.found && userProfile.apodoOk) setLocalNick(user.id, userProfile.tag);
-      else if (keepLocal) userProfile.tag = keepLocal;
+      if (cloudNick) { userProfile.tag = cloudNick; setLocalNick(user.id, cloudNick); userProfile.apodoOk = true; }
+      else if (keepLocal) { userProfile.tag = keepLocal; userProfile.apodoOk = true; if (res.ok) saveNickCloud(keepLocal); }
       else if (!res.found && googleName && (!userProfile.tag || userProfile.tag === 'SOBREVIVIENTE')) userProfile.tag = googleName;
       saveProfile(); updateAuthUI();
       if (res.ok) { await saveCloud(); saveProfile(); } // si no se pudo leer la nube, no se escribe nada para no pisar datos
@@ -1025,7 +1035,6 @@
         let seen = {}; try { seen = JSON.parse(localStorage.getItem('nxs_nick_seen') || '{}'); } catch (e) {}
         const first = !seen[user.id];
         seen[user.id] = 1; try { localStorage.setItem('nxs_nick_seen', JSON.stringify(seen)); } catch (e) {}
-        userProfile.apodoOk = true; saveCloud();
         if (first) openNickModal(true);
       }
     }
@@ -3335,10 +3344,10 @@
       const v = $id('nickInput').value.trim();
       if (!/^[\p{L}\p{N}_ .\-]{3,16}$/u.test(v)) { showToast('El apodo debe tener 3-16 letras, números, espacio, _ . o -'); return; }
       userProfile.tag = v; userProfile.apodoOk = true; setLocalNick(authUser.id, v); saveProfile();
-      const ok = await saveCloud();
+      const r = await saveNickCloud(v);
       $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
       setNickEditing(false);
-      showToast(ok ? '✔ Apodo guardado: ' + v : '⚠ Apodo guardado solo en este navegador (falló la nube)');
+      showToast(r.ok ? '✔ Apodo guardado: ' + v : '⚠ Guardado solo en este navegador: ' + r.msg);
     };
     $id('nickEditBtn').onclick = () => setNickEditing(true);
     $id('nickCancelBtn').onclick = () => { $id('nickInput').value = userProfile.tag; setNickEditing(false); };
