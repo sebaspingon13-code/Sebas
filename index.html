@@ -690,6 +690,7 @@
       <div id="nickIdLine" style="font-family:'Chakra Petch';color:#fbbf24;font-size:13px;margin-bottom:10px;"></div>
       <div class="section-lbl" style="text-align:left;">APODO</div>
       <input type="text" id="nickInput" class="field-input" maxlength="16" placeholder="Apodo (3 a 16 caracteres)" disabled style="text-align:center;font-weight:700;" />
+      <div id="nickStatus" style="font-size:10.5px;color:#64748b;margin:-2px 0 8px;"></div>
       <div class="modal-actions">
         <button class="cta-btn" id="nickEditBtn" style="padding:9px 20px;font-size:13px;">✏️ EDITAR APODO</button>
         <button class="cta-btn" id="nickSaveBtn" style="padding:9px 20px;font-size:13px;display:none;">GUARDAR</button>
@@ -1002,6 +1003,34 @@
       } catch (e) { ok = false; console.warn(e); }
       return { ok, found };
     }
+    const BUILD = 'apodo-v3';
+    async function saveNickEverywhere(v) {
+      setLocalNick(authUser.id, v);
+      const out = { cloud: false, msg: '' };
+      if (!supabaseClient) { out.msg = 'sin conexión'; return out; }
+      // 1) Datos de tu cuenta de Google en Supabase (no necesita tablas ni SQL)
+      try {
+        const r = await supabaseClient.auth.updateUser({ data: { apodo: v } });
+        if (!r.error) { userProfile.metaApodo = v; out.cloud = true; } else out.msg = r.error.message || r.error.code || '';
+      } catch (e) { out.msg = String(e); }
+      // 2) Tabla perfiles: función dedicada y, si falla, escritura directa
+      const a = await saveNickCloud(v);
+      if (a.ok) out.cloud = true;
+      else {
+        out.msg = out.msg || a.msg;
+        try {
+          let u = await supabaseClient.from('perfiles').update({ apodo: v }).eq('id', authUser.id);
+          if (u.error) u = await supabaseClient.from('perfiles').update({ tag: v }).eq('id', authUser.id);
+          if (!u.error) { out.cloud = true; userProfile.cloudApodo = v; }
+        } catch (e) {}
+      }
+      return out;
+    }
+    function renderNickStatus() {
+      if (!authUser) return;
+      const t = userProfile.tag, mk = ok => ok ? '✔' : '✘';
+      $id('nickStatus').textContent = `Guardado en → Nube: ${mk(userProfile.cloudApodo === t)} · Cuenta: ${mk(userProfile.metaApodo === t)} · Navegador: ${mk(getLocalNick(authUser.id) === t)}  [${BUILD}]`;
+    }
     async function saveNickCloud(v) {
       if (!authUser || !supabaseClient) return { ok: false, msg: 'sin conexión' };
       try {
@@ -1016,6 +1045,7 @@
       const md = user.user_metadata || {};
       userProfile.foto = md.avatar_url || md.picture || '';
       userProfile.numero = null; userProfile.apodoOk = false; userProfile.cloudApodo = '';
+      userProfile.metaApodo = String(md.apodo || '').trim().slice(0, 16);
       const googleName = String(md.full_name || md.name || '').slice(0, 16);
       ensureProfile();
       let res = await loadCloud();
@@ -1023,8 +1053,14 @@
       // El apodo elegido manda siempre: nube > copia de este navegador (se sube a la nube) > nombre de Google solo en cuenta nueva
       const cloudNick = userProfile.cloudApodo || '';
       const keepLocal = getLocalNick(user.id);
+      const metaNick = userProfile.metaApodo || '';
       if (cloudNick) { userProfile.tag = cloudNick; setLocalNick(user.id, cloudNick); userProfile.apodoOk = true; }
-      else if (keepLocal) { userProfile.tag = keepLocal; userProfile.apodoOk = true; if (res.ok) saveNickCloud(keepLocal); }
+      else if (metaNick) { userProfile.tag = metaNick; setLocalNick(user.id, metaNick); userProfile.apodoOk = true; if (res.ok) saveNickCloud(metaNick); }
+      else if (keepLocal) {
+        userProfile.tag = keepLocal; userProfile.apodoOk = true;
+        if (res.ok) saveNickCloud(keepLocal);
+        supabaseClient.auth.updateUser({ data: { apodo: keepLocal } }).then(r => { if (!r.error) userProfile.metaApodo = keepLocal; }, () => {});
+      }
       else if (!res.found && googleName && (!userProfile.tag || userProfile.tag === 'SOBREVIVIENTE')) userProfile.tag = googleName;
       saveProfile(); updateAuthUI();
       if (res.ok) { await saveCloud(); saveProfile(); } // si no se pudo leer la nube, no se escribe nada para no pisar datos
@@ -3330,7 +3366,7 @@
     }
     function openNickModal(first) {
       if (!authUser) return;
-      $id('nickInput').value = userProfile.tag; setNickEditing(!!first);
+      $id('nickInput').value = userProfile.tag; setNickEditing(!!first); renderNickStatus();
       $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
       renderNickId(); if (!userProfile.numero) ensureNumero(true).then(renderNickId);
       $id('nickHint').textContent = first ? '¡Bienvenido! Elige tu apodo (esta ventana solo sale una vez). Podrás cambiarlo después desde Mi perfil.' : 'Tu apodo se guarda en tu cuenta y no cambia al cerrar sesión. Solo se modifica con Editar.';
@@ -3344,10 +3380,10 @@
       const v = $id('nickInput').value.trim();
       if (!/^[\p{L}\p{N}_ .\-]{3,16}$/u.test(v)) { showToast('El apodo debe tener 3-16 letras, números, espacio, _ . o -'); return; }
       userProfile.tag = v; userProfile.apodoOk = true; setLocalNick(authUser.id, v); saveProfile();
-      const r = await saveNickCloud(v);
+      const r = await saveNickEverywhere(v);
       $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
-      setNickEditing(false);
-      showToast(r.ok ? '✔ Apodo guardado: ' + v : '⚠ Guardado solo en este navegador: ' + r.msg);
+      setNickEditing(false); renderNickStatus();
+      showToast(r.cloud ? '✔ Apodo guardado en tu cuenta: ' + v : '⚠ Apodo guardado solo en este navegador. ' + r.msg);
     };
     $id('nickEditBtn').onclick = () => setNickEditing(true);
     $id('nickCancelBtn').onclick = () => { $id('nickInput').value = userProfile.tag; setNickEditing(false); };
