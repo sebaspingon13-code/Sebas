@@ -1554,21 +1554,27 @@
       { id: 'stylist', icon: '🎨', name: 'Con Estilo Propio', desc: 'Personaliza y guarda tu personaje', test: s => (s.customSaves || 0) >= 1 },
       { id: 'inspector', icon: '🔎', name: 'Espía Táctico', desc: 'Inspecciona el perfil de otro jugador por ID', test: s => (s.profilesViewed || 0) >= 1 }
     ];
-    function ensureProfile() {
-      userProfile.look = Object.assign({
+    function defaultLook() {
+      return {
         outfit: 'jacket', body: '#1d4ed8', accent: '#38bdf8', head: '#fcd9b6',
         hat: 'none', hatColor: '#dc2626', pants: '#1e293b',
         hair: 'short', hairColor: '#3f2a14', gear: 'none', pattern: 'none'
-      }, userProfile.look || {});
-      userProfile.stats = Object.assign({
+      };
+    }
+    function defaultStats() {
+      return {
         kills: 0, games: 0, bestWave: 0, bosses: 0, revives: 0, heals: 0, gives: 0, nightWave: 0, maxDiffWave: 0,
         coinsEarned: 0, shopBuys: 0, weaponsBought: 0, maxTraits: 0, meleeKills: 0, explosiveKills: 0,
         spitterKills: 0, freezerKills: 0, necroKills: 0, juggerKills: 0,
         turretKills: 0, barrelsBlown: 0, genActivations: 0, portWave: 0, hospWave: 0, forestWave: 0,
         railKills: 0, lmgKills: 0, sniperKills: 0, shotgunKills: 0, hunterKills: 0, pyroKills: 0, stalkerKills: 0,
         maxCoinsHeld: 0, customSaves: 0, profilesViewed: 0
-      }, userProfile.stats || {});
-      userProfile.ach = userProfile.ach || [];
+      };
+    }
+    function ensureProfile() {
+      userProfile.look = Object.assign(defaultLook(), userProfile.look || {});
+      userProfile.stats = Object.assign(defaultStats(), userProfile.stats || {});
+      userProfile.ach = Array.isArray(userProfile.ach) ? userProfile.ach : [];
     }
     function resetSessObj() {
       Object.assign(sess, {
@@ -1683,7 +1689,11 @@
       if (!authUser || !supabaseClient) return false;
       const base = { id: authUser.id, email: userProfile.email, apariencia: userProfile.look,
         logros: userProfile.ach, estadisticas: userProfile.stats, ultimo_acceso: new Date().toISOString() };
-      const full = Object.assign({}, base, { foto_url: userProfile.foto || null });
+      const full = Object.assign({}, base, {
+        foto_url: userProfile.foto || null,
+        tag: userProfile.tag || 'SOBREVIVIENTE'
+      });
+      if (userProfile.apodoOk && userProfile.tag) full.apodo = userProfile.tag;
       try {
         let { error } = await supabaseClient.from('perfiles').upsert(full);
         if (error) { console.warn('saveCloud completo', error); ({ error } = await supabaseClient.from('perfiles').upsert(base)); }
@@ -1711,10 +1721,13 @@
           if (data.numero) userProfile.numero = Number(data.numero);
           userProfile.apodoOk = !!userProfile.cloudApodo;
           if (!userProfile.foto && data.foto_url) userProfile.foto = data.foto_url;
-          if (data.apariencia && Object.keys(data.apariencia).length) userProfile.look = Object.assign(userProfile.look, data.apariencia);
-          userProfile.ach = [...new Set([...(data.logros || []), ...userProfile.ach])];
-          const st = data.estadisticas || {};
-          for (const k in userProfile.stats) userProfile.stats[k] = Math.max(userProfile.stats[k] || 0, st[k] || 0);
+          // Carga estrictamente los datos de ESTA cuenta de Google desde Supabase (nunca mezcla datos de otras cuentas)
+          const rawLook = parseJsonSafe(data.apariencia, {});
+          userProfile.look = Object.assign(defaultLook(), (rawLook && typeof rawLook === 'object' && !Array.isArray(rawLook)) ? rawLook : {});
+          const rawAch = parseJsonSafe(data.logros, []);
+          userProfile.ach = Array.isArray(rawAch) ? [...new Set(rawAch)] : [];
+          const rawSt = parseJsonSafe(data.estadisticas, {});
+          userProfile.stats = Object.assign(defaultStats(), (rawSt && typeof rawSt === 'object' && !Array.isArray(rawSt)) ? rawSt : {});
         }
       } catch (e) { ok = false; console.warn(e); }
       return { ok, found };
@@ -1757,29 +1770,42 @@
     }
     async function onLogin(user) {
       if (authUser && authUser.id === user.id) return;
-      authUser = user; userProfile.id = user.id; userProfile.email = user.email || userProfile.email;
+      authUser = user;
       const md = user.user_metadata || {};
-      userProfile.foto = md.avatar_url || md.picture || '';
-      userProfile.numero = null; userProfile.apodoOk = false; userProfile.cloudApodo = '';
-      userProfile.metaApodo = String(md.apodo || '').trim().slice(0, 16);
-      const googleName = String(md.full_name || md.name || '').slice(0, 16);
-      ensureProfile();
+      const googleName = String(md.full_name || md.name || '').trim().slice(0, 16);
+      // Reinicia perfil en memoria para que nunca se copien datos de otra cuenta del navegador
+      userProfile = {
+        id: user.id,
+        tag: googleName || 'SOBREVIVIENTE',
+        email: user.email || '',
+        foto: md.avatar_url || md.picture || '',
+        numero: null,
+        apodoOk: false,
+        cloudApodo: '',
+        metaApodo: String(md.apodo || '').trim().slice(0, 16),
+        look: defaultLook(),
+        stats: defaultStats(),
+        ach: []
+      };
       let res = await loadCloud();
       if (res.ok && !res.found) { await new Promise(r => setTimeout(r, 700)); res = await loadCloud(); }
-      // El apodo elegido manda siempre: nube > copia de este navegador (se sube a la nube) > nombre de Google solo en cuenta nueva
+      // El apodo elegido manda siempre: nube > metadata de cuenta Google > copia local de este UID > nombre de Google
       const cloudNick = userProfile.cloudApodo || '';
       const keepLocal = getLocalNick(user.id);
       const metaNick = userProfile.metaApodo || '';
       if (cloudNick) { userProfile.tag = cloudNick; setLocalNick(user.id, cloudNick); userProfile.apodoOk = true; }
-      else if (metaNick) { userProfile.tag = metaNick; setLocalNick(user.id, metaNick); userProfile.apodoOk = true; if (res.ok) saveNickCloud(metaNick); }
+      else if (metaNick) { userProfile.tag = metaNick; setLocalNick(user.id, metaNick); userProfile.apodoOk = true; }
       else if (keepLocal) {
         userProfile.tag = keepLocal; userProfile.apodoOk = true;
-        if (res.ok) saveNickCloud(keepLocal);
         supabaseClient.auth.updateUser({ data: { apodo: keepLocal } }).then(r => { if (!r.error) userProfile.metaApodo = keepLocal; }, () => {});
       }
-      else if (!res.found && googleName && (!userProfile.tag || userProfile.tag === 'SOBREVIVIENTE')) userProfile.tag = googleName;
+      else if (googleName) { userProfile.tag = googleName; }
       saveProfile(); updateAuthUI();
-      if (res.ok) { await saveCloud(); saveProfile(); } // si no se pudo leer la nube, no se escribe nada para no pisar datos
+      if (res.ok) {
+        await saveCloud();
+        if (userProfile.apodoOk && !cloudNick) await saveNickCloud(userProfile.tag);
+        saveProfile();
+      }
       startInbox(); loadFriends();
       showToast('✔ Sesión iniciada: ' + userProfile.tag);
       if (!userProfile.apodoOk) {
@@ -1794,7 +1820,12 @@
       if (mpState.inRoom) { try { await leaveRoom(); await new Promise(r => setTimeout(r, 450)); } catch (e) {} }
       stopInbox();
       try { await supabaseClient.auth.signOut(); } catch (e) {}
-      authUser = null; userProfile.id = 'u_' + uid(); userProfile.email = 'jugador@gmail.com'; userProfile.foto = ''; userProfile.numero = null; userProfile.apodoOk = false;
+      authUser = null;
+      userProfile = {
+        id: 'u_' + uid(), tag: 'SOBREVIVIENTE', email: 'jugador@gmail.com',
+        foto: '', numero: null, apodoOk: false, cloudApodo: '', metaApodo: '',
+        look: defaultLook(), stats: defaultStats(), ach: []
+      };
       social.list = [];
       document.getElementById('modeSoloBtn').onclick();
       saveProfile(); updateAuthUI(); showToast('Sesión cerrada');
