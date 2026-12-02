@@ -786,6 +786,7 @@
     .vol-control.pause-vol { justify-content: center; margin: 10px auto; max-width: 280px; padding: 8px 12px; font-size: 12px; }
     .vol-control.pause-vol input[type=range] { width: 130px; }
     #friendsModal { z-index: 42; }
+    #profileInspectModal { z-index: 48; }
     #inviteBanner { z-index: 98; }
     @media (max-width: 900px), (pointer: coarse) {
       .wave-col { max-width: 240px; }
@@ -7348,7 +7349,7 @@
       if (!inv) return;
       if (mpState.inRoom) { await leaveRoom(); await new Promise(r => setTimeout(r, 250)); }
       else if (gameState !== 'lobby') { returnToLobby(); }
-      ['friendsModal', 'nickModal', 'gmailModal', 'customModal', 'achModal', 'pauseScreen'].forEach(id => $id(id).classList.add('hidden'));
+      ['friendsModal', 'profileInspectModal', 'nickModal', 'gmailModal', 'customModal', 'achModal', 'pauseScreen'].forEach(id => $id(id).classList.add('hidden'));
       if (gameMode !== 'multiplayer') $id('modeMultiBtn').onclick();
       window.joinRoom(inv.code);
     };
@@ -7370,13 +7371,25 @@
       profAnimId = requestAnimationFrame(tick);
     }
 
+    function parseJsonSafe(val, fallback) {
+      if (val === null || val === undefined) return fallback;
+      if (typeof val === 'string') {
+        try { return JSON.parse(val); } catch (e) { return fallback; }
+      }
+      return val;
+    }
+
     function renderInspectedProfile(prof) {
       $id('profResultWrap').style.display = 'block';
-      const tag = prof.apodo || prof.tag || 'SOBREVIVIENTE';
+      const tag = (prof.apodo || prof.tag || 'SOBREVIVIENTE').trim() || 'SOBREVIVIENTE';
       const num = prof.numero || '—';
-      const ach = Array.isArray(prof.logros) ? prof.logros : [];
-      const st = prof.estadisticas || {};
-      profPreviewLook = Object.assign({ outfit: 'jacket', body: '#1d4ed8', accent: '#38bdf8', head: '#fcd9b6', hat: 'none', hatColor: '#dc2626', pants: '#1e293b', hair: 'short', hairColor: '#3f2a14', gear: 'none', pattern: 'none' }, prof.apariencia || {});
+      const rawAch = parseJsonSafe(prof.logros, []);
+      const ach = Array.isArray(rawAch) ? rawAch : [];
+      const rawSt = parseJsonSafe(prof.estadisticas, {});
+      const st = (rawSt && typeof rawSt === 'object' && !Array.isArray(rawSt)) ? rawSt : {};
+      const rawLook = parseJsonSafe(prof.apariencia, {});
+      const lookObj = (rawLook && typeof rawLook === 'object' && !Array.isArray(rawLook)) ? rawLook : {};
+      profPreviewLook = Object.assign({ outfit: 'jacket', body: '#1d4ed8', accent: '#38bdf8', head: '#fcd9b6', hat: 'none', hatColor: '#dc2626', pants: '#1e293b', hair: 'short', hairColor: '#3f2a14', gear: 'none', pattern: 'none' }, lookObj);
       $id('profAvatar').innerHTML = avatarHTML(prof.foto_url || '', tag);
       $id('profTag').textContent = tag;
       $id('profIdBadge').textContent = 'ID #' + num;
@@ -7394,6 +7407,8 @@
     }
 
     window.inspectPlayerById = async function (idNum) {
+      // Cierra el panel de amigos si estaba abierto para no tapar el perfil
+      $id('friendsModal').classList.add('hidden');
       $id('profileInspectModal').classList.remove('hidden');
       const statusEl = $id('profSearchStatus');
       $id('profResultWrap').style.display = 'none';
@@ -7413,38 +7428,55 @@
 
       if (!isSupabaseOnline || !supabaseClient) { statusEl.textContent = '⚠ Sin conexión a Supabase para consultar otros perfiles.'; return; }
       statusEl.textContent = 'Buscando perfil #' + n + '...';
-      let found = null;
-      // 1) Consulta directa a tabla perfiles (trae apariencia, logros, estadísticas)
+      let found = null, basicOnly = false;
+
+      // 1) RPC público ver_perfil_publico (salta RLS de forma segura y devuelve skin, logros y estadísticas)
       try {
-        const { data, error } = await supabaseClient.from('perfiles').select('id,apodo,tag,numero,foto_url,apariencia,logros,estadisticas,ultimo_acceso').eq('numero', n).maybeSingle();
-        if (!error && data) found = data;
+        const { data, error } = await supabaseClient.rpc('ver_perfil_publico', { p_numero: n });
+        if (!error && data) {
+          const row = Array.isArray(data) ? data[0] : data;
+          if (row && (row.numero || row.apodo || row.tag)) found = row;
+        }
       } catch (e) {}
-      // 2) Fallback RPC ver_perfil_publico si existe
+
+      // 2) Fallback: consulta directa a tabla perfiles con select('*')
       if (!found) {
         try {
-          const { data, error } = await supabaseClient.rpc('ver_perfil_publico', { p_numero: n });
-          if (!error && data) found = Array.isArray(data) ? data[0] : data;
+          const { data, error } = await supabaseClient.from('perfiles').select('*').eq('numero', n).maybeSingle();
+          if (!error && data) found = data;
         } catch (e) {}
       }
-      // 3) Fallback RPC buscar_jugador (datos básicos)
+
+      // 3) Fallback: RPC buscar_jugador (solo datos básicos si aún no se ejecutó el SQL de ver_perfil_publico)
       if (!found) {
         try {
           const { data, error } = await supabaseClient.rpc('buscar_jugador', { p_numero: n });
           const row = data && data[0];
-          if (!error && row) found = { apodo: row.tag, numero: row.numero, foto_url: row.foto_url, logros: row.logros || [], estadisticas: row.estadisticas || {}, apariencia: row.apariencia || {} };
+          if (!error && row) {
+            basicOnly = !row.apariencia && !row.logros && !row.estadisticas;
+            found = {
+              apodo: row.apodo || row.tag, numero: row.numero, foto_url: row.foto_url,
+              logros: row.logros || [], estadisticas: row.estadisticas || {}, apariencia: row.apariencia || {},
+              ultimo_acceso: row.ultimo_acceso || null
+            };
+          }
         } catch (e) {}
       }
+
       if (!found) {
         statusEl.textContent = 'No se encontró ningún jugador con el ID #' + n + '.';
         return;
       }
-      statusEl.textContent = '';
+      statusEl.textContent = basicOnly
+        ? '⚠ Ejecuta el SQL de ver_perfil_publico en Supabase para cargar skin, logros y estadísticas de otros jugadores.'
+        : '';
       renderInspectedProfile(found);
       userProfile.stats.profilesViewed = (userProfile.stats.profilesViewed || 0) + 1;
       checkAchievements(); saveProfile(); saveCloud();
     };
 
     $id('openProfileSearchBtn').onclick = () => {
+      $id('friendsModal').classList.add('hidden');
       $id('profSearchStatus').textContent = '';
       $id('profResultWrap').style.display = 'none';
       $id('profSearchInput').value = '';
