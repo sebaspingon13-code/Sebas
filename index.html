@@ -523,7 +523,70 @@
       .touch-btn { min-height:34px; min-width:40px; }
     }
 
-  </style>
+  
+
+    /* HUD compacto y controles táctiles utilizables durante la partida */
+    @media (max-width: 760px), (pointer: coarse) {
+      #hudLayer { padding: 7px; }
+      .hud-top { gap: 5px; align-items:flex-start; }
+      .left-col { width:min(34vw, 190px); gap:4px; }
+      .hud-panel { padding:5px 6px; border-radius:7px; }
+      .player-tag-row { gap:4px; margin-bottom:3px; padding-bottom:3px; }
+      .avatar-mini { width:19px; height:19px; font-size:10px; }
+      .player-tag-name { font-size:10px; }
+      .player-tag-mail { display:none; }
+      .bar-group { margin-top:3px; }
+      .bar-header { font-size:8px; }
+      .bar-track { height:5px; }
+      .consumables-row { gap:3px; flex-wrap:wrap; }
+      .consumable-pill { font-size:8px; padding:2px 4px; }
+      .bots-title { font-size:9px; }
+      .bot-hud-card { padding:4px; }
+      .bot-hud-name { font-size:9px; }
+      #tacticalFeed { max-width:34vw; font-size:9px; }
+      .wave-col { gap:4px; }
+      .wave-panel { padding:5px 7px; }
+      .wave-label { font-size:8px; }
+      .wave-val { font-size:14px; }
+      #minimapCanvas { width: min(21vw, 100px); height:auto; }
+      .right-col { gap:4px; }
+      .icon-btn { padding:4px 6px; font-size:9px; }
+      .hud-bottom { align-items:flex-end; gap:4px; }
+      .controls-hint { display:none; }
+      .weapon-hud { width:min(46vw, 230px); padding:5px; gap:3px; }
+      .weapon-hud-top { gap:5px; }
+      #hudWeaponCanvas { width:64px; height:32px; }
+      .weapon-hud-name { font-size:10px; }
+      .weapon-hud-cat,.weapon-hud-ammo { font-size:9px; }
+      .slots-bar { gap:3px; }
+      .slot-box { padding:4px; min-width:0; }
+      .slot-num { font-size:7px; }
+      .slot-wname { font-size:8px; }
+      #swapPreviewCard { width:min(270px,72vw); bottom:145px; padding:7px; }
+      #swapWeaponCanvas { width:72px; height:36px; }
+      .swap-name { font-size:11px; }
+      #botContextMenu { width:min(220px,78vw); max-height:55vh; overflow:auto; }
+      #mobileControls { display:none; }
+      body.touch-device #mobileControls { display:block; }
+      .touch-stick { width:clamp(88px, 22vw, 116px); height:clamp(88px, 22vw, 116px); bottom:16px; }
+      #moveStick { left:10px; }
+      #aimStick { right:10px; }
+      .touch-stick::before { width:38px; height:38px; }
+      .touch-actions { right:clamp(105px, 25vw, 132px); bottom:15px; gap:4px; }
+      .touch-action-row { gap:4px; }
+      .touch-btn { min-width:42px; min-height:35px; padding:4px 6px; font-size:9px; border-radius:8px; }
+    }
+    @media (max-width:420px) {
+      .left-col { width:31vw; }
+      .wave-panel { display:flex; gap:6px; }
+      .wave-div { display:none; }
+      .wave-stat { gap:2px; }
+      .weapon-hud { width:44vw; }
+      .touch-actions { left:50%; right:auto; bottom:12px; transform:translateX(-50%); }
+      .touch-btn { min-width:38px; min-height:32px; font-size:8px; padding:3px 4px; }
+      #swapPreviewCard { bottom:132px; }
+    }
+</style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -622,7 +685,8 @@
     <div class="touch-actions">
       <div class="touch-action-row">
         <button class="touch-btn primary" data-key="fire">DISPARAR</button>
-        <button class="touch-btn" data-key="KeyE">USAR</button>
+        <button class="touch-btn" data-key="KeyE">USAR / RECOGER</button>
+        <button class="touch-btn" data-key="bot">BOT</button>
       </div>
       <div class="touch-action-row">
         <button class="touch-btn" data-key="KeyR">RECARGA</button>
@@ -3341,10 +3405,13 @@
           keys.KeyA = x < -10; keys.KeyD = x > 10;
           keys.KeyW = y < -10; keys.KeyS = y > 10;
         } else {
-          if (len > 7) {
-            mouse.x = Math.max(0, Math.min(canvas.width, canvas.width / 2 + x * 7));
-            mouse.y = Math.max(0, Math.min(canvas.height, canvas.height / 2 + y * 7));
-            mouse.down = true;
+          // El stick derecho solo orienta la mira; el botón DISPARAR controla el fuego.
+          if (len > 5) {
+            const nx = x / Math.max(1, Math.hypot(x, y));
+            const ny = y / Math.max(1, Math.hypot(x, y));
+            const aimDistance = Math.max(150, Math.min(260, canvas.width * 0.22));
+            mouse.x = Math.max(0, Math.min(canvas.width, canvas.width / 2 + nx * aimDistance));
+            mouse.y = Math.max(0, Math.min(canvas.height, canvas.height / 2 + ny * aimDistance));
           }
         }
       }
@@ -3352,7 +3419,7 @@
         if (pointerId !== e.pointerId) return;
         pointerId = null; el.classList.remove('active');
         if (mode === 'move') keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false;
-        else { mouse.down = false; if (player) player.semiLocked = false; }
+        else { /* conservar el estado del botón DISPARAR */ }
       }
       el.addEventListener('pointerdown', e => {
         if (gameState !== 'playing') return;
@@ -3377,6 +3444,18 @@
         if (gameState !== 'playing') return;
         btn.classList.add('pressed');
         if (code === 'fire') mouse.down = true;
+        else if (code === 'bot') {
+          const target = bots.filter(b => !b.downed)
+            .sort((a,b) => Math.hypot(a.x-player.x,a.y-player.y) - Math.hypot(b.x-player.x,b.y-player.y))[0];
+          if (target && Math.hypot(target.x-player.x,target.y-player.y) < 260) {
+            const sx = target.x - camera.x + canvas.width/2;
+            const sy = target.y - camera.y + canvas.height/2;
+            openBotMenu(target, Math.max(8, Math.min(innerWidth-235, sx)), Math.max(8, Math.min(innerHeight-170, sy)));
+          } else {
+            const nearest = bots.filter(b => !b.downed).sort((a,b) => Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];
+            if (nearest) pushFeed('🤖 Acércate más al bot para interactuar.');
+          }
+        }
         else {
           keys[code] = true;
           if (code === 'KeyE') interactTapE();
