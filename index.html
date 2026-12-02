@@ -791,6 +791,55 @@
     #friendsModal { z-index: 42; }
     #profileInspectModal { z-index: 48; }
     #inviteBanner { z-index: 98; }
+    .consumables-row { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .consumable-pill { padding: 4px 5px; font-size: 10px; }
+    /* Spectator banner when permanently dead */
+    #deadSpectateBanner {
+      display: none; position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
+      z-index: 19; background: rgba(15, 23, 42, 0.94); border: 1.5px solid #38bdf8;
+      border-radius: 10px; padding: 8px 16px; text-align: center;
+      font-family: 'Chakra Petch', sans-serif; color: #f8fafc;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.75); max-width: 92vw;
+    }
+    #deadSpectateBanner.show { display: block; }
+    #deadSpectateBanner b { color: #f87171; font-size: 13px; display: block; }
+    #deadSpectateBanner small { color: #94a3b8; font-size: 11px; }
+    /* Vote Kick Panel (L4D2 / CS style) */
+    #voteKickPanel {
+      display: none; position: fixed; top: 82px; left: 16px; z-index: 96;
+      width: min(310px, 88vw); background: rgba(10, 15, 25, 0.96);
+      border: 1.5px solid #f59e0b; border-radius: 12px; padding: 11px 13px;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.85); pointer-events: auto;
+      font-family: 'Chakra Petch', sans-serif; color: #f8fafc;
+    }
+    #voteKickPanel.show { display: block; animation: cardIn .22s ease-out; }
+    .vk-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #fbbf24; font-weight: 700; margin-bottom: 4px; }
+    .vk-q { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 2px; }
+    .vk-sub { font-size: 10.5px; color: #94a3b8; margin-bottom: 8px; }
+    .vk-boxes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .vk-slot {
+      min-width: 30px; height: 28px; padding: 0 6px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      font-size: 12px; font-weight: 700; border: 1.5px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.06); color: #94a3b8;
+    }
+    .vk-slot.yes { background: rgba(21, 128, 61, 0.32); border-color: #22c55e; color: #4ade80; }
+    .vk-slot.no  { background: rgba(153, 27, 27, 0.35); border-color: #ef4444; color: #f87171; }
+    .vk-slot small { font-size: 9.5px; color: #cbd5e1; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .vk-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+    .vk-bar-fill { height: 100%; width: 100%; background: #fbbf24; transition: width 0.2s linear; }
+    .vk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vk-btn {
+      padding: 8px 6px; border-radius: 8px; font-family: 'Chakra Petch', sans-serif;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; color: #fff;
+      border: 1.5px solid transparent; transition: transform .1s, filter .12s;
+    }
+    .vk-btn:active { transform: scale(0.95); }
+    .vk-btn.yes { background: rgba(21, 128, 61, 0.85); border-color: #4ade80; }
+    .vk-btn.no  { background: rgba(153, 27, 27, 0.85); border-color: #f87171; }
+    .vk-btn.chosen { outline: 2px solid #fff; filter: brightness(1.2); }
+    .vk-btn:disabled { opacity: 0.55; cursor: default; }
+    .vk-note { font-size: 11px; text-align: center; padding: 5px; border-radius: 6px; background: rgba(255,255,255,0.06); color: #fde68a; }
     @media (max-width: 900px), (pointer: coarse) {
       .wave-col { max-width: 240px; }
       .wave-panel { gap: 5px; padding: 3px 6px; }
@@ -871,8 +920,9 @@
             <div class="bar-track"><div class="bar-fill" id="infFill"></div></div>
           </div>
           <div class="consumables-row">
-            <div class="consumable-pill" id="medkitPill" title="Tocar para usar botiquín"><span>🩹 BOTIQUÍN <span class="key">[H/3]</span></span><span id="medkitCount">1</span></div>
-            <div class="consumable-pill" id="antiviralPill" title="Tocar para usar vacuna"><span>💉 VACUNA <span class="key">[Q/4]</span></span><span id="antiviralCount">1</span></div>
+            <div class="consumable-pill" id="medkitPill" title="Tocar para usar botiquín"><span>🩹 CURAR <span class="key">[H]</span></span><span id="medkitCount">1</span></div>
+            <div class="consumable-pill" id="antiviralPill" title="Tocar para usar vacuna"><span>💉 VAC <span class="key">[Q]</span></span><span id="antiviralCount">1</span></div>
+            <div class="consumable-pill" id="defibPill" title="Desfibrilador: revive aliados muertos [E]"><span>⚡ DESF</span><span id="defibCount">0</span></div>
           </div>
           <div class="hud-traits-bar" id="hudTraitsBar"></div>
         </div>
@@ -969,7 +1019,7 @@
       <span class="t-ic">✋</span><span id="btnInteractLbl">AGARRAR</span>
     </button>
     <button class="touch-item touch-circle-btn ctx-btn revive-accent" id="btnRevive" data-ctrl="btnRevive" data-action="revive">
-      <span class="t-ic">✚</span><span>REVIVIR</span>
+      <span class="t-ic" id="btnReviveIc">✚</span><span id="btnReviveLbl">REVIVIR</span>
     </button>
     <button class="touch-item touch-circle-btn ctx-btn shop-accent" id="btnShop" data-ctrl="btnShop" data-action="shop">
       <span class="t-ic">🛒</span><span>TIENDA</span>
@@ -1249,6 +1299,19 @@
     </div>
   </div>
   <div id="inviteBanner"></div>
+  <div id="deadSpectateBanner"><b>☠ HAS MUERTO DEFINITIVAMENTE</b><small id="deadSpectateText">Esperando que un aliado compre un ⚡ Desfibrilador...</small></div>
+  <div id="voteKickPanel" role="dialog" aria-label="Votación de expulsión">
+    <div class="vk-head"><span>🗳 VOTACIÓN DE EXPULSIÓN</span><span id="vkTimer">20s</span></div>
+    <div class="vk-q" id="vkQuestion">¿Expulsar a Jugador?</div>
+    <div class="vk-sub" id="vkSub">Iniciada por — · Todos deben votar</div>
+    <div class="vk-boxes" id="vkBoxes"></div>
+    <div class="vk-bar"><div class="vk-bar-fill" id="vkBarFill"></div></div>
+    <div class="vk-actions" id="vkActions">
+      <button type="button" class="vk-btn yes" id="vkYesBtn">✔ SÍ [F1]</button>
+      <button type="button" class="vk-btn no" id="vkNoBtn">✕ NO [F2]</button>
+    </div>
+    <div class="vk-note" id="vkNote" style="display:none;"></div>
+  </div>
 
   <!-- SUPABASE DB CONFIG MODAL -->
   <div class="overlay-screen hidden" id="dbModal">
@@ -1911,7 +1974,7 @@
         bots: bots.map(b => ({
           id: b.id, name: b.name, color: b.color,
           x: r1(b.x), y: r1(b.y), vx: r1(b.vx || 0), vy: r1(b.vy || 0),
-          hp: r1(b.hp), maxHp: b.maxHp, downed: b.downed, bleedTimer: r1(b.bleedTimer),
+          hp: r1(b.hp), maxHp: b.maxHp, downed: b.downed, dead: !!b.dead, bleedTimer: r1(b.bleedTimer),
           angle: r2(b.angle || 0), muzzle: b.muzzle > 0 ? 0.05 : 0,
           slots: b.slots, activeSlot: b.activeSlot, infection: r1(b.infection || 0),
           channel: b.channel ? { type: b.channel.type, timer: r2(b.channel.timer), total: b.channel.total, label: b.channel.label } : null
@@ -2063,9 +2126,10 @@
             let takeover = mpState.takeoverByPlayer[msg.player.id] || null;
             if (!takeover && bots.length > 0) {
               // Elimina un bot y entrega su cuerpo, posición, vida y armas al jugador real que entra
-              let bIdx = bots.findIndex(b => !b.downed);
-              if (bIdx === -1) bIdx = 0;
-              const takenBot = bots.splice(bIdx, 1)[0];
+              let bIdx = bots.findIndex(b => !b.downed && !b.dead);
+              if (bIdx === -1) bIdx = bots.findIndex(b => !b.dead);
+              const takenBot = bIdx >= 0 ? bots.splice(bIdx, 1)[0] : null;
+              if (takenBot) {
               if (selectedBot && selectedBot.id === takenBot.id) selectedBot = null;
               if (invUI && invUI.mate && invUI.mate.id === takenBot.id) invUI.mate = null;
               takeover = {
@@ -2088,6 +2152,7 @@
               pushFeed(`👤 ¡${msg.player.tag} reemplazó al bot ${takenBot.name}!`);
               const wp = packWorld(); wp.ts = Math.round(performance.now());
               sendMpMessage(wp);
+              }
             } else if (!alreadyIn) {
               pushFeed(`👥 ¡${msg.player.tag} se unió a la partida!`);
             }
@@ -2104,7 +2169,13 @@
           syncSelectionUI(); renderWaitingRoom(); break;
         case 'room_closed':
           if (!host && msg.senderId === mpState.hostId) leaveRoomLocal('⛔ El host eliminó la sala'); break;
-        case 'vote_kick': registerVote(msg.target, msg.voter); break;
+        case 'vote_kick': startVoteKickSession(msg.target, msg.voter, true); break;
+        case 'vote_start': onVoteStartMsg(msg); break;
+        case 'vote_cast': onVoteCastMsg(msg); break;
+        case 'vote_end': onVoteEndMsg(msg); break;
+        case 'match_over':
+          if (!host && gameState !== 'lobby') finishAllDeadToLobby(msg.wave, msg.kills);
+          break;
         case 'kick':
           if (msg.target === userProfile.id) leaveRoomLocal('⛔ Fuiste expulsado de la sala');
           else if (!host) { mpState.players = mpState.players.filter(p => p.id !== msg.target); delete mpState.remoteStates[msg.target]; renderWaitingRoom(); }
@@ -2136,7 +2207,7 @@
             pushSnapshot(rs, st.x, st.y, st.vx || 0, st.vy || 0, st.angle || 0, st.t);
           } else {
             pushSnapshot(rs, st.x, st.y, st.vx || 0, st.vy || 0, st.angle || 0, st.t);
-            rs.hp = st.hp; rs.maxHp = st.maxHp; rs.downed = st.downed;
+            rs.hp = st.hp; rs.maxHp = st.maxHp; rs.downed = st.downed; rs.dead = !!st.dead;
             rs.weaponId = st.weaponId;
             if (st.tag) { rs.tag = st.tag; rs.name = st.tag; }
             if (st.look) rs.look = st.look;
@@ -2261,7 +2332,7 @@
             if (!bObj) {
               bObj = Object.assign({ radius: 16, fireCd: 0 }, nb);
             } else {
-              bObj.hp = nb.hp; bObj.maxHp = nb.maxHp; bObj.downed = nb.downed; bObj.bleedTimer = nb.bleedTimer;
+              bObj.hp = nb.hp; bObj.maxHp = nb.maxHp; bObj.downed = nb.downed; bObj.dead = !!nb.dead; bObj.bleedTimer = nb.bleedTimer;
               if (nb.muzzle > bObj.muzzle) bObj.muzzle = nb.muzzle;
               bObj.slots = nb.slots; bObj.activeSlot = nb.activeSlot; bObj.infection = nb.infection; bObj.channel = nb.channel;
             }
@@ -2284,7 +2355,8 @@
           pushFeed(`🎁 ${msg.type === 'bot_give' ? 'Te dieron' : 'Intercambio con'} ${b.name}`); break;
         }
         case 'bot_heal': { const b = bots.find(x => x.id === msg.botId); if (host && b && !b.downed) { b.hp = Math.min(b.maxHp, b.hp + 60); addFloater(b.x, b.y - 50, '+60 HP', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
-        case 'bot_revive': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.downed) { b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.bleedTimer = 35; addFloater(b.x, b.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
+        case 'bot_revive': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.downed && !b.dead) { b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.bleedTimer = 35; addFloater(b.x, b.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
+        case 'bot_defib': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.dead) { b.dead = false; b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.infection = 0; b.infectionRate = 0; b.bleedTimer = 35; addFloater(b.x, b.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(b.x, b.y, '#38bdf8'); sfx.playBuy(); } break; }
         case 'gw_add': if (host && msg.weapon && WEAPONS[msg.weapon.id]) groundWeapons.push({ id: msg.id, x: msg.x, y: msg.y, vx: msg.vx || 0, vy: msg.vy || 0, weapon: msg.weapon }); break;
         case 'gw_take': if (host) { const i = groundWeapons.findIndex(g => g.id === msg.id); if (i > -1) groundWeapons.splice(i, 1); } break;
         case 'drop_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.weapon = null; } break;
@@ -2298,7 +2370,16 @@
           if (player && msg.amount > 0) grantCoins(msg.amount, msg.x, msg.y, false);
           break;
         case 'p_revive':
-          if (player && player.downed) { player.downed = false; player.hp = Math.round(player.maxHp * 0.75); player.bleedTimer = 30; addFloater(player.x, player.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(player.x, player.y, '#4ade80'); sfx.playPickup(); showAlert('✚ ¡UN COMPAÑERO TE REVIVIÓ!', 2.5); }
+          if (player && player.downed && !player.dead) { player.downed = false; player.hp = Math.round(player.maxHp * 0.75); player.bleedTimer = 30; addFloater(player.x, player.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(player.x, player.y, '#4ade80'); sfx.playPickup(); showAlert('✚ ¡UN COMPAÑERO TE REVIVIÓ!', 2.5); }
+          break;
+        case 'p_defib':
+          if (player && player.dead) {
+            player.dead = false; player.downed = false; player.hp = Math.round(player.maxHp * 0.75);
+            player.infection = 0; player.infectionRate = 0; player.bleedTimer = 30;
+            document.getElementById('deadSpectateBanner').classList.remove('show');
+            addFloater(player.x, player.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(player.x, player.y, '#38bdf8');
+            sfx.playBuy(); showAlert('⚡ ¡UN ALIADO TE REVIVIÓ CON UN DESFIBRILADOR!', 3.2);
+          }
           break;
       }
     }
@@ -2318,7 +2399,17 @@
       const live = t.kind === 'remote' ? mpState.remoteStates[t.id] : bots.find(b => b.id === t.id);
       if (!live || Math.hypot(live.x - player.x, live.y - player.y) > 140) { pushFeed('⚠ Se alejó demasiado'); return; }
       const name = live.name || live.tag || 'ALIADO';
-      if (ch.type === 'revive') {
+      if (ch.type === 'defib') {
+        if ((player.defibs || 0) <= 0) { pushFeed('⚠ No tienes Desfibrilador'); return; }
+        player.defibs--;
+        if (t.kind === 'remote') sendMpMessage({ type: 'p_defib', to: t.id });
+        else if (isGuest()) sendMpMessage({ type: 'bot_defib', botId: t.id });
+        else { live.dead = false; live.downed = false; live.hp = Math.round(live.maxHp * 0.75); live.infection = 0; live.infectionRate = 0; live.bleedTimer = 35; }
+        sess.revives++; addFloater(live.x, live.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(live.x, live.y, '#38bdf8'); sfx.playBuy(); pushFeed(`⚡ ¡Desfibrilaste a ${name}!`);
+        updateHUD();
+        return;
+      } else if (ch.type === 'revive') {
+        if (live.dead) { pushFeed(`⚠ ${name} murió definitivamente: necesitas un ⚡ Desfibrilador`); return; }
         if (t.kind === 'remote') sendMpMessage({ type: 'p_revive', to: t.id });
         else if (isGuest()) sendMpMessage({ type: 'bot_revive', botId: t.id });
         else { live.downed = false; live.hp = Math.round(live.maxHp * 0.75); live.bleedTimer = 35; }
@@ -2444,6 +2535,7 @@
       if (isSupabaseOnline) supabaseClient.rpc('actualizar_estado_sala', { p_codigo: mpState.roomCode, p_host_id: userProfile.id, p_estado: 'jugando' }).then(() => {}, () => {});
     }
     function leaveRoomLocal(msg) {
+      clearVoteUI();
       closeRoomChannels();
       const wasGame = gameState !== 'lobby';
       Object.assign(mpState, { inRoom: false, isHost: false, players: [], remoteStates: {}, votes: {}, hostId: null });
@@ -2472,16 +2564,175 @@
       leaveRoomLocal('⛔ Sala eliminada');
     }
 
-    /* ---------------- Votos de expulsión ---------------- */
-    function registerVote(target, voter) {
-      if (!target || !voter || target === mpState.hostId) return;
-      const set = (mpState.votes[target] = mpState.votes[target] || new Set());
-      set.add(voter); renderWaitingRoom();
-      if (mpState.isHost) {
-        const need = Math.floor(mpState.players.filter(p => p.id !== target).length / 2) + 1;
-        if (set.size >= need) doKick(target);
+    /* ---------------- Votos de expulsión (Panel F1 SÍ / F2 NO + móvil) ---------------- */
+    let activeVote = null, voteInterval = null, voteHideTimer = null;
+
+    function clearVoteUI() {
+      clearInterval(voteInterval); voteInterval = null;
+      clearTimeout(voteHideTimer); voteHideTimer = null;
+      activeVote = null;
+      const p = document.getElementById('voteKickPanel');
+      if (p) p.classList.remove('show');
+    }
+
+    function renderVotePanel() {
+      const panel = document.getElementById('voteKickPanel');
+      if (!panel || !activeVote) return;
+      panel.classList.add('show');
+      const v = activeVote;
+      const rem = Math.max(0, Math.ceil((v.endsAt - Date.now()) / 1000));
+      document.getElementById('vkTimer').textContent = v.resolved ? 'FIN' : (rem + 's');
+      document.getElementById('vkQuestion').textContent = `¿Expulsar a ${v.targetTag}?`;
+      document.getElementById('vkSub').textContent = `Iniciada por ${v.callerTag} · Todos deben votar`;
+      const pct = v.resolved ? 0 : Math.max(0, Math.min(100, ((v.endsAt - Date.now()) / 20000) * 100));
+      document.getElementById('vkBarFill').style.width = pct + '%';
+
+      document.getElementById('vkBoxes').innerHTML = v.participants.map(p => {
+        const ch = v.votes[p.id];
+        const cls = ch === 'yes' ? 'yes' : (ch === 'no' ? 'no' : '');
+        const ic = ch === 'yes' ? '✔' : (ch === 'no' ? '✕' : '•');
+        const label = p.id === v.targetId ? `${esc(p.tag)} (NO)` : esc(p.tag);
+        return `<div class="vk-slot ${cls}" title="${label}"><span>${ic}</span><small>${esc(p.tag)}</small></div>`;
+      }).join('');
+
+      const myVote = v.votes[userProfile.id];
+      const isTarget = userProfile.id === v.targetId;
+      const actions = document.getElementById('vkActions');
+      const note = document.getElementById('vkNote');
+      const yesBtn = document.getElementById('vkYesBtn');
+      const noBtn = document.getElementById('vkNoBtn');
+
+      if (v.resolved) {
+        actions.style.display = 'none';
+        note.style.display = 'block';
+        note.textContent = v.resultText || 'Votación finalizada';
+      } else if (isTarget) {
+        actions.style.display = 'none';
+        note.style.display = 'block';
+        note.textContent = '✕ Tu voto está marcado como NO por defecto';
+      } else {
+        actions.style.display = 'grid';
+        note.style.display = myVote ? 'block' : 'none';
+        if (myVote) note.textContent = myVote === 'yes' ? '✔ Votaste SÍ — esperando al resto...' : '✕ Votaste NO — esperando al resto...';
+        yesBtn.classList.toggle('chosen', myVote === 'yes');
+        noBtn.classList.toggle('chosen', myVote === 'no');
+        yesBtn.disabled = !!myVote;
+        noBtn.disabled = !!myVote;
       }
     }
+
+    function checkResolveVote() {
+      if (!activeVote || activeVote.resolved) return;
+      const v = activeVote;
+      const total = v.participants.length;
+      let yesCount = 0, noCount = 0;
+      for (const p of v.participants) {
+        if (v.votes[p.id] === 'yes') yesCount++;
+        else if (v.votes[p.id] === 'no') noCount++;
+      }
+      const allVoted = (yesCount + noCount) >= total;
+      const expired = Date.now() >= v.endsAt;
+      if (!allVoted && !expired) return;
+
+      if (mpState.isHost || !mpState.inRoom) {
+        const passed = yesCount > noCount;
+        const payload = { type: 'vote_end', voteId: v.id, targetId: v.targetId, targetTag: v.targetTag, passed, yesCount, noCount };
+        sendMpMessage(payload);
+        onVoteEndMsg(payload);
+      }
+    }
+
+    function startVoteKickSession(targetId, callerId, fromRemote = false) {
+      if (!mpState.inRoom || !targetId || targetId === mpState.hostId) return;
+      if (activeVote && !activeVote.resolved) {
+        if (!fromRemote) showToast('⏳ Ya hay una votación en curso');
+        return;
+      }
+      const targetP = mpState.players.find(p => p.id === targetId);
+      const callerP = mpState.players.find(p => p.id === callerId);
+      if (!targetP) return;
+      const participants = mpState.players.map(p => ({ id: p.id, tag: p.tag }));
+      const votes = {};
+      votes[targetId] = 'no';   // X (NO) marcada por defecto para el que van a expulsar
+      if (callerId && callerId !== targetId) votes[callerId] = 'yes';
+
+      const payload = {
+        type: 'vote_start',
+        voteId: 'v_' + uid(),
+        targetId,
+        targetTag: targetP.tag,
+        callerId: callerId || userProfile.id,
+        callerTag: callerP ? callerP.tag : userProfile.tag,
+        participants,
+        votes,
+        endsAt: Date.now() + 20000
+      };
+      if (mpState.isHost) {
+        sendMpMessage(payload);
+        onVoteStartMsg(payload);
+      } else if (!fromRemote) {
+        sendMpMessage({ type: 'vote_kick', target: targetId, voter: userProfile.id });
+      }
+    }
+
+    function onVoteStartMsg(msg) {
+      clearVoteUI();
+      activeVote = {
+        id: msg.voteId,
+        targetId: msg.targetId,
+        targetTag: msg.targetTag,
+        callerId: msg.callerId,
+        callerTag: msg.callerTag,
+        participants: msg.participants || [],
+        votes: Object.assign({}, msg.votes || {}),
+        endsAt: msg.endsAt || (Date.now() + 20000),
+        resolved: false,
+        resultText: ''
+      };
+      // Asegura que el expulsado siempre tenga la X (NO) marcada por defecto
+      activeVote.votes[activeVote.targetId] = 'no';
+      try { sfx.playPickup(); } catch (e) {}
+      renderVotePanel();
+      voteInterval = setInterval(() => {
+        if (!activeVote) { clearInterval(voteInterval); return; }
+        renderVotePanel();
+        checkResolveVote();
+      }, 250);
+      checkResolveVote();
+    }
+
+    function onVoteCastMsg(msg) {
+      if (!activeVote || activeVote.resolved || msg.voteId !== activeVote.id) return;
+      if (msg.voterId === activeVote.targetId) return; // Su voto NO está bloqueado por defecto
+      if (msg.choice !== 'yes' && msg.choice !== 'no') return;
+      activeVote.votes[msg.voterId] = msg.choice;
+      renderVotePanel();
+      checkResolveVote();
+    }
+
+    function onVoteEndMsg(msg) {
+      if (!activeVote || msg.voteId !== activeVote.id) return;
+      activeVote.resolved = true;
+      clearInterval(voteInterval); voteInterval = null;
+      activeVote.resultText = msg.passed
+        ? `✔ APROBADA (${msg.yesCount} SÍ / ${msg.noCount} NO) — Expulsando a ${msg.targetTag}`
+        : `✕ RECHAZADA (${msg.yesCount} SÍ / ${msg.noCount} NO) — ${msg.targetTag} se queda`;
+      renderVotePanel();
+      if (msg.passed && mpState.isHost) doKick(msg.targetId);
+      voteHideTimer = setTimeout(clearVoteUI, 3000);
+    }
+
+    window.castKickVote = function (choice) {
+      if (!activeVote || activeVote.resolved) return;
+      if (userProfile.id === activeVote.targetId) return;
+      if (activeVote.votes[userProfile.id]) return;
+      activeVote.votes[userProfile.id] = choice;
+      sendMpMessage({ type: 'vote_cast', voteId: activeVote.id, voterId: userProfile.id, choice });
+      try { sfx.playDryClick(); } catch (e) {}
+      renderVotePanel();
+      checkResolveVote();
+    };
+
     function doKick(target) {
       mpState.banned.add(target);
       sendMpMessage({ type: 'kick', target });
@@ -2491,8 +2742,8 @@
     }
     window.voteKick = function (id) {
       if (!mpState.inRoom || id === userProfile.id || id === mpState.hostId) return;
-      sendMpMessage({ type: 'vote_kick', target: id, voter: userProfile.id });
-      registerVote(id, userProfile.id); showToast('🗳 Voto registrado');
+      if (gameState === 'paused') togglePause();
+      startVoteKickSession(id, userProfile.id, false);
     };
     window.hostKick = function (id) { if (mpState.isHost) doKick(id); };
 
@@ -2502,7 +2753,7 @@
         const need = Math.floor(mpState.players.filter(x => x.id !== p.id).length / 2) + 1;
         let btns = '';
         if (!me && !p.isHost && p.id !== mpState.hostId) {
-          btns = `<button class="mini-btn" onclick="voteKick('${esc(p.id)}')">🗳 Votar expulsar${n ? ` (${n}/${need})` : ''}</button>`;
+          btns = `<button class="mini-btn" onclick="voteKick('${esc(p.id)}')">🗳 Votar expulsar</button>`;
           if (mpState.isHost) btns += `<button class="mini-btn danger" onclick="hostKick('${esc(p.id)}')">⛔ Expulsar</button>`;
         }
         const role = (p.isHost || p.id === mpState.hostId) ? '<span style="color:#fbbf24;">HOST</span>' : '<span style="color:#38bdf8;">JUGADOR</span>';
@@ -2718,13 +2969,19 @@
         this.audio.volume = v;
       }
       start() {
+        if (gameState !== 'playing' && gameState !== 'paused') return;
         if (!this.enabled || !this.queue.length || this.failed.size >= this.queue.length) return;
         this.started = true;
         this.syncVolume();
         if (!this.audio.src) this.audio.src = this.queue[this.idx];
         this.audio.play().catch(() => {});
       }
+      stop() {
+        this.started = false;
+        try { this.audio.pause(); this.audio.currentTime = 0; } catch (e) {}
+      }
       next() {
+        if (gameState !== 'playing' && gameState !== 'paused') return;
         if (!this.queue.length || this.failed.size >= this.queue.length) return;
         for (let i = 0; i < this.queue.length; i++) {
           this.idx = (this.idx + 1) % this.queue.length;
@@ -2739,8 +2996,12 @@
       toggle() {
         this.enabled = !this.enabled;
         localStorage.setItem('nxs_music_on', this.enabled ? '1' : '0');
-        if (this.enabled) { this.failed.clear(); this.start(); }
-        else this.audio.pause();
+        if (this.enabled) {
+          this.failed.clear();
+          if (gameState === 'playing' || gameState === 'paused') this.start();
+        } else {
+          this.audio.pause();
+        }
         this.syncVolume();
         this.updateUI();
         return this.enabled;
@@ -2753,15 +3014,15 @@
       }
     }
     const bgMusic = new MusicPlayer(GITHUB_MUSIC_CONFIG);
-    window.setMusicaGitHub = function (tracks, folder = 'musica/') {
+    window.setMusicaGitHub = function (tracks, folder = '') {
       GITHUB_MUSIC_CONFIG.folder = folder;
       if (Array.isArray(tracks) && tracks.length) GITHUB_MUSIC_CONFIG.tracks = tracks;
       bgMusic.buildQueue();
-      bgMusic.start();
+      if (gameState === 'playing') bgMusic.start();
       showToast('🎵 Lista de música actualizada');
     };
-    window.addEventListener('pointerdown', () => { if (!bgMusic.started && bgMusic.enabled) bgMusic.start(); }, { once: true });
-    window.addEventListener('keydown', () => { if (!bgMusic.started && bgMusic.enabled) bgMusic.start(); }, { once: true });
+    window.addEventListener('pointerdown', () => { if (gameState === 'playing' && bgMusic.enabled && bgMusic.audio.paused) bgMusic.start(); });
+    window.addEventListener('keydown', () => { if (gameState === 'playing' && bgMusic.enabled && bgMusic.audio.paused) bgMusic.start(); });
 
     /*************************************************************************
      * 23 WEAPONS ARSENAL (SLOT 1: 16 PRIMARY, SLOT 2: 7 SECONDARY/MELEE)
@@ -3834,30 +4095,32 @@
       closeInventory(); closeMap(); closeShop();
       document.getElementById('pinnedOverlay').classList.remove('show');
 
+      document.getElementById('deadSpectateBanner').classList.remove('show');
+      if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; }
       player = {
         x: WORLD_W / 2, y: WORLD_H / 2, radius: 17, angle: 0,
         hp: 100, maxHp: 100, infection: 0, infectionRate: 0,
         coins: 200, traits: [], frostTimer: 0, mountedTurret: null,
-        downed: false, bleedTimer: 30, pinnedBy: null,
+        downed: false, dead: false, bleedTimer: 30, pinnedBy: null,
         baseSpeed: 232, sprintBonus: 62,
         slots: { 1: null, 2: makeWeaponObj('m9') },
         activeSlot: 2,
-        medkits: 1, antivirals: 1,
+        medkits: 1, antivirals: 1, defibs: 0,
         fireCooldown: 0, shoveCooldown: 0, shoveAnim: 0,
         reloading: false, reloadTimer: 0, reloadTotal: 0,
-        channel: null, // { type:'medkit'|'vaccine'|'revive', target?, timer, total, label }
+        channel: null, // { type:'medkit'|'vaccine'|'revive'|'defib', target?, timer, total, label }
         muzzleFlash: 0, meleeAnim: 0, hurtTimer: 0, semiLocked: false
       };
 
-      // Spawn 3 Independent Bots (unless MP without fillBots)
+      // Spawn 3 Independent Bots starting ONLY with base pistol (m9) just like players
       bots = [];
       const shouldSpawnBots = (gameMode === 'solo') || (gameMode === 'multiplayer' && mpState.fillBots && mpState.isHost);
       if (shouldSpawnBots) {
         const botCount = gameMode === 'solo' ? 3 : Math.min(3, Math.max(0, 4 - mpState.players.length));
         const defs = [
-          { name:'GHOST', color:'#38bdf8', w1:'m16a4', w2:'m9' },
-          { name:'VIPER', color:'#f59e0b', w1:'spas12', w2:'deagle' },
-          { name:'TITAN', color:'#a855f7', w1:'m249', w2:'magnum' }
+          { name:'GHOST', color:'#38bdf8' },
+          { name:'VIPER', color:'#f59e0b' },
+          { name:'TITAN', color:'#a855f7' }
         ];
         for (let i = 0; i < botCount; i++) {
           const d = defs[i];
@@ -3866,9 +4129,9 @@
             id: 'bot_' + i, name: d.name, color: d.color,
             x: player.x + Math.cos(a) * 110, y: player.y + Math.sin(a) * 110,
             radius: 16, hp: i === 2 ? 120 : 100, maxHp: i === 2 ? 120 : 100,
-            infection: 0, infectionRate: 0, downed: false, bleedTimer: 35, pinnedBy: null,
+            infection: 0, infectionRate: 0, downed: false, dead: false, bleedTimer: 35, pinnedBy: null,
             angle: 0, fireCd: 0, shoveCd: 0, muzzle: 0,
-            slots: { 1: makeWeaponObj(d.w1), 2: makeWeaponObj(d.w2) }, activeSlot: 1,
+            slots: { 1: null, 2: makeWeaponObj('m9') }, activeSlot: 2,
             reloading: false, reloadT: 0, channel: null,
             roamX: player.x + Math.cos(a) * 150, roamY: player.y + Math.sin(a) * 150, roamTimer: 2,
             deliverToPlayer: false, pendingSwap: null
@@ -3926,7 +4189,8 @@
         showAlert('🛒 RONDA 1 — MATA ZOMBIS PARA GANAR MONEDAS Y COMPRA EN LA TIENDA', 4.5);
       } else {
         bots.forEach(b => {
-          if (b.downed) { b.downed = false; b.hp = b.maxHp; b.bleedTimer = 35; b.x = player.x + (Math.random() - 0.5) * 90; b.y = player.y + (Math.random() - 0.5) * 90; }
+          if (b.dead) return;
+          if (b.downed) { b.downed = false; b.hp = b.maxHp; b.bleedTimer = 35; }
           else b.hp = Math.min(b.maxHp, b.hp + 30);
         });
         if (selectedMap === 'port') spawnPortBarrels();
@@ -4377,14 +4641,41 @@
       }
     }
 
-    function triggerGameOver(cause) {
-      gameState = 'gameover'; commitSession();
+    let allDeadLobbyTimer = null, defibWarnCd = 0;
+
+    function markPlayerDead(cause) {
+      if (!player || player.dead) return;
+      player.dead = true; player.downed = true; player.hp = 0; player.bleedTimer = 0;
+      player.channel = null; player.reloading = false; player.mountedTurret = null; player.pinnedBy = null;
+      if (cause === 'infection') player.infection = 100;
+      document.getElementById('infectionVignette').style.opacity = '0';
+      document.getElementById('pinnedOverlay').classList.remove('show');
+      closeShop(); closeInventory();
+      document.getElementById('deadSpectateBanner').classList.add('show');
+      showAlert(cause === 'infection'
+        ? '☠ MORISTE POR INFECCIÓN — NECESITAS UN ⚡ DESFIBRILADOR PARA REVIVIR'
+        : '☠ MORISTE DEFINITIVAMENTE — UN ALIADO PUEDE REVIVIRTE CON ⚡ DESFIBRILADOR', 4.5);
+      pushFeed('☠ Moriste definitivamente. Un aliado puede comprar un ⚡ Desfibrilador en la tienda.');
+    }
+
+    function finishAllDeadToLobby(finalWave, finalKills) {
+      if (gameState === 'gameover' || gameState === 'lobby') return;
+      triggerGameOver('all_dead', finalWave, finalKills);
+      clearTimeout(allDeadLobbyTimer);
+      allDeadLobbyTimer = setTimeout(() => {
+        if (gameState === 'gameover') returnToLobby();
+      }, 4000);
+    }
+
+    function triggerGameOver(cause, ovWave, ovKills) {
+      gameState = 'gameover'; commitSession(); bgMusic.stop();
+      document.getElementById('deadSpectateBanner').classList.remove('show');
       const b = document.getElementById('deathCauseBanner');
-      if (cause === 'infection') { b.textContent = '☣ MUERTO POR INFECCIÓN TÓXICA'; b.className = 'death-cause infection'; }
-      else { b.textContent = '☠ ESCUADRÓN ELIMINADO'; b.className = 'death-cause hp'; }
-      document.getElementById('goWave').textContent = wave;
-      document.getElementById('goKills').textContent = kills;
-      document.getElementById('goInfection').textContent = `${Math.round(player.infection)}%`;
+      if (cause === 'infection') { b.textContent = '☣ TODOS INFECTADOS — VOLVIENDO AL LOBBY...'; b.className = 'death-cause infection'; }
+      else { b.textContent = '☠ TODOS LOS SUPERVIVIENTES MURIERON — VOLVIENDO AL LOBBY...'; b.className = 'death-cause hp'; }
+      document.getElementById('goWave').textContent = ovWave ?? wave;
+      document.getElementById('goKills').textContent = ovKills ?? kills;
+      document.getElementById('goInfection').textContent = `${Math.round(player ? player.infection : 0)}%`;
       document.getElementById('swapPreviewCard').classList.remove('show');
       closeInventory(); closeMap(); closeShop();
       document.getElementById('shopPromptBanner').classList.remove('show');
@@ -4400,26 +4691,37 @@
       if (overlayOpen()) return;
 
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) document.getElementById('alertBanner').classList.remove('show'); }
+      if (defibWarnCd > 0) defibWarnCd -= dt;
 
-      // Check Total Squad Wipe
-      if (player.downed && bots.every(b => b.downed) && Object.values(mpState.remoteStates).every(r => r.downed)) { triggerGameOver('hp'); return; }
+      // Comprueba si quedan supervivientes de pie o vivos (solo acaba la partida cuando TODOS mueren definitivamente)
+      const remoteList = gameMode === 'multiplayer' ? getRemotePlayersList() : [];
+      const anyStanding = (!player.downed && !player.dead) || bots.some(b => !b.downed && !b.dead) || remoteList.some(r => !r.downed && !r.dead);
+      const allPermanentlyDead = player.dead && bots.every(b => b.dead) && remoteList.every(r => r.dead);
 
-      // Player Bleedout if Downed
-      if (player.downed) {
-        player.bleedTimer -= dt;
-        if (player.bleedTimer <= 0) { triggerGameOver('hp'); return; }
+      if (allPermanentlyDead) {
+        if (gameMode === 'solo' || mpState.isHost) {
+          if (gameMode === 'multiplayer') sendMpMessage({ type: 'match_over', wave, kills });
+          finishAllDeadToLobby(wave, kills);
+        }
+        return;
       }
 
-      // Player Movement (locked on mounted turret)
+      // Player Bleedout if Downed (no acaba la partida al morir, entra en estado muerto definitivo)
+      if (player.downed && !player.dead) {
+        player.bleedTimer -= dt * (anyStanding ? 1 : 6);
+        if (player.bleedTimer <= 0) markPlayerDead('hp');
+      }
+
+      // Player Movement (locked on mounted turret or permanently dead)
       let mx = 0, my = 0;
       if (player.mountedTurret) {
-        if (player.downed || player.pinnedBy) player.mountedTurret = null;
+        if (player.downed || player.dead || player.pinnedBy) player.mountedTurret = null;
         else {
           player.x = player.mountedTurret.x; player.y = player.mountedTurret.y + 8;
           player.mountedTurret.angle = player.angle;
         }
       }
-      if (!player.pinnedBy && !player.mountedTurret) {
+      if (!player.dead && !player.pinnedBy && !player.mountedTurret) {
         if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
         if (keys['KeyS'] || keys['ArrowDown']) my += 1;
         if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
@@ -4436,30 +4738,41 @@
       } else {
         document.getElementById('frostVignette').style.opacity = '0';
       }
-      if (player.downed) spd = 55;
+      if (player.dead) spd = 0;
+      else if (player.downed) spd = 55;
       else if (player.channel) spd *= 0.42;
 
       const prevPx = player.x, prevPy = player.y;
-      player.x += mx * spd * dt; player.y += my * spd * dt;
-      for (const ob of obstacles) resolveCircleRect(player, ob);
-      keepInBounds(player);
+      if (!player.dead) {
+        player.x += mx * spd * dt; player.y += my * spd * dt;
+        for (const ob of obstacles) resolveCircleRect(player, ob);
+        keepInBounds(player);
+      }
       const invDt = dt > 0.001 ? 1 / dt : 60;
       player.vx = (player.x - prevPx) * invDt;
       player.vy = (player.y - prevPy) * invDt;
 
       mouse.worldX = mouse.x + camera.x - canvas.width / 2;
       mouse.worldY = mouse.y + camera.y - canvas.height / 2;
-      if (!player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+      if (!player.dead && !player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
 
       // Hover Bot Detection
       hoveredBot = null;
       for (const b of bots) if (Math.hypot(mouse.worldX - b.x, mouse.worldY - b.y) < 30) { hoveredBot = b; break; }
 
-      // Camera
-      const tCamX = player.x + (mouse.x - canvas.width / 2) * 0.12;
-      const tCamY = player.y + (mouse.y - canvas.height / 2) * 0.12;
-      camera.x += (tCamX - camera.x) * Math.min(1, dt * 8);
-      camera.y += (tCamY - camera.y) * Math.min(1, dt * 8);
+      // Camera (sigue a un compañero vivo si el jugador murió definitivamente)
+      let camFocusX = player.x + (mouse.x - canvas.width / 2) * 0.12;
+      let camFocusY = player.y + (mouse.y - canvas.height / 2) * 0.12;
+      if (player.dead) {
+        const specTarget = remoteList.find(r => !r.dead) || bots.find(b => !b.dead) || player;
+        camFocusX = specTarget.x; camFocusY = specTarget.y;
+        const stEl = document.getElementById('deadSpectateText');
+        if (stEl) stEl.textContent = specTarget !== player
+          ? `Espectando a ${specTarget.name || specTarget.tag || 'ALIADO'} · Pide que compren un ⚡ Desfibrilador ($950)`
+          : 'Esperando que un aliado use un ⚡ Desfibrilador...';
+      }
+      camera.x += (camFocusX - camera.x) * Math.min(1, dt * 8);
+      camera.y += (camFocusY - camera.y) * Math.min(1, dt * 8);
       camera.shake = Math.max(0, camera.shake - dt * 28);
 
       // Timers
@@ -4470,56 +4783,74 @@
       if (player.meleeAnim > 0) player.meleeAnim -= dt;
       if (player.hurtTimer > 0) { player.hurtTimer -= dt; if (player.hurtTimer <= 0) document.getElementById('damageFlash').style.opacity = '0'; }
 
-      // Hold E to Revive Downed Bot
-      if (keys['KeyE'] && !player.downed && !player.pinnedBy && (!player.channel || player.channel.type === 'revive')) {
-        const downedBot = bots.find(b => b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 75);
-        let dt0 = downedBot ? { kind: 'bot', id: downedBot.id, name: downedBot.name } : null;
-        if (!dt0) for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs.downed && Math.hypot(rs.x - player.x, rs.y - player.y) < 75) { dt0 = { kind: 'remote', id: rid, name: rs.tag || 'ALIADO' }; break; } }
+      // Hold E (o botón REVIVIR) para revivir abatidos o desfibrilar muertos definitivos
+      if (keys['KeyE'] && !player.downed && !player.dead && !player.pinnedBy && (!player.channel || player.channel.type === 'revive' || player.channel.type === 'defib')) {
+        const downedBot = bots.find(b => b.downed && !b.dead && Math.hypot(b.x - player.x, b.y - player.y) < 80);
+        let dt0 = downedBot ? { kind: 'bot', id: downedBot.id, name: downedBot.name, isDead: false } : null;
+        if (!dt0) for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs.downed && !rs.dead && Math.hypot(rs.x - player.x, rs.y - player.y) < 80) { dt0 = { kind: 'remote', id: rid, name: rs.tag || 'ALIADO', isDead: false }; break; } }
+        if (!dt0) {
+          const deadBot = bots.find(b => b.dead && Math.hypot(b.x - player.x, b.y - player.y) < 85);
+          if (deadBot) dt0 = { kind: 'bot', id: deadBot.id, name: deadBot.name, isDead: true };
+          else for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs.dead && Math.hypot(rs.x - player.x, rs.y - player.y) < 85) { dt0 = { kind: 'remote', id: rid, name: rs.tag || 'ALIADO', isDead: true }; break; } }
+        }
         if (dt0) {
-          if (!player.channel) player.channel = { type: 'revive', target: dt0, timer: 2.5, total: 2.5, label: `REVIVIENDO A ${dt0.name}...` };
-        } else if (player.channel && player.channel.type === 'revive') {
+          const cMul = hasTrait('fastreload') ? 0.7 : 1;
+          if (dt0.isDead) {
+            if ((player.defibs || 0) > 0) {
+              if (!player.channel) player.channel = { type: 'defib', target: dt0, timer: 3.0 * cMul, total: 3.0 * cMul, label: `⚡ DESFIBRILANDO A ${dt0.name}...` };
+            } else if (defibWarnCd <= 0) {
+              defibWarnCd = 2.5;
+              pushFeed(`⚡ Necesitas un Desfibrilador ($950 en tienda) para revivir a ${dt0.name}`);
+            }
+          } else {
+            if (!player.channel) player.channel = { type: 'revive', target: dt0, timer: 2.5 * cMul, total: 2.5 * cMul, label: `REVIVIENDO A ${dt0.name}...` };
+          }
+        } else if (player.channel && (player.channel.type === 'revive' || player.channel.type === 'defib')) {
           player.channel = null;
         }
-      } else if (player.channel && player.channel.type === 'revive') {
+      } else if (player.channel && (player.channel.type === 'revive' || player.channel.type === 'defib')) {
         player.channel = null;
       }
 
-      // Update Channeling (Medkit 2.5s, Vaccine 1.5s, Revive 2.5s)
+      // Update Channeling (Medkit 2.5s, Vaccine 1.5s, Revive 2.5s, Defib 3.0s)
       if (player.channel) {
-        if (player.pinnedBy || player.downed) player.channel = null;
+        if (player.pinnedBy || player.downed || player.dead) player.channel = null;
         else {
           player.channel.timer -= dt;
           if (player.channel.timer <= 0) {
             const ch = player.channel; player.channel = null;
             if (ch.type === 'medkit') { player.medkits--; player.hp = Math.min(player.maxHp, player.hp + 75); sfx.playPickup(); pushFeed('🩹 Curado (+75 HP)'); }
             else if (ch.type === 'vaccine') { player.antivirals--; player.infection = 0; player.infectionRate = 0; sfx.playPickup(); pushFeed('💉 Vacuna aplicada (0% Infección)'); }
-            else if ((ch.type === 'revive' || ch.type === 'healally') && ch.target) { finishAllyAction(ch); }
+            else if ((ch.type === 'revive' || ch.type === 'defib' || ch.type === 'healally') && ch.target) { finishAllyAction(ch); }
           }
         }
       }
 
       // Reload
       if (player.reloading) {
-        player.reloadTimer -= dt;
-        if (player.reloadTimer <= 0) {
-          const w = getActiveWeapon(), def = WEAPONS[w.id];
-          const take = Math.min(def.mag - w.mag, w.reserve);
-          w.mag += take; w.reserve -= take; player.reloading = false;
-          sfx.playReloadDone(w.id);
+        if (player.dead) player.reloading = false;
+        else {
+          player.reloadTimer -= dt;
+          if (player.reloadTimer <= 0) {
+            const w = getActiveWeapon(), def = WEAPONS[w.id];
+            const take = Math.min(def.mag - w.mag, w.reserve);
+            w.mag += take; w.reserve -= take; player.reloading = false;
+            sfx.playReloadDone(w.id);
+          }
         }
       }
 
-      if (mouse.down && player.fireCooldown <= 0 && !player.semiLocked) firePlayerWeapon();
+      if (!player.dead && mouse.down && player.fireCooldown <= 0 && !player.semiLocked) firePlayerWeapon();
 
       // Player Infection
-      if (player.infection > 0) {
+      if (!player.dead && player.infection > 0) {
         player.infection = Math.min(100, player.infection + player.infectionRate * dt);
         document.getElementById('infectionVignette').style.opacity = Math.min(0.95, player.infection / 100).toFixed(2);
         if (player.infection >= 45) {
           heartbeatTimer -= dt;
           if (heartbeatTimer <= 0) { sfx.playHeartbeat(); heartbeatTimer = player.infection > 75 ? 0.72 : 1.05; }
         }
-        if (player.infection >= 100) { updateHUD(); triggerGameOver('infection'); return; }
+        if (player.infection >= 100) { markPlayerDead('infection'); }
       } else {
         document.getElementById('infectionVignette').style.opacity = '0';
       }
@@ -4747,7 +5078,7 @@
             x: r1(player.x), y: r1(player.y),
             vx: r1(player.vx || 0), vy: r1(player.vy || 0),
             angle: r2(player.angle),
-            hp: r1(player.hp), maxHp: player.maxHp, downed: player.downed,
+            hp: r1(player.hp), maxHp: player.maxHp, downed: player.downed, dead: !!player.dead,
             weaponId: getActiveWeapon().id,
             muzzle: player.muzzleFlash > 0, flash: flashlightOn
           };
@@ -4802,9 +5133,15 @@
      * INDEPENDENT AUTONOMOUS BOTS AI (NO TRIANGLE FORMATION)
      *************************************************************************/
     function updateBots(dt) {
+      const anyStandingNow = (!player.downed && !player.dead) || bots.some(x => !x.downed && !x.dead) || (gameMode === 'multiplayer' && getRemotePlayersList().some(r => !r.downed && !r.dead));
       for (const b of bots) {
+        if (b.dead) continue;
         if (b.downed) {
-          b.bleedTimer -= dt;
+          b.bleedTimer -= dt * (anyStandingNow ? 1 : 6);
+          if (b.bleedTimer <= 0) {
+            b.dead = true; b.hp = 0; b.bleedTimer = 0; b.channel = null; b.pinnedBy = null;
+            pushFeed(`☠ ${b.name} murió definitivamente (requiere ⚡ Desfibrilador)`);
+          }
           continue;
         }
         if (b.fireCd > 0) b.fireCd -= dt;
@@ -4814,7 +5151,11 @@
         // Bot Infection
         if (b.infection > 0) {
           b.infection = Math.min(100, b.infection + b.infectionRate * 0.5 * dt);
-          if (b.infection >= 100) { b.downed = true; b.hp = 0; continue; }
+          if (b.infection >= 100) {
+            b.downed = true; b.dead = true; b.hp = 0; b.bleedTimer = 0;
+            pushFeed(`☠ ${b.name} murió por infección (requiere ⚡ Desfibrilador)`);
+            continue;
+          }
         }
 
         // Bot Channeling (Medkit / Vaccine / Reviving Player)
@@ -4826,7 +5167,7 @@
               const ch = b.channel; b.channel = null;
               if (ch.type === 'medkit') { b.hp = Math.min(b.maxHp, b.hp + 75); pushFeed(`🩹 ${b.name} usó un botiquín`); }
               else if (ch.type === 'vaccine') { b.infection = 0; b.infectionRate = 0; pushFeed(`💉 ${b.name} se aplicó una vacuna`); }
-              else if (ch.type === 'revive_player' && player.downed) {
+              else if (ch.type === 'revive_player' && player.downed && !player.dead) {
                 player.downed = false; player.hp = 65; player.bleedTimer = 30;
                 sfx.playPickup(); showAlert(`✚ ${b.name} TE HA REVIVIDO`, 2.6);
               }
@@ -4855,7 +5196,7 @@
 
         // 2. Second Priority: Revive Downed Player
         let moveGoal = null;
-        if (player.downed && !priorityTarget && !bots.some(o => o !== b && !o.downed && o.channel && o.channel.type === 'revive_player')) {
+        if (player.downed && !player.dead && !priorityTarget && !bots.some(o => o !== b && !o.downed && !o.dead && o.channel && o.channel.type === 'revive_player')) {
           const distP = Math.hypot(player.x - b.x, player.y - b.y);
           if (distP < 58) {
             b.channel = { type: 'revive_player', timer: 3.0, total: 3.0, label: `${b.name} REVIVIÉNDOTE...` };
@@ -4882,12 +5223,13 @@
             }
           }
           if (!moveGoal) {
-            const betterGw = groundWeapons.find(gw => WEAPONS[gw.weapon.id].slot === 1 && WEAPONS[gw.weapon.id].tier > WEAPONS[b.slots[1].id].tier && Math.hypot(gw.x - b.x, gw.y - b.y) < 260);
+            const curTier1 = b.slots[1] ? WEAPONS[b.slots[1].id].tier : 0;
+            const betterGw = groundWeapons.find(gw => WEAPONS[gw.weapon.id].slot === 1 && WEAPONS[gw.weapon.id].tier > curTier1 && Math.hypot(gw.x - b.x, gw.y - b.y) < 260);
             if (betterGw) {
               if (Math.hypot(betterGw.x - b.x, betterGw.y - b.y) < 34) {
-                const old = b.slots[1]; b.slots[1] = { ...betterGw.weapon };
+                const old = b.slots[1]; b.slots[1] = { ...betterGw.weapon }; b.activeSlot = 1;
                 groundWeapons.splice(groundWeapons.indexOf(betterGw), 1);
-                groundWeapons.push({ x: b.x, y: b.y, vx: 0, vy: 0, weapon: old });
+                if (old) groundWeapons.push({ x: b.x, y: b.y, vx: 0, vy: 0, weapon: old });
                 pushFeed(`🤖 ${b.name} recogió ${WEAPONS[b.slots[1].id].name}`);
               } else moveGoal = { x: betterGw.x, y: betterGw.y };
             }
@@ -4896,13 +5238,14 @@
 
         // 4. Independent Tactical Roaming around Player (90px - 340px radius, NO triangle)
         b.roamTimer -= dt;
-        const distToPlayer = Math.hypot(player.x - b.x, player.y - b.y);
-        if (b.roamTimer <= 0 || distToPlayer > 360) {
+        const anchor = !player.dead ? player : (getAliveHumans()[0] || { x: WORLD_W / 2, y: WORLD_H / 2 });
+        const distToAnchor = Math.hypot(anchor.x - b.x, anchor.y - b.y);
+        if (b.roamTimer <= 0 || distToAnchor > 360) {
           b.roamTimer = 2.2 + Math.random() * 2.5;
           const a = Math.random() * Math.PI * 2;
           const r = 110 + Math.random() * 190;
-          b.roamX = Math.max(WALL_T + 60, Math.min(WORLD_W - WALL_T - 60, player.x + Math.cos(a) * r));
-          b.roamY = Math.max(WALL_T + 60, Math.min(WORLD_H - WALL_T - 60, player.y + Math.sin(a) * r));
+          b.roamX = Math.max(WALL_T + 60, Math.min(WORLD_W - WALL_T - 60, anchor.x + Math.cos(a) * r));
+          b.roamY = Math.max(WALL_T + 60, Math.min(WORLD_H - WALL_T - 60, anchor.y + Math.sin(a) * r));
         }
 
         const goal = moveGoal || { x: b.roamX, y: b.roamY };
@@ -5224,7 +5567,7 @@
     const HUD_EL = {
       hpText: document.getElementById('hpText'), hpFill: document.getElementById('hpFill'),
       infText: document.getElementById('infText'), infFill: document.getElementById('infFill'),
-      medkitCount: document.getElementById('medkitCount'), antiviralCount: document.getElementById('antiviralCount'),
+      medkitCount: document.getElementById('medkitCount'), antiviralCount: document.getElementById('antiviralCount'), defibCount: document.getElementById('defibCount'),
       waveText: document.getElementById('waveText'), zombiesLeftText: document.getElementById('zombiesLeftText'),
       killsText: document.getElementById('killsText'), coinsText: document.getElementById('coinsText'), hudTraitsBar: document.getElementById('hudTraitsBar'), bossNameText: document.getElementById('bossNameText'),
       bossHpText: document.getElementById('bossHpText'), bossBarFill: document.getElementById('bossBarFill'),
@@ -5238,9 +5581,9 @@
 
     function updateHUD() {
       if (!player) return;
-      const hpStr = player.downed ? `ABATIDO (${Math.ceil(player.bleedTimer)}s)` : `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      const hpStr = player.dead ? '☠ MUERTO (DESFIB)' : (player.downed ? `ABATIDO (${Math.ceil(player.bleedTimer)}s)` : `${Math.ceil(player.hp)} / ${player.maxHp}`);
       setTextCached('hpText', HUD_EL.hpText, hpStr);
-      const hpPct = Math.round(player.downed ? (player.bleedTimer / 30) * 100 : (player.hp / player.maxHp) * 100);
+      const hpPct = player.dead ? 0 : Math.round(player.downed ? (player.bleedTimer / 30) * 100 : (player.hp / player.maxHp) * 100);
       if (hudCache.hpPct !== hpPct) { hudCache.hpPct = hpPct; HUD_EL.hpFill.style.width = hpPct + '%'; }
 
       const infPct = Math.round(player.infection);
@@ -5251,6 +5594,7 @@
       }
       setTextCached('med', HUD_EL.medkitCount, player.medkits);
       setTextCached('vac', HUD_EL.antiviralCount, player.antivirals);
+      setTextCached('defib', HUD_EL.defibCount, player.defibs || 0);
       setTextCached('wave', HUD_EL.waveText, wave);
       setTextCached('zleft', HUD_EL.zombiesLeftText, zombies.length + zombiesToSpawn + (boss ? 1 : 0));
       setTextCached('kills', HUD_EL.killsText, kills);
@@ -5423,8 +5767,9 @@
           { id: 'ammo_active', ic: '📦', name: `Munición: ${actDef.name}`, desc: actDef.melee ? 'Tu arma activa no usa balas.' : `Añade +${Math.round(actDef.mag * (hasTrait('bandolier') ? 3 : 2))} balas de reserva.`, price: actAmmoCost, dis: actDef.melee },
           { id: 'medkit', ic: '🩹', name: 'Botiquín Táctico', desc: 'Añade +1 Botiquín a tu inventario (+75 HP).', price: 120, dis: false },
           { id: 'antiviral', ic: '💉', name: 'Vacuna Antiviral', desc: 'Añade +1 Vacuna para eliminar 100% de infección.', price: 140, dis: false },
+          { id: 'defib', ic: '⚡', name: 'Desfibrilador', desc: 'Revive a un compañero muerto de forma definitiva (acércate a su cuerpo y mantén [E] / REVIVIR).', price: 950, dis: false },
           { id: 'fullheal', ic: '❤️', name: 'Curación Instantánea', desc: 'Restaura toda tu salud y limpia toda tu infección ahora mismo.', price: 210, dis: player.hp >= player.maxHp && player.infection <= 0 },
-          { id: 'squad_aid', ic: '🤖', name: 'Soporte al Escuadrón', desc: 'Revive y cura al 100% a todos tus bots IA aliados.', price: 260, dis: bots.length === 0 }
+          { id: 'squad_aid', ic: '🤖', name: 'Soporte al Escuadrón', desc: 'Cura y levanta a los bots abatidos (no revive muertos definitivos).', price: 260, dis: bots.filter(b => !b.dead).length === 0 }
         ];
         grid.innerHTML = items.map(it => `<div class="shop-item">
           <div class="shop-item-top"><span class="shop-item-name">${it.ic} ${it.name}</span></div>
@@ -5478,15 +5823,16 @@
     window.buyShopSupply = function (kind) {
       if (!player) return;
       if (kind === 'ammo_active') { buyShopAmmo(getActiveWeapon().id); return; }
-      const prices = { medkit: 120, antiviral: 140, fullheal: 210, squad_aid: 260 };
+      const prices = { medkit: 120, antiviral: 140, defib: 950, fullheal: 210, squad_aid: 260 };
       const cost = prices[kind]; if (!cost || (player.coins || 0) < cost) return;
       player.coins -= cost;
       if (kind === 'medkit') { player.medkits++; pushFeed('🩹 Compraste +1 Botiquín'); }
       else if (kind === 'antiviral') { player.antivirals++; pushFeed('💉 Compraste +1 Vacuna'); }
+      else if (kind === 'defib') { player.defibs = (player.defibs || 0) + 1; pushFeed('⚡ Compraste +1 Desfibrilador (acércate al cuerpo y mantén [E])'); }
       else if (kind === 'fullheal') { player.hp = player.maxHp; player.infection = 0; player.infectionRate = 0; pushFeed('❤️ Salud y purificación al 100%'); }
       else if (kind === 'squad_aid') {
-        bots.forEach(b => { b.downed = false; b.hp = b.maxHp; b.infection = 0; b.infectionRate = 0; });
-        pushFeed('🤖 Escuadrón IA curado y reanimado');
+        bots.forEach(b => { if (!b.dead) { b.downed = false; b.hp = b.maxHp; b.infection = 0; b.infectionRate = 0; } });
+        pushFeed('🤖 Escuadrón IA vivo curado al 100%');
       }
       sess.shopBuys = (sess.shopBuys || 0) + 1;
       sfx.playBuy();
@@ -5585,10 +5931,11 @@
       const fallback = slot === 2 ? makeWeaponObj('knife') : null;
       const newMine = owner === 'me' ? (back ? { ...back } : fallback) : { ...give };
       const newBot = owner === 'me' ? { ...give } : (back ? { ...back } : fallback);
-      if (!newBot) { pushFeed('⚠ Tu compañero se quedaría sin arma: dale una a cambio'); return; }
+      if (!newBot && slot === 2) { pushFeed('⚠ Tu compañero se quedaría sin arma: dale una a cambio'); return; }
       if (isGuest()) sendMpMessage({ type: 'bot_swap', botId: b.id, slot, weapon: { ...newBot } });
       player.slots[slot] = newMine; b.slots[slot] = newBot;
       if (!player.slots[player.activeSlot]) player.activeSlot = 2;
+      b.activeSlot = b.slots[1] ? 1 : 2;
       player.reloading = false; b.reloading = false;
       addFloater(b.x, b.y - 46, '🔄', '#38bdf8'); ripple(b.x, b.y, '#38bdf8');
       sfx.playPickup(); pushFeed(`🔄 ${b.name}: ${WEAPONS[newBot.id].name} ⇄ ${newMine ? WEAPONS[newMine.id].name : 'nada'}`);
@@ -6390,7 +6737,13 @@
 
       c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(x, y + 6, 15.5, 8, 0, 0, TAU); c.fill();
 
-      if (o.downed) {
+      if (o.dead) {
+        c.fillStyle = '#334155'; c.strokeStyle = outline; c.lineWidth = 1.6;
+        c.beginPath(); c.ellipse(x, y - 3, 17, 10, 0.25, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = '#94a3b8'; c.beginPath(); c.arc(x + 14, y - 5, 8, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = '#38bdf8'; c.lineWidth = 2; c.globalAlpha = 0.5 + Math.sin(t * 4) * 0.4;
+        c.beginPath(); c.arc(x, y - 4, 22, 0, TAU); c.stroke(); c.globalAlpha = 1;
+      } else if (o.downed) {
         c.fillStyle = shade(look.body, -55); c.strokeStyle = outline; c.lineWidth = 1.6;
         c.beginPath(); c.ellipse(x, y - 4, 17, 10, 0.2, 0, TAU); c.fill(); c.stroke();
         c.fillStyle = look.head; c.beginPath(); c.arc(x + 14, y - 6, 8, 0, TAU); c.fill(); c.stroke();
@@ -6713,10 +7066,13 @@
       if ((hoveredBot && hoveredBot.id === b.id) || (selectedBot && selectedBot.id === b.id)) {
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - 12, 24 + Math.sin(performance.now() / 160) * 1.5, 0, Math.PI * 2); ctx.stroke();
       }
-      const w = b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : 'm9';
+      const w = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
       drawHuman(ctx, b.x, b.y, b.angle || 0, { body: '#334155', head: '#e2e8f0', hat: 'helmet', hatColor: b.color, gear: 'vest' }, w,
-        { phase: ph, downed: b.downed, muzzle: b.muzzle > 0, tag: b.name, tagColor: b.color, hp: b.hp, maxHp: b.maxHp });
-      if (b.downed) {
+        { phase: ph, downed: b.downed, dead: b.dead, muzzle: b.muzzle > 0, tag: b.name, tagColor: b.dead ? '#94a3b8' : b.color, hp: b.hp, maxHp: b.maxHp });
+      if (b.dead) {
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
+        ctx.fillText('☠ MUERTO · ⚡ DESFIB [E]', b.x, b.y - 38);
+      } else if (b.downed) {
         ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
         ctx.fillText(`✚ MANTÉN [E] (${Math.ceil(b.bleedTimer)}s)`, b.x, b.y - 38);
       }
@@ -6726,23 +7082,28 @@
     function drawRemotePlayer(rs) {
       const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
       drawHuman(ctx, rs.x, rs.y, rs.angle || 0, rs.look, rs.weaponId || 'knife',
-        { phase: ph, downed: rs.downed, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: '#38bdf8', hp: rs.hp, maxHp: rs.maxHp });
-      if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('✚ MANTÉN [E]', rs.x, rs.y - 38); }
+        { phase: ph, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp });
+      if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
+      else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
 
     function drawPlayer() {
       const def = WEAPONS[getActiveWeapon().id];
-      if (player.shoveAnim > 0) {
+      if (!player.dead && player.shoveAnim > 0) {
         ctx.strokeStyle = `rgba(56,189,248,${player.shoveAnim * 4})`; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 52, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
       }
-      if (player.meleeAnim > 0) {
+      if (!player.dead && player.meleeAnim > 0) {
         ctx.strokeStyle = `rgba(226,232,240,${player.meleeAnim * 3.5})`; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 42, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
       }
-      const hurt = player.hurtTimer > 0;
+      const hurt = player.hurtTimer > 0 && !player.dead;
       drawHuman(ctx, player.x, player.y, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
-        { phase: phaseOf('me', player.x, player.y), downed: player.downed, muzzle: player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: '#fff' });
+        { phase: phaseOf('me', player.x, player.y), downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff' });
+      if (player.dead) {
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
+        ctx.fillText('☠ ESPERANDO ⚡ DESFIBRILADOR', player.x, player.y - 38);
+      }
       if (player.channel) drawChannelBar(player.x, player.y, player.channel);
     }
 
@@ -6780,6 +7141,10 @@
           document.activeElement.value = ''; document.getElementById('inGameChatBox').classList.remove('show'); document.activeElement.blur();
         }
         return;
+      }
+      if (activeVote && !activeVote.resolved) {
+        if (e.code === 'F1') { e.preventDefault(); castKickVote('yes'); return; }
+        if (e.code === 'F2') { e.preventDefault(); castKickVote('no'); return; }
       }
       keys[e.code] = true;
       if (gameState === 'playing' && overlayOpen()) {
@@ -6932,18 +7297,33 @@
       const btnDrop = document.getElementById('btnDrop');
       const btnBot = document.getElementById('btnBot');
 
-      // 1) Botón REVIVIR: solo cuando hay un aliado abatido cerca
-      let canRevive = false;
-      if (!player.downed && !player.pinnedBy) {
-        if (bots.some(b => b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 82)) canRevive = true;
+      // 1) Botón REVIVIR / DESFIB: aparece cuando hay un aliado abatido o muerto cerca
+      let canRevive = false, nearDeadAlly = false;
+      if (!player.downed && !player.dead && !player.pinnedBy) {
+        if (bots.some(b => b.downed && !b.dead && Math.hypot(b.x - player.x, b.y - player.y) < 82)) canRevive = true;
         else {
           for (const rid in mpState.remoteStates) {
             const rs = mpState.remoteStates[rid];
-            if (rs.downed && Math.hypot(rs.x - player.x, rs.y - player.y) < 82) { canRevive = true; break; }
+            if (rs.downed && !rs.dead && Math.hypot(rs.x - player.x, rs.y - player.y) < 82) { canRevive = true; break; }
+          }
+        }
+        if (!canRevive) {
+          if (bots.some(b => b.dead && Math.hypot(b.x - player.x, b.y - player.y) < 85)) nearDeadAlly = true;
+          else {
+            for (const rid in mpState.remoteStates) {
+              const rs = mpState.remoteStates[rid];
+              if (rs.dead && Math.hypot(rs.x - player.x, rs.y - player.y) < 85) { nearDeadAlly = true; break; }
+            }
           }
         }
       }
-      if (btnRevive) btnRevive.classList.toggle('visible', canRevive);
+      if (btnRevive) {
+        btnRevive.classList.toggle('visible', canRevive || nearDeadAlly);
+        const rIc = document.getElementById('btnReviveIc');
+        const rLb = document.getElementById('btnReviveLbl');
+        if (rIc) rIc.textContent = nearDeadAlly ? '⚡' : '✚';
+        if (rLb) rLb.textContent = nearDeadAlly ? 'DESFIB' : 'REVIVIR';
+      }
 
       // 2) Botón AGARRAR: únicamente para tomar armas del suelo / paquetes
       const canPickup = !player.downed && !player.pinnedBy && !!nearbySwapTarget;
@@ -7205,8 +7585,11 @@
     }
 
     function returnToLobby() {
+      if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; }
       commitSession();
+      bgMusic.stop();
       gameState = 'lobby';
+      document.getElementById('deadSpectateBanner').classList.remove('show');
       document.getElementById('pauseScreen').classList.add('hidden');
       document.getElementById('gameOverScreen').classList.add('hidden');
       document.getElementById('hudLayer').classList.add('hidden');
@@ -7215,11 +7598,18 @@
       closeInventory(); closeMap(); closeShop();
       document.getElementById('shopPromptBanner').classList.remove('show');
       document.getElementById('lobbyScreen').classList.remove('hidden');
+      if (mpState.inRoom) {
+        if (mpState.isHost && isSupabaseOnline && supabaseClient) {
+          supabaseClient.rpc('actualizar_estado_sala', { p_codigo: mpState.roomCode, p_host_id: userProfile.id, p_estado: 'esperando' }).then(() => {}, () => {});
+        }
+        renderWaitingRoom();
+      }
     }
 
     function startGameSession(takeover = null) {
       sfx.init();
       document.getElementById('lobbyScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
       document.getElementById('hudLayer').classList.remove('hidden');
       document.body.classList.add('in-game');
       mpState.takeoverByPlayer = {};
@@ -7242,6 +7632,7 @@
       }
       gameState = 'playing';
       lastTime = performance.now();
+      bgMusic.start();
     }
 
     // Lobby UI Events
@@ -7324,7 +7715,9 @@
     document.getElementById('pauseBtn').onclick = togglePause;
     document.getElementById('pauseLobbyBtn').onclick = returnToLobby;
     document.getElementById('goLobbyBtn').onclick = returnToLobby;
-    document.getElementById('restartBtn').onclick = () => { document.getElementById('gameOverScreen').classList.add('hidden'); document.body.classList.add('in-game'); initGame(); gameState = 'playing'; lastTime = performance.now(); };
+    document.getElementById('restartBtn').onclick = () => { if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; } document.getElementById('gameOverScreen').classList.add('hidden'); document.body.classList.add('in-game'); initGame(); gameState = 'playing'; lastTime = performance.now(); bgMusic.start(); };
+    document.getElementById('vkYesBtn').onclick = () => castKickVote('yes');
+    document.getElementById('vkNoBtn').onclick = () => castKickVote('no');
     document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; bgMusic.syncVolume(); };
     ['lobbyMusicBtn', 'pauseMusicBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.onclick = () => { sfx.init(); bgMusic.toggle(); }; });
     bgMusic.updateUI();
