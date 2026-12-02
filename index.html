@@ -378,6 +378,39 @@
     .stat-box { background: rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 8px; }
     .stat-box-val { font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 700; color: #fff; }
     .stat-box-lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; }
+    .go-meta { font-family: 'Chakra Petch', sans-serif; font-size: 11.5px; color: #94a3b8; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+    .go-board-wrap {
+      margin: 10px 0 12px; background: rgba(7, 10, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+      overflow-x: auto; max-height: 250px; overflow-y: auto;
+    }
+    .go-table { width: 100%; border-collapse: collapse; font-family: 'Chakra Petch', sans-serif; font-size: 12px; text-align: left; }
+    .go-table th {
+      position: sticky; top: 0; background: rgba(15, 23, 42, 0.96);
+      color: #94a3b8; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .go-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); color: #e2e8f0; }
+    .go-table tr:last-child td { border-bottom: none; }
+    .go-table tr.mvp td { background: rgba(251, 191, 36, 0.11); }
+    .go-table tr.is-me td { background: rgba(56, 189, 248, 0.13); }
+    .go-table tr.mvp.is-me td { background: rgba(251, 191, 36, 0.16); }
+    .go-table td.num, .go-table th.num { text-align: right; }
+    .go-table td.pts { color: #fbbf24; font-weight: 700; }
+    .go-badge {
+      display: inline-block; font-size: 9px; font-weight: 700; padding: 1px 5px;
+      border-radius: 4px; margin-left: 5px; vertical-align: middle;
+    }
+    .go-badge.host { background: rgba(251, 191, 36, 0.2); color: #fde047; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .go-badge.bot { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .go-badge.me { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.5); }
+    .go-countdown-box {
+      margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .go-countdown-txt { font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #7dd3fc; margin-bottom: 6px; letter-spacing: 0.04em; }
+    .go-countdown-track { width: 100%; height: 7px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; }
+    .go-countdown-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.15s linear; }
 
     @media (max-width: 760px) {
       .maps-grid, .mode-row, .mp-grid { grid-template-columns: 1fr; }
@@ -1455,19 +1488,36 @@
     </div>
   </div>
 
-  <!-- GAME OVER SCREEN -->
+  <!-- GAME OVER SCREEN (TABLA DE PUNTAJES + REGRESO AUTOMÁTICO AL LOBBY EN 10s) -->
   <div class="overlay-screen hidden" id="gameOverScreen">
-    <div class="lobby-card" style="max-width:520px;text-align:center;">
-      <div class="lobby-title" style="font-size:32px;">FIN DE LA MISIÓN</div>
-      <div class="death-cause hp" id="deathCauseBanner">ESCUADRÓN CAÍDO</div>
+    <div class="lobby-card" style="max-width:650px;text-align:center;">
+      <div class="lobby-title" style="font-size:30px;">FIN DE LA MISIÓN</div>
+      <div class="go-meta" id="goMetaInfo">ZONA PORTUARIA · NORMAL</div>
+      <div class="death-cause hp" id="deathCauseBanner">☠ ESCUADRÓN CAÍDO</div>
       <div class="stats-grid">
-        <div class="stat-box"><div class="stat-box-val" id="goWave">1</div><div class="stat-box-lbl">Ronda</div></div>
-        <div class="stat-box"><div class="stat-box-val" id="goKills">0</div><div class="stat-box-lbl">Bajas</div></div>
-        <div class="stat-box"><div class="stat-box-val" id="goInfection">0%</div><div class="stat-box-lbl">Infección</div></div>
+        <div class="stat-box"><div class="stat-box-val" id="goWave" style="color:#fbbf24;">1</div><div class="stat-box-lbl">Ronda alcanzada</div></div>
+        <div class="stat-box"><div class="stat-box-val" id="goKills">0</div><div class="stat-box-lbl">Bajas del equipo</div></div>
+        <div class="stat-box"><div class="stat-box-val" id="goBosses" style="color:#f97316;">0</div><div class="stat-box-lbl">Jefes derrotados</div></div>
       </div>
-      <div class="modal-actions">
-        <button class="cta-btn" id="restartBtn">REINTENTAR</button>
-        <button class="cta-btn secondary" id="goLobbyBtn">VOLVER AL LOBBY</button>
+      <div class="section-lbl" style="text-align:left;margin-top:4px;">🏆 TABLA DE PUNTAJES DEL EQUIPO</div>
+      <div class="go-board-wrap">
+        <table class="go-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>SOBREVIVIENTE</th>
+              <th class="num">BAJAS</th>
+              <th class="num">DAÑO</th>
+              <th class="num">REV</th>
+              <th class="num">PUNTOS</th>
+            </tr>
+          </thead>
+          <tbody id="goScoreboardBody"></tbody>
+        </table>
+      </div>
+      <div class="go-countdown-box">
+        <div class="go-countdown-txt" id="goCountdownTxt">⏱ VOLVIENDO AL LOBBY EN 10s...</div>
+        <div class="go-countdown-track"><div class="go-countdown-fill" id="goCountdownFill"></div></div>
       </div>
     </div>
   </div>
@@ -2287,7 +2337,13 @@
         case 'vote_cast': onVoteCastMsg(msg); break;
         case 'vote_end': onVoteEndMsg(msg); break;
         case 'match_over':
-          if (!host && gameState !== 'lobby') finishAllDeadToLobby(msg.wave, msg.kills);
+          if (!host && gameState !== 'lobby') finishAllDeadToLobby(msg.summary || { wave: msg.wave, kills: msg.kills });
+          break;
+        case 'force_lobby':
+          if (!host && gameState === 'gameover') returnToLobby();
+          break;
+        case 'stat_revive':
+          if (host && msg.senderId) recordMatchRevive(msg.senderId);
           break;
         case 'kick':
           if (msg.target === userProfile.id) leaveRoomLocal(msg.reason === 'timeout' ? '⚠ Fuiste sacado de la partida por desconexión (>10s)' : '⛔ Fuiste expulsado de la sala');
@@ -2338,7 +2394,7 @@
         }
         case 'fire': {
           const def = WEAPONS[msg.weaponId];
-          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false); }
+          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false, msg.senderId); }
           break;
         }
         case 'p_melee': {
@@ -2351,7 +2407,7 @@
               if (dist < (def.range || 68) + z.radius) {
                 let diff = Math.abs(Math.atan2(dy, dx) - msg.angle);
                 if (diff > Math.PI) diff = Math.PI * 2 - diff;
-                if (diff < 1.15) damageZombie(z, def.dmg, Math.cos(msg.angle) * 180, Math.sin(msg.angle) * 180, false);
+                if (diff < 1.15) damageZombie(z, def.dmg, Math.cos(msg.angle) * 180, Math.sin(msg.angle) * 180, false, 'melee', msg.senderId);
               }
             }
           }
@@ -2473,8 +2529,8 @@
           pushFeed(`🎁 ${msg.type === 'bot_give' ? 'Te dieron' : 'Intercambio con'} ${b.name}`); break;
         }
         case 'bot_heal': { const b = bots.find(x => x.id === msg.botId); if (host && b && !b.downed) { b.hp = Math.min(b.maxHp, b.hp + 60); addFloater(b.x, b.y - 50, '+60 HP', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
-        case 'bot_revive': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.downed && !b.dead) { b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.bleedTimer = 35; addFloater(b.x, b.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
-        case 'bot_defib': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.dead) { b.dead = false; b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.infection = 0; b.infectionRate = 0; b.bleedTimer = 35; addFloater(b.x, b.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(b.x, b.y, '#38bdf8'); sfx.playBuy(); } break; }
+        case 'bot_revive': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.downed && !b.dead) { b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.bleedTimer = 35; recordMatchRevive(msg.senderId); addFloater(b.x, b.y - 50, '✚ REVIVIDO', '#4ade80'); ripple(b.x, b.y, '#4ade80'); } break; }
+        case 'bot_defib': { const b = bots.find(x => x.id === msg.botId); if (host && b && b.dead) { b.dead = false; b.downed = false; b.hp = Math.round(b.maxHp * 0.75); b.infection = 0; b.infectionRate = 0; b.bleedTimer = 35; recordMatchRevive(msg.senderId); addFloater(b.x, b.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(b.x, b.y, '#38bdf8'); sfx.playBuy(); } break; }
         case 'gw_add': if (host && msg.weapon && WEAPONS[msg.weapon.id]) groundWeapons.push({ id: msg.id, x: msg.x, y: msg.y, vx: msg.vx || 0, vy: msg.vy || 0, weapon: msg.weapon }); break;
         case 'gw_take': if (host) { const i = groundWeapons.findIndex(g => g.id === msg.id); if (i > -1) groundWeapons.splice(i, 1); } break;
         case 'drop_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.weapon = null; } break;
@@ -2523,7 +2579,7 @@
         if (t.kind === 'remote') sendMpMessage({ type: 'p_defib', to: t.id });
         else if (isGuest()) sendMpMessage({ type: 'bot_defib', botId: t.id });
         else { live.dead = false; live.downed = false; live.hp = Math.round(live.maxHp * 0.75); live.infection = 0; live.infectionRate = 0; live.bleedTimer = 35; }
-        sess.revives++; addFloater(live.x, live.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(live.x, live.y, '#38bdf8'); sfx.playBuy(); pushFeed(`⚡ ¡Desfibrilaste a ${name}!`);
+        sess.revives++; if (isGuest()) sendMpMessage({ type: 'stat_revive' }); else recordMatchRevive(userProfile.id); addFloater(live.x, live.y - 50, '⚡ DESFIBRILADO', '#38bdf8'); ripple(live.x, live.y, '#38bdf8'); sfx.playBuy(); pushFeed(`⚡ ¡Desfibrilaste a ${name}!`);
         updateHUD();
         return;
       } else if (ch.type === 'revive') {
@@ -2531,7 +2587,7 @@
         if (t.kind === 'remote') sendMpMessage({ type: 'p_revive', to: t.id });
         else if (isGuest()) sendMpMessage({ type: 'bot_revive', botId: t.id });
         else { live.downed = false; live.hp = Math.round(live.maxHp * 0.75); live.bleedTimer = 35; }
-        sess.revives++; addFloater(live.x, live.y - 50, '✚ REVIVIDO', '#4ade80'); pushFeed(`✚ Reviviste a ${name}`);
+        sess.revives++; if (isGuest()) sendMpMessage({ type: 'stat_revive' }); else recordMatchRevive(userProfile.id); addFloater(live.x, live.y - 50, '✚ REVIVIDO', '#4ade80'); pushFeed(`✚ Reviviste a ${name}`);
       } else {
         if (player.medkits <= 0) return;
         player.medkits--;
@@ -2923,6 +2979,7 @@
             sendMpMessage({ type: 'kick', target: pid, reason: 'timeout' });
             removePlayer(pid, { replaceWithBot: true, reasonText: 'se desconectó (>10s)' });
           }
+          if (player && player.dead && checkAllHumansDead()) triggerHostMatchOver();
         }
         const l = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]'); const r = l.find(x => x.code === mpState.roomCode);
         if (r) { r.ts = now; r.map = selectedMap; localStorage.setItem('nxs_local_rooms', JSON.stringify(l)); }
@@ -4528,6 +4585,89 @@
     let bullets = [], particles = [], decals = [], shells = [], toxicPuddles = [];
     let airDrops = [], groundWeapons = [], pickups = [], planes = [];
     let wave = 1, zombiesToSpawn = 0, spawnTimer = 0, waveDelayTimer = 0, kills = 0, periodicDropTimer = 34;
+    let matchStats = {};
+    const MAP_LABELS = { port: 'ZONA PORTUARIA', hospital: 'HOSPITAL EN CUARENTENA', forest: 'BÚNKER DEL BOSQUE', dark: 'SECTOR A OSCURAS' };
+
+    function ensureMatchStat(id, tag, isBot = false, isHost = false) {
+      if (!id) return null;
+      if (!matchStats[id]) {
+        matchStats[id] = { id, tag: tag || 'SOBREVIVIENTE', isBot: !!isBot, isHost: !!isHost, kills: 0, bosses: 0, damage: 0, revives: 0, downs: 0, score: 0 };
+      } else if (tag) {
+        matchStats[id].tag = tag;
+      }
+      return matchStats[id];
+    }
+    function syncAllParticipantsIntoStats() {
+      ensureMatchStat(userProfile.id, userProfile.tag, false, gameMode === 'multiplayer' ? mpState.isHost : true);
+      if (gameMode === 'multiplayer') {
+        for (const p of mpState.players) {
+          ensureMatchStat(p.id, p.tag || 'JUGADOR', false, !!(p.isHost || p.id === mpState.hostId));
+        }
+      }
+      for (const b of bots) ensureMatchStat(b.id, b.name, true, false);
+    }
+    function recalcStatScore(st) {
+      st.score = st.kills * 100 + st.bosses * 1000 + Math.round(st.damage / 10) + st.revives * 200;
+    }
+    function resolveActorInfo(id) {
+      if (!id) return null;
+      if (id === userProfile.id) return { id, tag: userProfile.tag, isBot: false, isHost: gameMode === 'multiplayer' ? mpState.isHost : true };
+      const mpP = mpState.players.find(p => p.id === id);
+      if (mpP) return { id, tag: mpP.tag || 'JUGADOR', isBot: false, isHost: !!(mpP.isHost || mpP.id === mpState.hostId) };
+      const rs = mpState.remoteStates[id];
+      if (rs) return { id, tag: rs.tag || rs.name || 'ALIADO', isBot: false, isHost: id === mpState.hostId };
+      const bt = bots.find(b => b.id === id);
+      if (bt) return { id, tag: bt.name, isBot: true, isHost: false };
+      return null;
+    }
+    function recordMatchDamage(attackerId, dmg) {
+      if (!attackerId || !(dmg > 0)) return;
+      const info = resolveActorInfo(attackerId);
+      const st = info ? ensureMatchStat(info.id, info.tag, info.isBot, info.isHost) : matchStats[attackerId];
+      if (!st) return;
+      st.damage += Math.round(dmg);
+      recalcStatScore(st);
+    }
+    function recordMatchKill(attackerId, reward = 20) {
+      const id = attackerId || userProfile.id;
+      const info = resolveActorInfo(id);
+      const st = info ? ensureMatchStat(info.id, info.tag, info.isBot, info.isHost) : matchStats[id];
+      if (!st) return;
+      st.kills++;
+      recalcStatScore(st);
+    }
+    function recordMatchBoss(attackerId) {
+      const id = attackerId || userProfile.id;
+      const info = resolveActorInfo(id);
+      const st = info ? ensureMatchStat(info.id, info.tag, info.isBot, info.isHost) : matchStats[id];
+      if (!st) return;
+      st.bosses++;
+      recalcStatScore(st);
+    }
+    function recordMatchRevive(reviverId) {
+      if (!reviverId) return;
+      const info = resolveActorInfo(reviverId);
+      const st = info ? ensureMatchStat(info.id, info.tag, info.isBot, info.isHost) : matchStats[reviverId];
+      if (!st) return;
+      st.revives++;
+      recalcStatScore(st);
+    }
+    function buildMatchSummary(finalWave, finalKills) {
+      syncAllParticipantsIntoStats();
+      const rows = Object.values(matchStats).map(st => {
+        recalcStatScore(st);
+        return { id: st.id, tag: st.tag, isBot: st.isBot, isHost: st.isHost, kills: st.kills, bosses: st.bosses, damage: st.damage, revives: st.revives, score: st.score };
+      }).sort((a, b) => (b.score - a.score) || (b.kills - a.kills) || (b.damage - a.damage));
+      const totalBosses = rows.reduce((acc, r) => acc + (r.bosses || 0), 0);
+      return {
+        wave: finalWave ?? wave,
+        kills: finalKills ?? kills,
+        bosses: totalBosses,
+        map: selectedMap,
+        difficulty,
+        rows
+      };
+    }
     let nearbySwapTarget = null, selectedBot = null, hoveredBot = null;
 
     function pushFeed(text) {
@@ -4552,7 +4692,7 @@
       generateMap(selectedMap);
       zombies = []; boss = null; bossProjectiles = []; zombieProjectiles = []; bullets = []; particles = []; decals = []; explosions = [];
       shells = []; toxicPuddles = []; airDrops = []; groundWeapons = []; pickups = []; planes = [];
-      wave = 1; kills = 0; periodicDropTimer = 9999; heartbeatTimer = 0; nearbySwapTarget = null; nearShop = false;
+      wave = 1; kills = 0; matchStats = {}; periodicDropTimer = 9999; heartbeatTimer = 0; nearbySwapTarget = null; nearShop = false;
       sessionOpen = true;
       resetSessObj();
       flashlightOn = false; takenSup.clear(); floaters = []; ripples = [];
@@ -4606,6 +4746,7 @@
         }
       }
 
+      syncAllParticipantsIntoStats();
       camera.x = player.x; camera.y = player.y; camera.shake = 0;
       startWave(1, true);
       updateHUD();
@@ -4859,7 +5000,7 @@
         camera.shake = Math.min(12, camera.shake + 2.6);
         sfx.playFire('turret', 1);
         const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.065, pierce:2, kb:125, len:30 };
-        spawnProjectiles(tu.x, tu.y, player.angle, tDef, true);
+        spawnProjectiles(tu.x, tu.y, player.angle, tDef, true, userProfile.id);
         if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: tu.x, y: tu.y, angle: player.angle, weaponId: 'm60' });
         return;
       }
@@ -4880,7 +5021,7 @@
           if (dist < (def.range || 68) + z.radius) {
             let diff = Math.abs(Math.atan2(dy, dx) - player.angle);
             if (diff > Math.PI) diff = Math.PI * 2 - diff;
-            if (diff < 1.2) { damageZombie(z, mDmg, Math.cos(player.angle) * (def.stuns ? 320 : 180), Math.sin(player.angle) * (def.stuns ? 320 : 180), false, 'melee'); if (def.stuns && z !== boss) { z.stunT = 1.2; if (z.state === 'pinning') releaseHunterPin(z); } }
+            if (diff < 1.2) { damageZombie(z, mDmg, Math.cos(player.angle) * (def.stuns ? 320 : 180), Math.sin(player.angle) * (def.stuns ? 320 : 180), false, 'melee', userProfile.id); if (def.stuns && z !== boss) { z.stunT = 1.2; if (z.state === 'pinning') releaseHunterPin(z); } }
           }
         }
         return;
@@ -4897,12 +5038,12 @@
       camera.shake = Math.min(14, camera.shake + def.recoil * 0.6);
       sfx.playFire(def.id, 1);
       if (def.mode === 'semi') player.semiLocked = true;
-      spawnProjectiles(player.x, player.y, player.angle, def, true);
+      spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id);
       if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, weaponId: def.id });
       if (w.mag === 0 && w.reserve > 0) startReload();
     }
 
-    function spawnProjectiles(ox, oy, angle, def, isPlayer) {
+    function spawnProjectiles(ox, oy, angle, def, isPlayer, ownerId = null) {
       const mx = ox + Math.cos(angle) * (def.len + 10), my = oy + Math.sin(angle) * (def.len + 10);
       if (isPlayer && !def.isFlame && !def.isExplosive && shells.length < (isMobilePerf ? 16 : 45)) {
         const ea = angle + Math.PI / 2 + (Math.random() - 0.5) * 0.5;
@@ -4921,7 +5062,7 @@
           x: mx, y: my, vx: Math.cos(a) * def.bSpeed, vy: Math.sin(a) * def.bSpeed,
           dmg: dmgVal, isCrit, wepId: def.id, pierce: def.pierce || 1, kb: def.kb || 60,
           isFlame: !!def.isFlame, isExplosive: !!def.isExplosive, isRail: !!def.isRail, blastRadius: def.blastRadius || 0,
-          life: def.isFlame ? 0.42 : (def.isRail ? 0.65 : 0.95), hitIds: new Set(), fromPlayer: isPlayer
+          life: def.isFlame ? 0.42 : (def.isRail ? 0.65 : 0.95), hitIds: new Set(), fromPlayer: isPlayer, ownerId: ownerId || (isPlayer ? userProfile.id : null)
         });
       }
     }
@@ -5004,7 +5145,7 @@
       }
     }
 
-    function explodeAt(x, y, radius, dmg, hurtHumans = false) {
+    function explodeAt(x, y, radius, dmg, hurtHumans = false, attackerId = null) {
       sfx.playExplosion();
       camera.shake = Math.min(26, camera.shake + Math.max(12, radius * 0.08));
       explosions.push({ x, y, radius: radius * 1.15, t: 0, maxT: 0.65 });
@@ -5024,7 +5165,7 @@
         const d = Math.hypot(z.x - x, z.y - y);
         if (d < radius + z.radius) {
           const nx = (z.x - x) / (d || 1), ny = (z.y - y) / (d || 1);
-          damageZombie(z, dmg * (1 - (d / (radius + z.radius)) * 0.4), nx * 340, ny * 340, true, 'explosive');
+          damageZombie(z, dmg * (1 - (d / (radius + z.radius)) * 0.4), nx * 340, ny * 340, true, 'explosive', attackerId);
         }
       }
       // Reacción en cadena con barriles explosivos cercanos
@@ -5033,7 +5174,7 @@
         if (Math.hypot(br.x - x, br.y - y) < radius + br.radius) {
           const bx = br.x, by = br.y;
           barrels.splice(i, 1);
-          setTimeout(() => explodeAt(bx, by, 225, 320, true), 90);
+          setTimeout(() => explodeAt(bx, by, 225, 320, true, attackerId), 90);
         }
       }
       if (hurtHumans) {
@@ -5049,7 +5190,7 @@
       }
     }
 
-    function damageZombie(z, dmg, kbX, kbY, isFire, hitKind = 'bullet') {
+    function damageZombie(z, dmg, kbX, kbY, isFire, hitKind = 'bullet', attackerId = null) {
       if (z.type === 'pyro' && isFire && hitKind !== 'explosive') dmg *= 0.2;
       if (z.type === 'juggernaut' && hitKind === 'bullet') dmg *= 0.55;
       if (z.type === 'phantom' && z.hp > dmg && (!z.tpCd || z.tpCd <= 0)) {
@@ -5059,6 +5200,7 @@
         keepInBounds(z); ripple(z.x, z.y, '#a855f7');
       }
       z.hp -= dmg; z.hitFlash = 0.1; z.sinceHit = 0; z.lastHitKind = hitKind;
+      if (attackerId && (gameMode === 'solo' || mpState.isHost)) { z.lastAttackerId = attackerId; recordMatchDamage(attackerId, dmg); }
       if (floaters.length < 40 && (!isFire || hitKind === 'explosive')) {
         addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), hitKind === 'crit' ? '#f97316' : '#fde047');
       }
@@ -5108,7 +5250,38 @@
       }
     }
 
-    let allDeadLobbyTimer = null, defibWarnCd = 0;
+    let allDeadLobbyTimer = null, allDeadCountdownInt = null, defibWarnCd = 0;
+
+    function clearMatchOverTimers() {
+      if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; }
+      if (allDeadCountdownInt) { clearInterval(allDeadCountdownInt); allDeadCountdownInt = null; }
+    }
+
+    function checkAllHumansDead() {
+      if (!player || !player.dead) return false;
+      if (gameMode !== 'multiplayer') return true;
+      const otherIds = mpState.players.filter(p => p.id !== userProfile.id).map(p => p.id);
+      if (otherIds.length === 0) return true;
+      return otherIds.every(pid => {
+        const rs = mpState.remoteStates[pid];
+        return rs && rs.dead;
+      });
+    }
+
+    function triggerHostMatchOver() {
+      if (gameState === 'gameover' || gameState === 'lobby') return;
+      const summary = buildMatchSummary(wave, kills);
+      if (gameMode === 'multiplayer' && mpState.isHost) {
+        sendMpMessage({ type: 'match_over', summary, wave: summary.wave, kills: summary.kills });
+        // Reenvío de respaldo tras 650ms por si algún invitado tuvo micro-corte
+        setTimeout(() => {
+          if (gameState === 'gameover' && mpState.inRoom && mpState.isHost) {
+            sendMpMessage({ type: 'match_over', summary, wave: summary.wave, kills: summary.kills });
+          }
+        }, 650);
+      }
+      finishAllDeadToLobby(summary);
+    }
 
     function markPlayerDead(cause) {
       if (!player || player.dead) return;
@@ -5118,6 +5291,10 @@
       document.getElementById('infectionVignette').style.opacity = '0';
       document.getElementById('pinnedOverlay').classList.remove('show');
       closeShop(); closeInventory();
+      if ((gameMode === 'solo' || mpState.isHost) && checkAllHumansDead()) {
+        triggerHostMatchOver();
+        return;
+      }
       document.getElementById('deadSpectateBanner').classList.add('show');
       showAlert(cause === 'infection'
         ? '☠ MORISTE POR INFECCIÓN — NECESITAS UN ⚡ DESFIBRILADOR PARA REVIVIR'
@@ -5125,24 +5302,72 @@
       pushFeed('☠ Moriste definitivamente. Un aliado puede comprar un ⚡ Desfibrilador en la tienda.');
     }
 
-    function finishAllDeadToLobby(finalWave, finalKills) {
+    function finishAllDeadToLobby(summary) {
       if (gameState === 'gameover' || gameState === 'lobby') return;
-      triggerGameOver('all_dead', finalWave, finalKills);
-      clearTimeout(allDeadLobbyTimer);
+      const data = (summary && typeof summary === 'object') ? summary : buildMatchSummary(wave, kills);
+      triggerGameOver('all_dead', data);
+      clearMatchOverTimers();
+      const totalMs = 10000;
+      const endAt = Date.now() + totalMs;
+      const txtEl = document.getElementById('goCountdownTxt');
+      const fillEl = document.getElementById('goCountdownFill');
+      const tickCd = () => {
+        const remMs = Math.max(0, endAt - Date.now());
+        const remSec = Math.ceil(remMs / 1000);
+        if (txtEl) txtEl.textContent = `⏱ VOLVIENDO AL LOBBY AUTOMÁTICAMENTE EN ${remSec}s...`;
+        if (fillEl) fillEl.style.width = ((remMs / totalMs) * 100).toFixed(1) + '%';
+      };
+      tickCd();
+      allDeadCountdownInt = setInterval(tickCd, 150);
       allDeadLobbyTimer = setTimeout(() => {
-        if (gameState === 'gameover') returnToLobby();
-      }, 4000);
+        clearMatchOverTimers();
+        if (gameState === 'gameover') {
+          if (gameMode === 'multiplayer' && mpState.isHost) sendMpMessage({ type: 'force_lobby' });
+          returnToLobby();
+        }
+      }, totalMs);
     }
 
-    function triggerGameOver(cause, ovWave, ovKills) {
+    function triggerGameOver(cause, summary) {
       gameState = 'gameover'; commitSession(); bgMusic.stop();
       document.getElementById('deadSpectateBanner').classList.remove('show');
+      document.getElementById('pauseScreen').classList.add('hidden');
+      document.getElementById('pinnedOverlay').classList.remove('show');
+      clearVoteUI();
+
+      const data = summary || buildMatchSummary(wave, kills);
+      const mapName = MAP_LABELS[data.map || selectedMap] || 'ZONA DE COMBATE';
+      const diffLabel = (data.difficulty || difficulty) === 'max' ? '💀 EXTREMA' : '🙂 NORMAL';
+      document.getElementById('goMetaInfo').textContent = `${mapName} · ${diffLabel}`;
+
       const b = document.getElementById('deathCauseBanner');
-      if (cause === 'infection') { b.textContent = '☣ TODOS INFECTADOS — VOLVIENDO AL LOBBY...'; b.className = 'death-cause infection'; }
-      else { b.textContent = '☠ TODOS LOS SUPERVIVIENTES MURIERON — VOLVIENDO AL LOBBY...'; b.className = 'death-cause hp'; }
-      document.getElementById('goWave').textContent = ovWave ?? wave;
-      document.getElementById('goKills').textContent = ovKills ?? kills;
-      document.getElementById('goInfection').textContent = `${Math.round(player ? player.infection : 0)}%`;
+      if (cause === 'infection') { b.textContent = `☣ TODOS INFECTADOS — RONDA ${data.wave ?? wave}`; b.className = 'death-cause infection'; }
+      else { b.textContent = `☠ TODOS CAYERON — LLEGARON HASTA LA RONDA ${data.wave ?? wave}`; b.className = 'death-cause hp'; }
+
+      document.getElementById('goWave').textContent = data.wave ?? wave;
+      document.getElementById('goKills').textContent = data.kills ?? kills;
+      document.getElementById('goBosses').textContent = data.bosses ?? 0;
+
+      const rows = Array.isArray(data.rows) && data.rows.length ? data.rows : buildMatchSummary(data.wave ?? wave, data.kills ?? kills).rows;
+      document.getElementById('goScoreboardBody').innerHTML = rows.map((r, idx) => {
+        const isMe = r.id === userProfile.id;
+        const isMvp = idx === 0 && r.score > 0;
+        const trCls = (isMvp ? 'mvp ' : '') + (isMe ? 'is-me' : '');
+        const rankTxt = idx === 0 ? '🏆 1' : String(idx + 1);
+        let badges = '';
+        if (isMe) badges += '<span class="go-badge me">TÚ</span>';
+        if (r.isHost && gameMode === 'multiplayer') badges += '<span class="go-badge host">HOST</span>';
+        if (r.isBot) badges += '<span class="go-badge bot">BOT</span>';
+        return `<tr class="${trCls}">
+          <td><b>${rankTxt}</b></td>
+          <td><b>${esc(r.tag)}</b>${badges}</td>
+          <td class="num">${r.kills || 0}</td>
+          <td class="num">${(r.damage || 0).toLocaleString()}</td>
+          <td class="num">${r.revives || 0}</td>
+          <td class="num pts">${(r.score || 0).toLocaleString()}</td>
+        </tr>`;
+      }).join('');
+
       document.getElementById('swapPreviewCard').classList.remove('show');
       closeInventory(); closeMap(); closeShop();
       document.getElementById('shopPromptBanner').classList.remove('show');
@@ -5160,16 +5385,12 @@
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) document.getElementById('alertBanner').classList.remove('show'); }
       if (defibWarnCd > 0) defibWarnCd -= dt;
 
-      // Comprueba si quedan supervivientes de pie o vivos (solo acaba la partida cuando TODOS mueren definitivamente)
+      // Comprueba si quedan supervivientes de pie o vivos (acaba automáticamente cuando todos los jugadores humanos mueren)
       const remoteList = gameMode === 'multiplayer' ? getRemotePlayersList() : [];
       const anyStanding = (!player.downed && !player.dead) || bots.some(b => !b.downed && !b.dead) || remoteList.some(r => !r.downed && !r.dead);
-      const allPermanentlyDead = player.dead && bots.every(b => b.dead) && remoteList.every(r => r.dead);
 
-      if (allPermanentlyDead) {
-        if (gameMode === 'solo' || mpState.isHost) {
-          if (gameMode === 'multiplayer') sendMpMessage({ type: 'match_over', wave, kills });
-          finishAllDeadToLobby(wave, kills);
-        }
+      if ((gameMode === 'solo' || mpState.isHost) && checkAllHumansDead()) {
+        triggerHostMatchOver();
         return;
       }
 
@@ -5427,7 +5648,7 @@
         let hitWall = b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T;
         if (!hitWall) for (const ob of obstacles) if (ptInRect(b.x, b.y, ob)) { hitWall = true; break; }
         if (hitWall || b.life <= 0) {
-          if (b.isExplosive) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false);
+          if (b.isExplosive) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId);
           bullets.splice(i, 1); continue;
         }
         let hitBarrel = false;
@@ -5440,7 +5661,7 @@
               const bx = br.x, by = br.y;
               barrels.splice(bi, 1);
               sess.barrelsBlown = (sess.barrelsBlown || 0) + 1;
-              explodeAt(bx, by, 225, 320, true);
+              explodeAt(bx, by, 225, 320, true, b.ownerId);
             }
             break;
           }
@@ -5451,10 +5672,10 @@
           if (b.hitIds.has(z)) continue;
           if (Math.hypot(b.x - z.x, b.y - z.y) < z.radius + (b.isFlame ? 14 : 6)) {
             b.hitIds.add(z);
-            if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false); bullets.splice(i, 1); break; }
+            if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId); bullets.splice(i, 1); break; }
             const sp = Math.hypot(b.vx, b.vy) || 1;
             z.lastWepId = b.wepId;
-            damageZombie(z, b.dmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'));
+            damageZombie(z, b.dmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'), b.ownerId);
             b.pierce--; if (b.pierce <= 0) { bullets.splice(i, 1); break; }
           }
         }
@@ -5648,7 +5869,7 @@
               if (ch.type === 'medkit') { b.hp = Math.min(b.maxHp, b.hp + 75); pushFeed(`🩹 ${b.name} usó un botiquín`); }
               else if (ch.type === 'vaccine') { b.infection = 0; b.infectionRate = 0; pushFeed(`💉 ${b.name} se aplicó una vacuna`); }
               else if (ch.type === 'revive_player' && player.downed && !player.dead) {
-                player.downed = false; player.hp = 65; player.bleedTimer = 30;
+                player.downed = false; player.hp = 65; player.bleedTimer = 30; recordMatchRevive(b.id);
                 sfx.playPickup(); showAlert(`✚ ${b.name} TE HA REVIVIDO`, 2.6);
               }
             }
@@ -5776,7 +5997,7 @@
             else {
               wObj.mag--; b.fireCd = bDef.rate * 1.3; b.muzzle = 0.05;
               sfx.playFire(bDef.id, 0.22);
-              spawnProjectiles(b.x, b.y, b.angle, bDef, false);
+              spawnProjectiles(b.x, b.y, b.angle, bDef, false, b.id);
             }
           }
         } else if (spd > 15) b.angle = Math.atan2(vy, vx);
@@ -5809,6 +6030,7 @@
         if (z.hp <= 0) {
           kills++;
           const zDef = ZOMBIE_DEF[z.type] || ZOMBIE_DEF.walker;
+          recordMatchKill(z.lastAttackerId, zDef.reward || 20);
           grantCoins(zDef.reward || 20, z.x, z.y, true);
           if (hasTrait('vampire') && player && !player.downed) player.hp = Math.min(player.maxHp, player.hp + 4);
           if (z.lastHitKind === 'melee') sess.meleeKills = (sess.meleeKills || 0) + 1;
@@ -5979,6 +6201,7 @@
       if (boss.hp <= 0) {
         kills += 5;
         sess.bosses = (sess.bosses || 0) + 1;
+        recordMatchBoss(boss.lastAttackerId);
         const bossCash = 500 + wave * 40;
         grantCoins(bossCash, boss.x, boss.y - 20, true);
         explodeAt(boss.x, boss.y, 160, 0, false);
@@ -8174,8 +8397,9 @@
     }
 
     function returnToLobby() {
-      if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; }
+      clearMatchOverTimers();
       commitSession();
+      mpState.remoteStates = {};
       bgMusic.stop();
       gameState = 'lobby';
       syncMyPresence(true);
@@ -8202,6 +8426,8 @@
       document.getElementById('gameOverScreen').classList.add('hidden');
       document.getElementById('hudLayer').classList.remove('hidden');
       document.body.classList.add('in-game');
+      clearMatchOverTimers();
+      mpState.remoteStates = {};
       mpState.takeoverByPlayer = {};
       mpState.lastSlotSig = '';
       if (mpState.isHost) { mpState.lastPlayerSeen = {}; const n = Date.now(); for (const p of mpState.players) mpState.lastPlayerSeen[p.id] = n; }
@@ -8307,8 +8533,7 @@
     document.getElementById('resumeBtn').onclick = togglePause;
     document.getElementById('pauseBtn').onclick = togglePause;
     document.getElementById('pauseLobbyBtn').onclick = returnToLobby;
-    document.getElementById('goLobbyBtn').onclick = returnToLobby;
-    document.getElementById('restartBtn').onclick = () => { if (allDeadLobbyTimer) { clearTimeout(allDeadLobbyTimer); allDeadLobbyTimer = null; } document.getElementById('gameOverScreen').classList.add('hidden'); document.body.classList.add('in-game'); initGame(); gameState = 'playing'; lastTime = performance.now(); bgMusic.start(); };
+    // Regreso automático al lobby tras 10s en pantalla de puntajes (sin botones preguntando)
     document.getElementById('vkYesBtn').onclick = () => castKickVote('yes');
     document.getElementById('vkNoBtn').onclick = () => castKickVote('no');
     document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; bgMusic.syncVolume(); };
