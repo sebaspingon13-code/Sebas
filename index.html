@@ -1146,6 +1146,7 @@
           <button class="small-btn" id="openAchBtn">🏆 Logros</button>
           <button class="small-btn" id="openZedBtn">🧟 Zombis</button>
           <button class="small-btn" id="lobbyMusicBtn">🎵 Música: ON</button>
+          <button class="small-btn" id="lobbyNextMusicBtn" title="Elegir canción aleatoria para la partida">🔀 Cambiar música</button>
           <button class="small-btn" id="lobbyFsBtn">⛶ Pantalla completa</button>
           <label class="vol-control" title="Volumen del juego">🔊 <input type="range" id="lobbyVolSlider" min="0" max="250" step="5" value="140"><span id="lobbyVolVal">140%</span></label>
         </div>
@@ -1434,6 +1435,7 @@
         <button class="cta-btn" id="resumeBtn">CONTINUAR</button>
         <button class="cta-btn secondary" id="pauseInviteBtn" style="background:#0e7490;border-color:#22d3ee;">👥 INVITAR AMIGOS</button>
         <button class="cta-btn secondary" id="pauseMusicBtn">🎵 MÚSICA: ON</button>
+        <button class="cta-btn secondary" id="pauseNextMusicBtn">🔀 CAMBIAR MÚSICA</button>
         <button class="cta-btn secondary" id="pauseFsBtn">⛶ PANTALLA COMPLETA</button>
         <button class="cta-btn secondary" id="editControlsBtn">🎛️ EDITAR CONTROLES</button>
         <button class="cta-btn secondary" id="pauseLobbyBtn">VOLVER AL LOBBY</button>
@@ -2934,7 +2936,8 @@
       folder: '',           // Raíz del repositorio (junto a index.html)
       tracks: [
         'musica1.ogg',
-        'musica2.ogg'
+        'musica2.ogg',
+        'musica3.ogg'
       ],
       volume: 0.35,         // Volumen de la música de fondo (0.0 a 1.0)
       shuffle: true         // true = orden aleatorio, false = en orden
@@ -2947,6 +2950,7 @@
         this.audio = new Audio();
         this.audio.preload = 'auto';
         this.idx = 0;
+        this.loadedSrc = '';
         this.started = false;
         this.failed = new Set();
         this.queue = [];
@@ -2962,6 +2966,7 @@
         const list = (this.cfg.tracks || []).map(t => (t.startsWith('http') ? t : (this.cfg.folder || '') + t));
         this.queue = this.cfg.shuffle ? list.slice().sort(() => Math.random() - 0.5) : list;
         this.idx = 0;
+        this.loadedSrc = '';
         this.failed.clear();
       }
       syncVolume() {
@@ -2973,7 +2978,11 @@
         if (!this.enabled || !this.queue.length || this.failed.size >= this.queue.length) return;
         this.started = true;
         this.syncVolume();
-        if (!this.audio.src) this.audio.src = this.queue[this.idx];
+        const want = this.queue[this.idx];
+        if (this.loadedSrc !== want) {
+          this.audio.src = want;
+          this.loadedSrc = want;
+        }
         this.audio.play().catch(() => {});
       }
       stop() {
@@ -2986,11 +2995,43 @@
         for (let i = 0; i < this.queue.length; i++) {
           this.idx = (this.idx + 1) % this.queue.length;
           if (!this.failed.has(this.queue[this.idx])) {
-            this.audio.src = this.queue[this.idx];
+            const want = this.queue[this.idx];
+            this.audio.src = want;
+            this.loadedSrc = want;
             this.syncVolume();
             if (this.enabled) this.audio.play().catch(() => {});
             return;
           }
+        }
+      }
+      randomTrack() {
+        if (!this.queue.length) return;
+        if (this.failed.size >= this.queue.length) this.failed.clear();
+        const avail = [];
+        for (let i = 0; i < this.queue.length; i++) {
+          if (!this.failed.has(this.queue[i]) && i !== this.idx) avail.push(i);
+        }
+        const pool = avail.length ? avail : this.queue.map((_, i) => i).filter(i => !this.failed.has(this.queue[i]));
+        if (!pool.length) return;
+        this.idx = pool[Math.floor(Math.random() * pool.length)];
+        const want = this.queue[this.idx];
+        const label = want.split('/').pop();
+        if (gameState === 'playing' || gameState === 'paused') {
+          if (!this.enabled) {
+            this.enabled = true;
+            localStorage.setItem('nxs_music_on', '1');
+            this.updateUI();
+          }
+          this.started = true;
+          this.audio.src = want;
+          this.loadedSrc = want;
+          this.syncVolume();
+          this.audio.play().catch(() => {});
+          showToast('🔀 Sonando: ' + label);
+        } else {
+          // En el menú solo cambia la canción que empezará al entrar a partida (sin sonar en el menú)
+          this.loadedSrc = '';
+          showToast('🔀 Canción elegida para partida: ' + label);
         }
       }
       toggle() {
@@ -7720,6 +7761,7 @@
     document.getElementById('vkNoBtn').onclick = () => castKickVote('no');
     document.getElementById('muteBtn').onclick = (e) => { sfx.init(); e.target.textContent = sfx.toggleMute() ? '🔇 SILENCIO' : '🔊 SONIDO'; bgMusic.syncVolume(); };
     ['lobbyMusicBtn', 'pauseMusicBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.onclick = () => { sfx.init(); bgMusic.toggle(); }; });
+    ['lobbyNextMusicBtn', 'pauseNextMusicBtn'].forEach(id => { const el = document.getElementById(id); if (el) el.onclick = () => { sfx.init(); bgMusic.randomTrack(); }; });
     bgMusic.updateUI();
     function syncVolumeUI(pct) {
       const p = Math.max(0, Math.min(250, Math.round(pct)));
