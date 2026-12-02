@@ -412,7 +412,7 @@
     .fr-av { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#0ea5e9); display:flex; align-items:center; justify-content:center; overflow:hidden; font-weight:700; color:#fff; flex-shrink:0; }
     .fr-info { flex:1; min-width:0; display:flex; flex-direction:column; }
     .fr-info b { font-family:'Chakra Petch',sans-serif; font-size:13px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .fr-info small { font-size:10.5px; color:#94a3b8; }
+    .fr-info small { font-size:12px; color:#fbbf24; font-weight:600; }
     .fr-btns { display:flex; gap:5px; }
     .fr-btns .small-btn { padding:4px 8px; font-size:11px; }
     .fr-btns .small-btn:disabled { opacity:.4; cursor:not-allowed; }
@@ -563,6 +563,7 @@
           </div>
         </div>
         <div class="acc-actions">
+          <span class="db-pill online" id="lobbyIdPill" style="display:none;cursor:pointer;" title="Toca para copiar tu ID"></span>
           <span class="db-pill local" id="dbStatusPill">MODO LOCAL</span>
           <button class="small-btn google" id="openGmailModalBtn">G Iniciar sesión Gmail</button>
           <button class="small-btn" id="openFriendsBtn" style="display:none;">👥 Amigos <span id="friendsBadge"></span></button>
@@ -683,7 +684,7 @@
   <!-- APODO -->
   <div class="overlay-screen hidden" id="nickModal">
     <div class="lobby-card" style="max-width:400px;text-align:center;">
-      <div class="lobby-title" style="font-size:22px;margin-bottom:6px;">TU APODO</div>
+      <div class="lobby-title" style="font-size:22px;margin-bottom:6px;">MI PERFIL</div>
       <p id="nickHint" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Es tu nombre en las partidas. Se guarda en tu cuenta de Google.</p>
       <div style="display:flex;justify-content:center;margin-bottom:10px;"><div class="acc-avatar" id="nickAvatar" style="width:64px;height:64px;font-size:26px;">S</div></div>
       <div id="nickIdLine" style="font-family:'Chakra Petch';color:#fbbf24;font-size:13px;margin-bottom:10px;"></div>
@@ -691,6 +692,7 @@
       <div class="modal-actions">
         <button class="cta-btn" id="nickSaveBtn" style="padding:9px 20px;font-size:13px;">GUARDAR</button>
         <button class="cta-btn secondary" id="nickCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button>
+        <button class="cta-btn secondary" id="nickLogoutBtn" style="padding:9px 18px;font-size:13px;background:#7f1d1d;">CERRAR SESIÓN</button>
       </div>
     </div>
   </div>
@@ -926,14 +928,17 @@
       const foto = authUser ? userProfile.foto : '';
       document.getElementById('lobbyAvatar').innerHTML = avatarHTML(foto, userProfile.tag);
       document.getElementById('lobbyUserName').textContent = userProfile.tag;
-      document.getElementById('lobbyUserMail').textContent = authUser ? ((userProfile.numero ? 'ID ' + userProfile.numero + ' · ' : '') + userProfile.email) : 'Sin cuenta Google vinculada';
+      document.getElementById('lobbyUserMail').textContent = authUser ? userProfile.email : 'Sin cuenta Google vinculada';
+      const idPill = document.getElementById('lobbyIdPill');
+      idPill.style.display = authUser ? 'inline-block' : 'none';
+      idPill.textContent = userProfile.numero ? 'ID ' + userProfile.numero : 'ID …';
       document.getElementById('hudAvatar').innerHTML = avatarHTML(foto, userProfile.tag);
       document.getElementById('hudPlayerTag').textContent = userProfile.tag;
       document.getElementById('hudPlayerMail').textContent = authUser ? userProfile.email : 'Modo local';
     }
     function updateAuthUI() {
       const b = document.getElementById('openGmailModalBtn');
-      b.textContent = authUser ? '✔ Cuenta Google' : 'G Iniciar sesión Google';
+      b.textContent = authUser ? '👤 Mi perfil' : 'G Iniciar sesión Google';
       document.getElementById('logoutBtn').style.display = authUser ? 'block' : 'none';
       document.getElementById('oauthGoogleBtn').style.display = authUser ? 'none' : 'block';
       document.getElementById('openFriendsBtn').style.display = authUser ? 'inline-block' : 'none';
@@ -945,29 +950,37 @@
 
     /* ---------------- Supabase + Google ---------------- */
     let cloudWarned = false;
-    async function saveCloud() {
+    async function ensureNumero(force) {
       if (!authUser || !supabaseClient) return;
+      if (userProfile.numero && !force) return;
       try {
-        const { error } = await supabaseClient.from('perfiles').upsert({
-          id: authUser.id, tag: userProfile.tag, email: userProfile.email, apariencia: userProfile.look,
-          logros: userProfile.ach, estadisticas: userProfile.stats, foto_url: userProfile.foto || null, apodo_elegido: !!userProfile.apodoOk,
-          ultimo_acceso: new Date().toISOString()
-        });
+        const r = await supabaseClient.rpc('asegurar_numero');
+        if (r.error) { console.warn('asegurar_numero', r.error); showToast('⚠ No se pudo obtener tu ID: ' + (r.error.message || r.error.code)); }
+        else if (r.data) { userProfile.numero = Number(r.data); saveProfile(); }
+      } catch (e) { console.warn(e); }
+    }
+    async function saveCloud() {
+      if (!authUser || !supabaseClient) return false;
+      const base = { id: authUser.id, tag: userProfile.tag, email: userProfile.email, apariencia: userProfile.look,
+        logros: userProfile.ach, estadisticas: userProfile.stats, ultimo_acceso: new Date().toISOString() };
+      const full = Object.assign({}, base, { foto_url: userProfile.foto || null, apodo_elegido: !!userProfile.apodoOk });
+      try {
+        let { error } = await supabaseClient.from('perfiles').upsert(full);
+        if (error) { console.warn('saveCloud completo', error); ({ error } = await supabaseClient.from('perfiles').upsert(base)); }
         if (error) {
           console.warn('saveCloud', error);
-          if (!cloudWarned) { cloudWarned = true; showToast('⚠ No se pudo guardar en la nube (¿ejecutaste el SQL nuevo?)'); }
-          return;
+          if (!cloudWarned) { cloudWarned = true; showToast('⚠ No se pudo guardar en la nube: ' + (error.message || error.code)); }
+          return false;
         }
-        if (!userProfile.numero) {
-          const r = await supabaseClient.rpc('asegurar_numero');
-          if (!r.error && r.data) { userProfile.numero = Number(r.data); saveProfile(); }
-        }
-      } catch (e) { console.warn(e); }
+      } catch (e) { console.warn(e); return false; }
+      await ensureNumero();
+      return true;
     }
     function upsertPlayerDB() { return saveCloud(); }
     async function loadCloud() {
       try {
-        const { data } = await supabaseClient.from('perfiles').select('*').eq('id', authUser.id).maybeSingle();
+        const { data, error } = await supabaseClient.from('perfiles').select('*').eq('id', authUser.id).maybeSingle();
+        if (error) { console.warn('loadCloud', error); showToast('⚠ No se pudo leer tu perfil: ' + (error.message || error.code)); }
         if (data) {
           if (data.tag) userProfile.tag = data.tag;
           if (data.numero) userProfile.numero = Number(data.numero);
@@ -997,7 +1010,14 @@
       saveProfile();
       startInbox(); loadFriends();
       showToast('✔ Sesión iniciada: ' + userProfile.tag);
-      if (!userProfile.apodoOk) openNickModal(true);
+      if (!userProfile.apodoOk) {
+        // Solo la primera vez: se marca como visto al abrirlo (aunque lo cierren sin guardar)
+        let seen = {}; try { seen = JSON.parse(localStorage.getItem('nxs_nick_seen') || '{}'); } catch (e) {}
+        const first = !seen[user.id];
+        seen[user.id] = 1; try { localStorage.setItem('nxs_nick_seen', JSON.stringify(seen)); } catch (e) {}
+        userProfile.apodoOk = true; saveCloud();
+        if (first) openNickModal(true);
+      }
     }
     async function logout() {
       if (mpState.inRoom) { try { await leaveRoom(); await new Promise(r => setTimeout(r, 450)); } catch (e) {} }
@@ -3187,6 +3207,7 @@
 
     // Gmail & DB Modals
     document.getElementById('openGmailModalBtn').onclick = () => {
+      if (authUser) { openNickModal(false); return; }
       document.getElementById('quickTagInput').value = userProfile.tag;
       document.getElementById('quickEmailInput').value = userProfile.email;
       document.getElementById('gmailModal').classList.remove('hidden');
@@ -3269,16 +3290,28 @@
     const $id = id => document.getElementById(id);
 
     /* ---- Apodo ---- */
+    function renderNickId() {
+      $id('nickIdLine').innerHTML = userProfile.numero
+        ? `<div class="myid-box">TU ID <b>${esc(userProfile.numero)}</b><button class="small-btn" onclick="copyMyId()">Copiar</button></div>`
+        : `<div class="myid-box">TU ID <b>…</b><button class="small-btn" onclick="retryNumero()">Reintentar</button></div>`;
+    }
+    window.copyMyId = function () {
+      if (!userProfile.numero) { retryNumero(); return; }
+      try { navigator.clipboard.writeText(String(userProfile.numero)); showToast('ID copiado: ' + userProfile.numero); } catch (e) { showToast('Tu ID es ' + userProfile.numero); }
+    };
+    window.retryNumero = async function () { await ensureNumero(true); renderNickId(); renderFriends(); if (userProfile.numero) showToast('Tu ID es ' + userProfile.numero); };
     function openNickModal(first) {
       if (!authUser) return;
       $id('nickInput').value = userProfile.tag;
       $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
-      $id('nickIdLine').textContent = userProfile.numero ? 'Tu ID: ' + userProfile.numero : '';
+      renderNickId(); if (!userProfile.numero) ensureNumero(true).then(renderNickId);
       $id('nickHint').textContent = first ? '¡Bienvenido! Elige tu apodo. Se guardará en tu cuenta y lo verás siempre que entres.' : 'Es tu nombre en las partidas. Se guarda en tu cuenta de Google.';
       $id('nickModal').classList.remove('hidden');
     }
     $id('accProfileBox').onclick = () => { if (authUser) openNickModal(false); };
     $id('nickCloseBtn').onclick = () => $id('nickModal').classList.add('hidden');
+    $id('nickLogoutBtn').onclick = () => { $id('nickModal').classList.add('hidden'); logout(); };
+    $id('lobbyIdPill').onclick = () => window.copyMyId();
     $id('nickSaveBtn').onclick = async () => {
       const v = $id('nickInput').value.trim();
       if (!/^[\p{L}\p{N}_ .\-]{3,16}$/u.test(v)) { showToast('El apodo debe tener 3-16 letras, números, espacio, _ . o -'); return; }
@@ -3333,7 +3366,7 @@
       const sent = social.list.filter(f => f.estado === 'pendiente' && !f.entrante);
       const ok = social.list.filter(f => f.estado === 'aceptado');
       $id('friendsBadge').textContent = incoming.length ? '(' + incoming.length + ')' : '';
-      $id('friendMyId').textContent = userProfile.numero || '—';
+      $id('friendMyId').textContent = userProfile.numero || '…';
       $id('friendRequests').innerHTML = (incoming.length ? incoming.map(f => frRow(f,
         `<button class="small-btn" style="background:#15803d;border-color:#22c55e;" onclick="answerFriend('${esc(f.uid)}',true)">✔</button><button class="small-btn" style="background:#7f1d1d;border-color:#ef4444;" onclick="answerFriend('${esc(f.uid)}',false)">✕</button>`)).join('') : '<div class="fr-empty">Sin solicitudes pendientes.</div>')
         + sent.map(f => frRow(f, `<small style="color:#94a3b8;align-self:center;">Enviada</small><button class="small-btn" onclick="removeFriend('${esc(f.uid)}')">Cancelar</button>`)).join('');
@@ -3346,7 +3379,7 @@
     function openFriendsModal() {
       if (!authUser) { showToast('🔒 Inicia sesión con Google para usar amigos'); return; }
       $id('friendSearchResult').innerHTML = ''; $id('friendSearchInput').value = '';
-      renderFriends(); loadFriends();
+      renderFriends(); loadFriends(); if (!userProfile.numero) ensureNumero(true).then(renderFriends);
       $id('friendsModal').classList.remove('hidden');
     }
     $id('openFriendsBtn').onclick = openFriendsModal;
@@ -3370,7 +3403,7 @@
       if (f.uid === authUser.id) btn = '<small style="color:#94a3b8;align-self:center;">Eres tú</small>';
       else if (social.list.find(x => x.uid === f.uid && x.estado === 'aceptado')) btn = '<small style="color:#4ade80;align-self:center;">Ya son amigos</small>';
       else btn = `<button class="small-btn" style="background:#1d4ed8;border-color:#3b82f6;" onclick="addFriend(${Number(f.numero)})">➕ Agregar</button>`;
-      box.innerHTML = frRow(f, btn);
+      box.innerHTML = `<div class="fr-row" style="border:1px solid rgba(56,189,248,.45);"><div class="fr-av" style="width:52px;height:52px;font-size:20px;">${avatarHTML(f.foto_url, f.tag)}</div><div class="fr-info"><b style="font-size:15px;">${esc(f.tag)}</b><small style="font-size:14px;">ID ${esc(f.numero)}</small></div><div class="fr-btns">${btn}</div></div>`;
     };
     $id('friendSearchInput').onkeydown = e => { if (e.key === 'Enter') $id('friendSearchBtn').onclick(); e.stopPropagation(); };
     $id('nickInput').onkeydown = e => { if (e.key === 'Enter') $id('nickSaveBtn').onclick(); e.stopPropagation(); };
