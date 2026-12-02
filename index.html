@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>NXS viruz zombie</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -524,6 +524,24 @@
       .mobile-device .wave-panel { padding: 4px 6px; }
     }
 
+    /* En móviles, evita jugar en vertical: muestra una pantalla de giro si el navegador
+       no puede bloquear la orientación horizontal automáticamente. */
+    #rotateScreen { display: none; }
+    @media (orientation: portrait) {
+      .mobile-device.mobile-playing #rotateScreen {
+        position: fixed; inset: 0; z-index: 10000; display: flex;
+        align-items: center; justify-content: center; padding: 28px;
+        background: radial-gradient(circle at center, #172554 0%, #070b16 72%);
+        color: #f8fafc; text-align: center;
+      }
+      .mobile-device.mobile-playing #mobileControls { visibility: hidden; }
+    }
+    .rotate-card { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .rotate-icon { font-size: 54px; line-height: 1; animation: rotatePhone 1.8s ease-in-out infinite; }
+    .rotate-title { font: 700 25px 'Chakra Petch', sans-serif; letter-spacing: .06em; }
+    .rotate-copy { color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+    @keyframes rotatePhone { 0%, 20% { transform: rotate(0deg); } 70%, 100% { transform: rotate(90deg); } }
+
   </style>
 </head>
 <body>
@@ -634,6 +652,13 @@
       <button type="button" class="touch-action" id="touchSlot">⇄<small>CAMBIAR</small></button>
       <button type="button" class="touch-action" id="touchDrop">G<small>SOLTAR</small></button>
       <button type="button" class="touch-action" id="touchLight">F<small>LINTERNA</small></button>
+    </div>
+  </div>
+  <div id="rotateScreen" role="status" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">📱</div>
+      <div class="rotate-title">GIRA TU TELÉFONO</div>
+      <div class="rotate-copy">NXS Viruz Zombie se juega en horizontal. Gira tu celular para ver todos los controles y jugar correctamente.</div>
     </div>
   </div>
 
@@ -943,6 +968,36 @@
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) <= 1024);
     const IS_MOBILE_TOUCH = !!(mobileAgent && (mobilePointer || navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
     if (IS_MOBILE_TOUCH) document.body.classList.add('mobile-device');
+
+    // Intenta bloquear el móvil en horizontal. Los navegadores que no permiten
+    // Orientation Lock (por ejemplo, algunos iPhone/Safari) usarán el aviso de giro.
+    function requestLandscapeOrientation(enterFullscreen = false) {
+      if (!IS_MOBILE_TOUCH) return;
+      const lockLandscape = () => {
+        try {
+          if (screen.orientation && typeof screen.orientation.lock === 'function') {
+            const lockRequest = screen.orientation.lock('landscape');
+            if (lockRequest && typeof lockRequest.catch === 'function') lockRequest.catch(() => {});
+          }
+        } catch (_) { /* El dispositivo deberá girarse manualmente. */ }
+      };
+
+      if (enterFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+        try {
+          const fullscreenRequest = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+          if (fullscreenRequest && typeof fullscreenRequest.then === 'function') {
+            fullscreenRequest.then(lockLandscape).catch(() => {});
+          }
+        } catch (_) { /* No todos los navegadores permiten pantalla completa. */ }
+      }
+      // Primera tentativa directa dentro del gesto del usuario; se repite tras fullscreen.
+      lockLandscape();
+    }
+
+    if (IS_MOBILE_TOUCH) {
+      document.addEventListener('pointerdown', () => requestLandscapeOrientation(false), { once: true, capture: true });
+    }
+
     const touchMove = { x: 0, y: 0 };
     const touchAim = { active: false, angle: 0 };
     let touchInteractHeld = false;
@@ -3284,10 +3339,13 @@
      * INPUTS, LOBBY & MODALS
      *************************************************************************/
     function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
-    window.addEventListener('resize', resize); resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', () => setTimeout(resize, 80));
+    resize();
 
     function syncMobileControls() {
       const controls = document.getElementById('mobileControls');
+      document.body.classList.toggle('mobile-playing', IS_MOBILE_TOUCH && gameState === 'playing');
       if (!controls) return;
       controls.classList.toggle('visible', IS_MOBILE_TOUCH && gameState === 'playing');
     }
@@ -3517,6 +3575,7 @@
       inp.value = '';
     };
     document.getElementById('deployBtn').onclick = () => {
+      requestLandscapeOrientation(true);
       if (gameMode === 'multiplayer' && mpState.inRoom && mpState.isHost) {
         hostStartGame();
       }
