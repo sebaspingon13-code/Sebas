@@ -402,6 +402,26 @@
     #flashHint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:11; font-family:'Chakra Petch'; font-size:12px; color:#fde68a; background:rgba(10,13,19,.8); padding:4px 12px; border-radius:8px; display:none; pointer-events:none; }
     .bot-row { animation: popIn .25s ease-out; }
     @keyframes popIn { from { transform: scale(.92); opacity:.4; } to { transform:none; opacity:1; } }
+
+    /* --- Perfil, foto y amigos --- */
+    .acc-avatar, .avatar-mini { overflow: hidden; flex-shrink: 0; }
+    .pl-av { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,#2563eb,#0ea5e9); display:inline-flex; align-items:center; justify-content:center; overflow:hidden; font-size:11px; font-weight:700; color:#fff; flex-shrink:0; }
+    .acc-profile.clickable { cursor: pointer; }
+    .acc-profile.clickable:hover .acc-info-name { text-decoration: underline; }
+    .fr-row { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,0.05); padding:6px 8px; border-radius:8px; margin-bottom:5px; }
+    .fr-av { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#2563eb,#0ea5e9); display:flex; align-items:center; justify-content:center; overflow:hidden; font-weight:700; color:#fff; flex-shrink:0; }
+    .fr-info { flex:1; min-width:0; display:flex; flex-direction:column; }
+    .fr-info b { font-family:'Chakra Petch',sans-serif; font-size:13px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fr-info small { font-size:10.5px; color:#94a3b8; }
+    .fr-btns { display:flex; gap:5px; }
+    .fr-btns .small-btn { padding:4px 8px; font-size:11px; }
+    .fr-btns .small-btn:disabled { opacity:.4; cursor:not-allowed; }
+    .fr-list { max-height:190px; overflow-y:auto; margin-bottom:6px; }
+    .fr-empty { font-size:11px; color:#64748b; padding:4px 2px; }
+    .myid-box { display:flex; align-items:center; justify-content:center; gap:10px; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.4); border-radius:10px; padding:8px; margin-bottom:12px; font-family:'Chakra Petch',sans-serif; }
+    .myid-box b { font-size:22px; color:#fbbf24; letter-spacing:1px; }
+    #inviteBanner { position:fixed; top:64px; left:50%; transform:translate(-50%,-160px); z-index:98; background:rgba(15,23,42,.98); border:1px solid #fbbf24; box-shadow:0 0 22px rgba(251,191,36,.45); color:#fff; font-family:'Chakra Petch',sans-serif; font-size:13px; padding:10px 14px; border-radius:12px; display:flex; align-items:center; gap:10px; transition:transform .35s cubic-bezier(.2,1.4,.4,1); max-width:92vw; }
+    #inviteBanner.show { transform:translate(-50%,0); }
   </style>
 </head>
 <body>
@@ -535,7 +555,7 @@
     <div class="lobby-card">
       <!-- Account Bar -->
       <div class="account-bar">
-        <div class="acc-profile">
+        <div class="acc-profile" id="accProfileBox">
           <div class="acc-avatar" id="lobbyAvatar">S</div>
           <div>
             <div class="acc-info-name" id="lobbyUserName">SOBREVIVIENTE</div>
@@ -545,6 +565,7 @@
         <div class="acc-actions">
           <span class="db-pill local" id="dbStatusPill">MODO LOCAL</span>
           <button class="small-btn google" id="openGmailModalBtn">G Iniciar sesión Gmail</button>
+          <button class="small-btn" id="openFriendsBtn" style="display:none;">👥 Amigos <span id="friendsBadge"></span></button>
           <button class="small-btn" id="openCustomBtn">🎨 Personaje</button>
           <button class="small-btn" id="openAchBtn">🏆 Logros</button>
         </div>
@@ -561,7 +582,7 @@
         </button>
         <button class="mode-btn" id="modeMultiBtn">
           <div class="mode-btn-title">🌐 MULTIPLAYER (HOST / UNIRSE)</div>
-          <div class="mode-btn-desc">Crea o únete a salas cooperativas online (Supabase Realtime + prueba local en 2 pestañas).</div>
+          <div class="mode-btn-desc">Salas cooperativas online con amigos. Requiere cuenta de Google vinculada.</div>
         </button>
       </div>
 
@@ -594,7 +615,7 @@
             <span style="font-family:'Chakra Petch';font-weight:700;font-size:15px;color:#38bdf8;" id="wrRoomTitle">SALA NXS</span>
             <span style="font-family:'Chakra Petch';font-size:12px;color:#fbbf24;margin-left:8px;" id="wrRoomCode">CÓDIGO: NXS-0000</span>
           </div>
-          <span><button class="small-btn" id="closeRoomBtn" style="background:#7f1d1d;border-color:#ef4444;display:none;">⛔ ELIMINAR SALA</button> <button class="small-btn" id="leaveRoomBtn" style="background:#991b1b;">SALIR</button></span>
+          <span><button class="small-btn" id="inviteFriendsBtn" style="background:#0e7490;border-color:#22d3ee;">👥 INVITAR AMIGOS</button> <button class="small-btn" id="closeRoomBtn" style="background:#7f1d1d;border-color:#ef4444;display:none;">⛔ ELIMINAR SALA</button> <button class="small-btn" id="leaveRoomBtn" style="background:#991b1b;">SALIR</button></span>
         </div>
         <div class="wr-players" id="wrPlayersList"></div>
         <div class="wr-chat-log" id="wrChatLog"></div>
@@ -646,15 +667,53 @@
       <p style="font-size:12px;color:#94a3b8;text-align:center;margin-bottom:14px;">Identifícate en partida y en salas Multiplayer.</p>
       <button class="small-btn google" id="oauthGoogleBtn" style="width:100%;padding:10px;font-size:13px;margin-bottom:12px;">G Continuar con Google</button>
       <button class="small-btn" id="logoutBtn" style="width:100%;display:none;margin-bottom:12px;background:#7f1d1d;">Cerrar sesión de Google</button>
-      <div class="section-lbl">O INGRESO RÁPIDO CON GMAIL</div>
-      <input type="text" id="quickTagInput" class="field-input" placeholder="Tu Nombre / Tag (ej. NXS_Kev)" />
-      <input type="email" id="quickEmailInput" class="field-input" placeholder="tucorreo@gmail.com" />
+      <div id="quickSection">
+        <div class="section-lbl">NOMBRE PARA JUGAR EN LOCAL (SIN CUENTA)</div>
+        <p style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Sin cuenta de Google solo puedes jugar en modo SOLO. El multijugador requiere iniciar sesión.</p>
+        <input type="text" id="quickTagInput" class="field-input" placeholder="Tu nombre (ej. NXS_Kev)" maxlength="16" />
+        <input type="hidden" id="quickEmailInput" />
+      </div>
       <div class="modal-actions">
         <button class="cta-btn" id="saveQuickGmailBtn" style="padding:9px 20px;font-size:13px;">GUARDAR CUENTA</button>
         <button class="cta-btn secondary" id="closeGmailModalBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button>
       </div>
     </div>
   </div>
+
+  <!-- APODO -->
+  <div class="overlay-screen hidden" id="nickModal">
+    <div class="lobby-card" style="max-width:400px;text-align:center;">
+      <div class="lobby-title" style="font-size:22px;margin-bottom:6px;">TU APODO</div>
+      <p id="nickHint" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Es tu nombre en las partidas. Se guarda en tu cuenta de Google.</p>
+      <div style="display:flex;justify-content:center;margin-bottom:10px;"><div class="acc-avatar" id="nickAvatar" style="width:64px;height:64px;font-size:26px;">S</div></div>
+      <div id="nickIdLine" style="font-family:'Chakra Petch';color:#fbbf24;font-size:13px;margin-bottom:10px;"></div>
+      <input type="text" id="nickInput" class="field-input" maxlength="16" placeholder="Apodo (3 a 16 caracteres)" />
+      <div class="modal-actions">
+        <button class="cta-btn" id="nickSaveBtn" style="padding:9px 20px;font-size:13px;">GUARDAR</button>
+        <button class="cta-btn secondary" id="nickCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AMIGOS -->
+  <div class="overlay-screen hidden" id="friendsModal">
+    <div class="lobby-card" style="max-width:520px;">
+      <div class="lobby-title" style="font-size:22px;margin-bottom:8px;">👥 AMIGOS</div>
+      <div class="myid-box">TU ID <b id="friendMyId">—</b><button class="small-btn" id="copyMyIdBtn">Copiar</button></div>
+      <div class="section-lbl">BUSCAR JUGADOR POR ID</div>
+      <div style="display:flex;gap:6px;">
+        <input type="text" id="friendSearchInput" class="field-input" inputmode="numeric" style="margin-bottom:0;" placeholder="ID del jugador (ej. 1)" />
+        <button class="small-btn" id="friendSearchBtn" style="background:#1d4ed8;border-color:#3b82f6;">BUSCAR</button>
+      </div>
+      <div id="friendSearchResult" style="margin:8px 0;"></div>
+      <div class="section-lbl">SOLICITUDES RECIBIDAS</div>
+      <div class="fr-list" id="friendRequests"></div>
+      <div class="section-lbl">MIS AMIGOS <span id="friendInviteHint" style="color:#64748b;font-weight:400;"></span></div>
+      <div class="fr-list" id="friendList"></div>
+      <div class="modal-actions"><button class="cta-btn secondary" id="friendsCloseBtn" style="padding:9px 18px;font-size:13px;">CERRAR</button></div>
+    </div>
+  </div>
+  <div id="inviteBanner"></div>
 
   <!-- SUPABASE DB CONFIG MODAL -->
   <div class="overlay-screen hidden" id="dbModal">
@@ -756,7 +815,8 @@
     let userProfile = JSON.parse(localStorage.getItem('nxs_profile') || 'null') || {
       id: 'u_' + Math.random().toString(36).slice(2, 9),
       tag: 'SOBREVIVIENTE',
-      email: 'jugador@gmail.com'
+      email: 'jugador@gmail.com',
+      foto: '', numero: null
     };
     let supabaseClient = null;
     let isSupabaseOnline = false;
@@ -856,32 +916,53 @@
       document.getElementById('achGrid').innerHTML = ACHIEVEMENTS.map(a => `<div class="ach ${userProfile.ach.includes(a.id) ? 'done' : ''}"><span class="ic">${a.icon}</span><div><b>${a.name}</b><small>${a.desc}</small></div></div>`).join('');
     }
 
+    function avatarHTML(foto, tag) {
+      const ini = esc((tag || 'S')[0].toUpperCase());
+      if (!foto || !/^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i.test(foto)) return ini;
+      return `<img src="${esc(foto)}" data-i="${ini}" referrerpolicy="no-referrer" alt="" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.replaceWith(document.createTextNode(this.dataset.i))">`;
+    }
     function saveProfile() {
       localStorage.setItem('nxs_profile', JSON.stringify(userProfile));
-      const initial = (userProfile.tag || 'S')[0].toUpperCase();
-      document.getElementById('lobbyAvatar').textContent = initial;
+      const foto = authUser ? userProfile.foto : '';
+      document.getElementById('lobbyAvatar').innerHTML = avatarHTML(foto, userProfile.tag);
       document.getElementById('lobbyUserName').textContent = userProfile.tag;
-      document.getElementById('lobbyUserMail').textContent = authUser ? userProfile.email : 'Sin cuenta Google vinculada';
-      document.getElementById('hudAvatar').textContent = initial;
+      document.getElementById('lobbyUserMail').textContent = authUser ? ((userProfile.numero ? 'ID ' + userProfile.numero + ' · ' : '') + userProfile.email) : 'Sin cuenta Google vinculada';
+      document.getElementById('hudAvatar').innerHTML = avatarHTML(foto, userProfile.tag);
       document.getElementById('hudPlayerTag').textContent = userProfile.tag;
-      document.getElementById('hudPlayerMail').textContent = userProfile.email;
+      document.getElementById('hudPlayerMail').textContent = authUser ? userProfile.email : 'Modo local';
     }
     function updateAuthUI() {
       const b = document.getElementById('openGmailModalBtn');
       b.textContent = authUser ? '✔ Cuenta Google' : 'G Iniciar sesión Google';
       document.getElementById('logoutBtn').style.display = authUser ? 'block' : 'none';
       document.getElementById('oauthGoogleBtn').style.display = authUser ? 'none' : 'block';
+      document.getElementById('openFriendsBtn').style.display = authUser ? 'inline-block' : 'none';
+      document.getElementById('quickSection').style.display = authUser ? 'none' : 'block';
+      document.getElementById('saveQuickGmailBtn').style.display = authUser ? 'none' : 'inline-block';
+      document.getElementById('accProfileBox').classList.toggle('clickable', !!authUser);
+      document.getElementById('accProfileBox').title = authUser ? 'Cambiar apodo' : '';
     }
 
     /* ---------------- Supabase + Google ---------------- */
+    let cloudWarned = false;
     async function saveCloud() {
       if (!authUser || !supabaseClient) return;
       try {
-        await supabaseClient.from('perfiles').upsert({
+        const { error } = await supabaseClient.from('perfiles').upsert({
           id: authUser.id, tag: userProfile.tag, email: userProfile.email, apariencia: userProfile.look,
-          logros: userProfile.ach, estadisticas: userProfile.stats, ultimo_acceso: new Date().toISOString()
+          logros: userProfile.ach, estadisticas: userProfile.stats, foto_url: userProfile.foto || null, apodo_elegido: !!userProfile.apodoOk,
+          ultimo_acceso: new Date().toISOString()
         });
-      } catch (e) {}
+        if (error) {
+          console.warn('saveCloud', error);
+          if (!cloudWarned) { cloudWarned = true; showToast('⚠ No se pudo guardar en la nube (¿ejecutaste el SQL nuevo?)'); }
+          return;
+        }
+        if (!userProfile.numero) {
+          const r = await supabaseClient.rpc('asegurar_numero');
+          if (!r.error && r.data) { userProfile.numero = Number(r.data); saveProfile(); }
+        }
+      } catch (e) { console.warn(e); }
     }
     function upsertPlayerDB() { return saveCloud(); }
     async function loadCloud() {
@@ -889,24 +970,42 @@
         const { data } = await supabaseClient.from('perfiles').select('*').eq('id', authUser.id).maybeSingle();
         if (data) {
           if (data.tag) userProfile.tag = data.tag;
+          if (data.numero) userProfile.numero = Number(data.numero);
+          userProfile.apodoOk = !!data.apodo_elegido;
+          if (!userProfile.foto && data.foto_url) userProfile.foto = data.foto_url;
           if (data.apariencia && Object.keys(data.apariencia).length) userProfile.look = Object.assign(userProfile.look, data.apariencia);
           userProfile.ach = [...new Set([...(data.logros || []), ...userProfile.ach])];
           const st = data.estadisticas || {};
           for (const k in userProfile.stats) userProfile.stats[k] = Math.max(userProfile.stats[k] || 0, st[k] || 0);
+          return true;
         }
       } catch (e) {}
+      return false;
     }
     async function onLogin(user) {
       if (authUser && authUser.id === user.id) return;
       authUser = user; userProfile.id = user.id; userProfile.email = user.email || userProfile.email;
       const md = user.user_metadata || {};
-      userProfile.tag = md.full_name || md.name || userProfile.tag;
-      ensureProfile(); await loadCloud(); saveProfile(); await saveCloud(); updateAuthUI();
+      userProfile.foto = md.avatar_url || md.picture || '';
+      userProfile.numero = null; userProfile.apodoOk = false;
+      const googleName = String(md.full_name || md.name || '').slice(0, 16);
+      ensureProfile();
+      const found = await loadCloud();
+      if (!found && googleName) userProfile.tag = googleName; // sugerencia solo la primera vez
+      saveProfile(); updateAuthUI();
+      await saveCloud();
+      saveProfile();
+      startInbox(); loadFriends();
       showToast('✔ Sesión iniciada: ' + userProfile.tag);
+      if (!userProfile.apodoOk) openNickModal(true);
     }
     async function logout() {
+      if (mpState.inRoom) { try { await leaveRoom(); await new Promise(r => setTimeout(r, 450)); } catch (e) {} }
+      stopInbox();
       try { await supabaseClient.auth.signOut(); } catch (e) {}
-      authUser = null; userProfile.id = 'u_' + uid(); userProfile.email = 'jugador@gmail.com';
+      authUser = null; userProfile.id = 'u_' + uid(); userProfile.email = 'jugador@gmail.com'; userProfile.foto = ''; userProfile.numero = null; userProfile.apodoOk = false;
+      social.list = [];
+      document.getElementById('modeSoloBtn').onclick();
       saveProfile(); updateAuthUI(); showToast('Sesión cerrada');
     }
     async function initSupabase() {
@@ -947,7 +1046,7 @@
       if (mpState.localChannel) mpState.localChannel.postMessage(msg);
       if (mpState.sbChannel) mpState.sbChannel.send({ type: 'broadcast', event: 'mp', payload: msg });
     }
-    function selfInfo() { return { id: userProfile.id, tag: userProfile.tag, email: userProfile.email, google: !!authUser, isHost: mpState.isHost }; }
+    function selfInfo() { return { id: userProfile.id, tag: userProfile.tag, email: userProfile.email, google: !!authUser, isHost: mpState.isHost, numero: userProfile.numero || null, foto: userProfile.foto || '' }; }
     function broadcastRoom() {
       sendMpMessage({ type: 'room_sync', players: mpState.players, map: selectedMap, difficulty, fillBots: mpState.fillBots, roomName: mpState.roomName });
     }
@@ -1112,6 +1211,7 @@
 
     async function createHostRoom() {
       if (mpState.inRoom) return;
+      if (!authUser) { showToast('🔒 Inicia sesión con Google para hostear'); return; }
       const name = document.getElementById('hostRoomName').value.trim() || 'Sala NXS';
       const fillBots = document.getElementById('hostFillBots').checked;
       let code = 'NXS-' + Math.floor(1000 + Math.random() * 9000);
@@ -1139,6 +1239,7 @@
     window.joinRoom = async function (code, name = 'Sala Cooperativa', map = 'port') {
       code = (code || '').trim().toUpperCase();
       if (!code || mpState.inRoom) return;
+      if (!authUser) { showToast('🔒 Inicia sesión con Google para unirte'); return; }
       let info = JSON.parse(localStorage.getItem('nxs_local_rooms') || '[]').find(r => r.code === code && Date.now() - r.ts < 15000) || null;
       if (!info && isSupabaseOnline && supabaseClient) {
         try { const { data } = await supabaseClient.rpc('listar_salas'); const r = (data || []).find(x => x.codigo === code); if (r) info = { name: r.nombre, map: r.mapa, difficulty: r.dificultad }; } catch (e) {}
@@ -1221,7 +1322,7 @@
           if (mpState.isHost) btns += `<button class="mini-btn danger" onclick="hostKick('${esc(p.id)}')">⛔ Expulsar</button>`;
         }
         const role = (p.isHost || p.id === mpState.hostId) ? '<span style="color:#fbbf24;">HOST</span>' : '<span style="color:#38bdf8;">JUGADOR</span>';
-        return `<div class="wr-player"><span><b>${esc(p.tag)}</b> <small style="color:#94a3b8;">${p.google ? '✔ Google' : ''}</small></span><span>${role}${btns}</span></div>`;
+        return `<div class="wr-player"><span style="display:flex;align-items:center;gap:6px;"><span class="pl-av">${avatarHTML(p.foto, p.tag)}</span><b>${esc(p.tag)}</b> <small style="color:#94a3b8;">${p.numero ? '#' + esc(p.numero) : ''}</small></span><span>${role}${btns}</span></div>`;
       }).join('');
     }
     function renderWaitingRoom() {
@@ -3051,6 +3152,11 @@
       document.getElementById('deployBtn').disabled = false;
     };
     document.getElementById('modeMultiBtn').onclick = () => {
+      if (!authUser) {
+        showToast('🔒 Para jugar en multijugador debes iniciar sesión con Google');
+        document.getElementById('openGmailModalBtn').onclick();
+        return;
+      }
       gameMode = 'multiplayer';
       document.getElementById('modeMultiBtn').classList.add('selected');
       document.getElementById('modeSoloBtn').classList.remove('selected');
@@ -3143,7 +3249,7 @@
       $('custCloseBtn').onclick = () => $('customModal').classList.add('hidden');
       $('custSaveBtn').onclick = () => {
         userProfile.look = Object.assign({}, draft);
-        const n = $('custName').value.trim(); if (n) userProfile.tag = n.slice(0, 16);
+        const n = $('custName').value.trim(); if (n) { userProfile.tag = n.slice(0, 16); if (authUser) userProfile.apodoOk = true; }
         saveProfile(); saveCloud(); $('customModal').classList.add('hidden'); showToast('✔ Personaje guardado');
       };
       $('openAchBtn').onclick = () => { renderAchievements(); $('achModal').classList.remove('hidden'); };
@@ -3155,6 +3261,171 @@
       $('diffNormalBtn').onclick = () => setDiff('normal');
       $('diffMaxBtn').onclick = () => setDiff('max');
     })();
+
+    /*************************************************************************
+     * APODO, AMIGOS E INVITACIONES
+     *************************************************************************/
+    const social = { list: [], inbox: null, pendingInvite: null, inviteTimer: null };
+    const $id = id => document.getElementById(id);
+
+    /* ---- Apodo ---- */
+    function openNickModal(first) {
+      if (!authUser) return;
+      $id('nickInput').value = userProfile.tag;
+      $id('nickAvatar').innerHTML = avatarHTML(userProfile.foto, userProfile.tag);
+      $id('nickIdLine').textContent = userProfile.numero ? 'Tu ID: ' + userProfile.numero : '';
+      $id('nickHint').textContent = first ? '¡Bienvenido! Elige tu apodo. Se guardará en tu cuenta y lo verás siempre que entres.' : 'Es tu nombre en las partidas. Se guarda en tu cuenta de Google.';
+      $id('nickModal').classList.remove('hidden');
+    }
+    $id('accProfileBox').onclick = () => { if (authUser) openNickModal(false); };
+    $id('nickCloseBtn').onclick = () => $id('nickModal').classList.add('hidden');
+    $id('nickSaveBtn').onclick = async () => {
+      const v = $id('nickInput').value.trim();
+      if (!/^[\p{L}\p{N}_ .\-]{3,16}$/u.test(v)) { showToast('El apodo debe tener 3-16 letras, números, espacio, _ . o -'); return; }
+      userProfile.tag = v; userProfile.apodoOk = true; saveProfile(); await saveCloud();
+      $id('nickModal').classList.add('hidden'); showToast('✔ Apodo guardado: ' + v);
+    };
+
+    /* ---- Bandeja de entrada en tiempo real (invitaciones y avisos) ---- */
+    function startInbox() {
+      stopInbox();
+      if (!authUser || !supabaseClient) return;
+      social.inbox = supabaseClient.channel('nxs_inbox_' + authUser.id)
+        .on('broadcast', { event: 'invite' }, ({ payload }) => onInvite(payload))
+        .on('broadcast', { event: 'friends_changed' }, ({ payload }) => {
+          loadFriends();
+          if (payload && payload.fromTag) showToast('👥 ' + String(payload.fromTag).slice(0, 16) + ' actualizó tu lista de amigos');
+        })
+        .subscribe();
+    }
+    function stopInbox() {
+      if (social.inbox && supabaseClient) { try { supabaseClient.removeChannel(social.inbox); } catch (e) {} }
+      social.inbox = null;
+    }
+    function sendToInbox(uid, event, payload) {
+      return new Promise(resolve => {
+        if (!supabaseClient) return resolve(false);
+        const ch = supabaseClient.channel('nxs_inbox_' + uid);
+        const done = ok => { try { supabaseClient.removeChannel(ch); } catch (e) {} resolve(ok); };
+        const t = setTimeout(() => done(false), 6000);
+        ch.subscribe(st => {
+          if (st === 'SUBSCRIBED') {
+            ch.send({ type: 'broadcast', event, payload }).then(() => { clearTimeout(t); setTimeout(() => done(true), 400); }, () => { clearTimeout(t); done(false); });
+          } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); done(false); }
+        });
+      });
+    }
+
+    /* ---- Amigos ---- */
+    async function loadFriends() {
+      if (!authUser || !supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient.rpc('listar_amigos');
+        if (!error) social.list = data || [];
+      } catch (e) {}
+      renderFriends();
+    }
+    function frRow(f, btns) {
+      return `<div class="fr-row"><div class="fr-av">${avatarHTML(f.foto_url, f.tag)}</div><div class="fr-info"><b>${esc(f.tag)}</b><small>ID ${esc(f.numero)}</small></div><div class="fr-btns">${btns}</div></div>`;
+    }
+    function renderFriends() {
+      const incoming = social.list.filter(f => f.estado === 'pendiente' && f.entrante);
+      const sent = social.list.filter(f => f.estado === 'pendiente' && !f.entrante);
+      const ok = social.list.filter(f => f.estado === 'aceptado');
+      $id('friendsBadge').textContent = incoming.length ? '(' + incoming.length + ')' : '';
+      $id('friendMyId').textContent = userProfile.numero || '—';
+      $id('friendRequests').innerHTML = (incoming.length ? incoming.map(f => frRow(f,
+        `<button class="small-btn" style="background:#15803d;border-color:#22c55e;" onclick="answerFriend('${esc(f.uid)}',true)">✔</button><button class="small-btn" style="background:#7f1d1d;border-color:#ef4444;" onclick="answerFriend('${esc(f.uid)}',false)">✕</button>`)).join('') : '<div class="fr-empty">Sin solicitudes pendientes.</div>')
+        + sent.map(f => frRow(f, `<small style="color:#94a3b8;align-self:center;">Enviada</small><button class="small-btn" onclick="removeFriend('${esc(f.uid)}')">Cancelar</button>`)).join('');
+      const canInvite = !!mpState.inRoom;
+      $id('friendInviteHint').textContent = canInvite ? '' : '(crea una sala para invitar)';
+      $id('friendList').innerHTML = ok.length ? ok.map(f => frRow(f,
+        `<button class="small-btn" style="background:#0e7490;border-color:#22d3ee;" ${canInvite ? '' : 'disabled'} onclick="inviteFriend('${esc(f.uid)}')">📨 Invitar</button><button class="small-btn" onclick="removeFriend('${esc(f.uid)}')" title="Eliminar">🗑</button>`)).join('')
+        : '<div class="fr-empty">Aún no tienes amigos. Búscalos por su ID.</div>';
+    }
+    function openFriendsModal() {
+      if (!authUser) { showToast('🔒 Inicia sesión con Google para usar amigos'); return; }
+      $id('friendSearchResult').innerHTML = ''; $id('friendSearchInput').value = '';
+      renderFriends(); loadFriends();
+      $id('friendsModal').classList.remove('hidden');
+    }
+    $id('openFriendsBtn').onclick = openFriendsModal;
+    $id('inviteFriendsBtn').onclick = openFriendsModal;
+    $id('friendsCloseBtn').onclick = () => $id('friendsModal').classList.add('hidden');
+    $id('copyMyIdBtn').onclick = () => {
+      if (!userProfile.numero) return;
+      try { navigator.clipboard.writeText(String(userProfile.numero)); showToast('ID copiado: ' + userProfile.numero); } catch (e) { showToast('Tu ID es ' + userProfile.numero); }
+    };
+
+    $id('friendSearchBtn').onclick = async () => {
+      const n = parseInt($id('friendSearchInput').value.trim(), 10);
+      const box = $id('friendSearchResult');
+      if (!Number.isFinite(n) || n < 1) { box.innerHTML = '<div class="fr-empty">Escribe un ID numérico válido.</div>'; return; }
+      box.innerHTML = '<div class="fr-empty">Buscando...</div>';
+      const { data, error } = await supabaseClient.rpc('buscar_jugador', { p_numero: n });
+      if (error) { box.innerHTML = '<div class="fr-empty">Error al buscar (¿ejecutaste el SQL nuevo?).</div>'; return; }
+      const f = data && data[0];
+      if (!f) { box.innerHTML = '<div class="fr-empty">No existe ningún jugador con ese ID.</div>'; return; }
+      let btn;
+      if (f.uid === authUser.id) btn = '<small style="color:#94a3b8;align-self:center;">Eres tú</small>';
+      else if (social.list.find(x => x.uid === f.uid && x.estado === 'aceptado')) btn = '<small style="color:#4ade80;align-self:center;">Ya son amigos</small>';
+      else btn = `<button class="small-btn" style="background:#1d4ed8;border-color:#3b82f6;" onclick="addFriend(${Number(f.numero)})">➕ Agregar</button>`;
+      box.innerHTML = frRow(f, btn);
+    };
+    $id('friendSearchInput').onkeydown = e => { if (e.key === 'Enter') $id('friendSearchBtn').onclick(); e.stopPropagation(); };
+    $id('nickInput').onkeydown = e => { if (e.key === 'Enter') $id('nickSaveBtn').onclick(); e.stopPropagation(); };
+
+    window.addFriend = async function (numero) {
+      const { data, error } = await supabaseClient.rpc('enviar_solicitud', { p_numero: numero });
+      if (error) { showToast('No se pudo enviar la solicitud'); return; }
+      const msg = { enviada: '✔ Solicitud enviada', aceptada: '✔ ¡Ahora son amigos!', ya_enviada: 'Ya enviaste una solicitud', ya_amigos: 'Ya son amigos', tu_mismo: 'Ese eres tú', no_existe: 'No existe ese ID' }[data] || 'Listo';
+      showToast(msg);
+      await loadFriends();
+      $id('friendSearchResult').innerHTML = '';
+      if (data === 'enviada' || data === 'aceptada') {
+        const r = await supabaseClient.rpc('buscar_jugador', { p_numero: numero });
+        const t = r.data && r.data[0]; if (t) sendToInbox(t.uid, 'friends_changed', { fromTag: userProfile.tag });
+      }
+    };
+    window.answerFriend = async function (uid, accept) {
+      const { error } = await supabaseClient.rpc('responder_solicitud', { p_de: uid, p_aceptar: accept });
+      if (error) { showToast('Error al responder'); return; }
+      showToast(accept ? '✔ Amigo agregado' : 'Solicitud rechazada');
+      await loadFriends();
+      if (accept) sendToInbox(uid, 'friends_changed', { fromTag: userProfile.tag });
+    };
+    window.removeFriend = async function (uid) {
+      const { error } = await supabaseClient.rpc('eliminar_amigo', { p_uid: uid });
+      if (error) { showToast('Error al eliminar'); return; }
+      await loadFriends();
+    };
+
+    /* ---- Invitaciones al host ---- */
+    window.inviteFriend = async function (uid) {
+      if (!mpState.inRoom) { showToast('Crea o únete a una sala primero'); return; }
+      const f = social.list.find(x => x.uid === uid && x.estado === 'aceptado'); if (!f) return;
+      const ok = await sendToInbox(uid, 'invite', { fromUid: authUser.id, fromTag: userProfile.tag, fromFoto: userProfile.foto || '', code: mpState.roomCode, room: mpState.roomName });
+      showToast(ok ? '📨 Invitación enviada a ' + f.tag : 'No se pudo enviar la invitación');
+    };
+    function hideInvite() { $id('inviteBanner').classList.remove('show'); social.pendingInvite = null; clearTimeout(social.inviteTimer); }
+    function onInvite(p) {
+      if (!p || !p.code || typeof p.code !== 'string') return;
+      const f = social.list.find(x => x.uid === p.fromUid && x.estado === 'aceptado');
+      if (!f) return; // solo se aceptan invitaciones de amigos confirmados
+      if (mpState.inRoom || gameState !== 'lobby') { showToast(`📨 ${f.tag} te invita (código ${String(p.code).slice(0, 12)})`); return; }
+      social.pendingInvite = { code: p.code.toUpperCase().slice(0, 12) };
+      $id('inviteBanner').innerHTML = `<span class="pl-av" style="width:30px;height:30px;">${avatarHTML(f.foto_url, f.tag)}</span><span><b>${esc(f.tag)}</b> te invita a<br><small style="color:#fbbf24;">${esc(p.room || 'su sala')}</small></span><button class="small-btn" style="background:#15803d;border-color:#22c55e;" onclick="acceptInvite()">UNIRME</button><button class="small-btn" onclick="hideInviteBanner()">✕</button>`;
+      $id('inviteBanner').classList.add('show');
+      clearTimeout(social.inviteTimer); social.inviteTimer = setTimeout(hideInvite, 40000);
+    }
+    window.hideInviteBanner = hideInvite;
+    window.acceptInvite = function () {
+      const inv = social.pendingInvite; hideInvite();
+      if (!inv || mpState.inRoom) return;
+      ['friendsModal', 'nickModal', 'gmailModal', 'customModal', 'achModal'].forEach(id => $id(id).classList.add('hidden'));
+      if (gameMode !== 'multiplayer') $id('modeMultiBtn').onclick();
+      window.joinRoom(inv.code);
+    };
 
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
