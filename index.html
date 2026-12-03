@@ -6433,14 +6433,17 @@
           dmgVal *= 1.25;
           if (Math.random() < 0.2) { dmgVal *= 1.6; isCrit = true; }
         }
+        const bVel = def.isFlame
+          ? Math.round(def.bSpeed * 1.35)
+          : (def.isExplosive ? Math.round(def.bSpeed * 1.85) : Math.round(def.bSpeed * 3.25));
         bullets.push({
-          x: mx, y: my, z: mz, ox: mx, oy: my, aimX, aimY,
-          vx: Math.cos(a) * cp * def.bSpeed,
-          vy: Math.sin(a) * cp * def.bSpeed,
-          vz: sp * def.bSpeed,
+          x: mx, y: my, z: mz, ox: mx, oy: my, trailX: mx, trailY: my, trailZ: mz, aimX, aimY,
+          vx: Math.cos(a) * cp * bVel,
+          vy: Math.sin(a) * cp * bVel,
+          vz: sp * bVel,
           dmg: dmgVal, isCrit, wepId: def.id, pierce: def.pierce || 1, kb: def.kb || 60,
           isFlame: !!def.isFlame, isExplosive: !!def.isExplosive, isRail: !!def.isRail, blastRadius: def.blastRadius || 0,
-          life: def.isFlame ? 0.42 : (def.isRail ? 0.72 : 1.05), hitIds: new Set(), fromPlayer: isPlayer, ownerId: ownerId || (isPlayer ? userProfile.id : null)
+          life: def.isFlame ? 0.36 : (def.isExplosive ? 0.95 : 0.72), hitIds: new Set(), fromPlayer: isPlayer, ownerId: ownerId || (isPlayer ? userProfile.id : null)
         });
       }
     }
@@ -7709,148 +7712,159 @@
         if (pk.life <= 0) pickups.splice(i, 1);
       }
 
-      // Bullets (con física 3D completa en Primera Persona: altura z, piso, cobertura y disparos al cielo)
+      // Bullets (balística de alta velocidad con sub-stepping continuo anti-túnel en 3D y 2.5D)
       const fps3DPhys = isFpsMode();
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
-        b.px = b.x; b.py = b.y; b.pz = b.z ?? 26;   // posición previa para comprobar la trayectoria completa
-        b.x += b.vx * dt; b.y += b.vy * dt;
-        b.z = (b.z ?? 26) + (b.vz || 0) * dt;
-        b.life -= dt;
-        const hitFloor = fps3DPhys && b.z <= 1 && !(b.z > -6 && corpseNearXY(b.x, b.y));
-        let hitWall = hitFloor || ((b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T) && (!fps3DPhys || b.z <= 86));
-        if (!hitWall) {
-          for (const ob of obstacles) {
-            if (obSolids(ob).some(s => ptInRect(b.x, b.y, s))) {
-              if (fps3DPhys) {
-                const obTop = ob.type === 'bunker' ? 58 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
-                if (b.z > obTop) continue; // La bala pasa por encima de obstáculos bajos si apuntas arriba
+        b.trailX = b.x; b.trailY = b.y; b.trailZ = b.z ?? 26;
+        const moveDist = Math.hypot(b.vx * dt, b.vy * dt, (b.vz || 0) * dt);
+        const subSteps = b.isFlame ? 1 : Math.max(1, Math.min(20, Math.ceil(moveDist / 26)));
+        const sdt = dt / subSteps;
+        let destroyed = false;
+
+        for (let step = 0; step < subSteps && !destroyed; step++) {
+          b.px = b.x; b.py = b.y; b.pz = b.z ?? 26;
+          b.x += b.vx * sdt; b.y += b.vy * sdt;
+          b.z = (b.z ?? 26) + (b.vz || 0) * sdt;
+          b.life -= sdt;
+
+          const hitFloor = fps3DPhys && b.z <= 1 && !(b.z > -6 && corpseNearXY(b.x, b.y));
+          let hitWall = hitFloor || ((b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T) && (!fps3DPhys || b.z <= 86));
+          if (!hitWall) {
+            for (const ob of obstacles) {
+              if (obSolids(ob).some(s => ptInRect(b.x, b.y, s))) {
+                if (fps3DPhys) {
+                  const obTop = ob.type === 'bunker' ? 58 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
+                  if (b.z > obTop) continue;
+                }
+                hitWall = true; break;
               }
-              hitWall = true; break;
             }
           }
-        }
-        if (hitWall || b.life <= 0) {
-          if (b.isExplosive && (hitWall || b.life <= 0)) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId);
-          else if (hitFloor && particles.length < (isMobilePerf ? 44 : 120)) {
-            particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, size: 2.5, color: '#9ca3af', life: 0.22, maxLife: 0.22 });
-          }
-          bullets.splice(i, 1); continue;
-        }
-        let hitBarrel = false;
-        for (let bi = barrels.length - 1; bi >= 0; bi--) {
-          const br = barrels[bi];
-          if ((!fps3DPhys || (b.z >= 0 && b.z <= 36)) && Math.hypot(b.x - br.x, b.y - br.y) < br.radius + 7) {
-            br.hp -= b.dmg;
-            hitBarrel = true;
-            if (br.hp <= 0) {
-              const bx = br.x, by = br.y;
-              barrels.splice(bi, 1);
-              sess.barrelsBlown = (sess.barrelsBlown || 0) + 1;
-              explodeAt(bx, by, 225, 320, true, b.ownerId);
+          if (hitWall || b.life <= 0) {
+            if (b.isExplosive && (hitWall || b.life <= 0)) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId);
+            else if (hitFloor && particles.length < (isMobilePerf ? 44 : 120)) {
+              particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, size: 2.5, color: '#9ca3af', life: 0.22, maxLife: 0.22 });
             }
-            break;
+            destroyed = true; break;
           }
-        }
-        if (hitBarrel) { bullets.splice(i, 1); continue; }
-        const targets = boss ? [...zombies, boss] : zombies;
-        for (const z of targets) {
-          if (b.hitIds.has(z)) continue;
-          const baseZ = z.zElev || 0;
-          let hitNow = false, isHeadshot = false, hitPart = null;
-          if (fps3DPhys) {
-            const zTop = (z === boss) ? (baseZ + 124) : (baseZ + (z.zH || 28) * 1.88);
-            const zLo = Math.min(b.pz ?? b.z, b.z), zHi = Math.max(b.pz ?? b.z, b.z);
-            if (zHi < baseZ - 4 || zLo > zTop) continue;
-            // Trayectoria completa del frame (no solo el punto final) para no atravesar piernas a alta velocidad
-            const hDist = segDist2D(z.x, z.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
-            if (hDist < z.radius + (b.isFlame ? 14 : 6)) {
-              hitNow = true;
-              if (!b.isFlame && !b.isExplosive) {
-                const part = (z === boss) ? undefined : zombiePartHit(z, b);
-                if (part === null) hitNow = false;          // la bala pasó entre las piernas o al lado del cuerpo
-                else if (part !== undefined) { hitPart = part; if (part === 'headG') isHeadshot = true; }
-                else {
-                  const headMinZ = (z === boss) ? (baseZ + 80) : (baseZ + (z.zH || 28) * 1.38);
-                  const headMaxR = (z === boss) ? 30 : Math.max(10, z.radius * 0.85);
-                  if (b.z >= headMinZ && hDist <= headMaxR) isHeadshot = true;
+
+          let hitBarrel = false;
+          for (let bi = barrels.length - 1; bi >= 0; bi--) {
+            const br = barrels[bi];
+            if ((!fps3DPhys || (b.z >= 0 && b.z <= 36)) && segDist2D(br.x, br.y, b.px, b.py, b.x, b.y) < br.radius + 7) {
+              br.hp -= b.dmg;
+              hitBarrel = true;
+              if (br.hp <= 0) {
+                const bx = br.x, by = br.y;
+                barrels.splice(bi, 1);
+                sess.barrelsBlown = (sess.barrelsBlown || 0) + 1;
+                explodeAt(bx, by, 225, 320, true, b.ownerId);
+              }
+              break;
+            }
+          }
+          if (hitBarrel) { destroyed = true; break; }
+
+          const targets = boss ? [...zombies, boss] : zombies;
+          for (const z of targets) {
+            if (b.hitIds.has(z)) continue;
+            const baseZ = z.zElev || 0;
+            let hitNow = false, isHeadshot = false, hitPart = null;
+            if (fps3DPhys) {
+              const zTop = (z === boss) ? (baseZ + 124) : (baseZ + (z.zH || 28) * 1.88);
+              const zLo = Math.min(b.pz ?? b.z, b.z), zHi = Math.max(b.pz ?? b.z, b.z);
+              if (zHi < baseZ - 4 || zLo > zTop) continue;
+              const hDist = segDist2D(z.x, z.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
+              if (hDist < z.radius + (b.isFlame ? 14 : 6)) {
+                hitNow = true;
+                if (!b.isFlame && !b.isExplosive) {
+                  const part = (z === boss) ? undefined : zombiePartHit(z, b);
+                  if (part === null) hitNow = false;
+                  else if (part !== undefined) { hitPart = part; if (part === 'headG') isHeadshot = true; }
+                  else {
+                    const headMinZ = (z === boss) ? (baseZ + 80) : (baseZ + (z.zH || 28) * 1.38);
+                    const headMaxR = (z === boss) ? 30 : Math.max(10, z.radius * 0.85);
+                    if (b.z >= headMinZ && hDist <= headMaxR) isHeadshot = true;
+                  }
+                }
+              }
+            } else {
+              const distBody = segDist2D(z.x, z.y, b.px, b.py, b.x, b.y);
+              const h25 = getZombieHead25D(z);
+              const distHead = segDist2D(h25.x, h25.y, b.px, b.py, b.x, b.y);
+              if (distBody < z.radius + (b.isFlame ? 14 : 6) || (!b.isFlame && distHead < h25.r + 3)) {
+                hitNow = true;
+                if (!b.isFlame && !b.isExplosive) {
+                  const aimedOnHead = (b.aimX !== null && b.aimY !== null) && (Math.hypot(b.aimX - h25.x, b.aimY - h25.y) <= h25.r + 5);
+                  const perpHead = perpDistToBulletRay(b, h25.x, h25.y);
+                  const perpBody = perpDistToBulletRay(b, z.x, z.y);
+                  if (aimedOnHead || (distHead <= h25.r + 2.5 && perpHead <= h25.r * 0.85) || (b.aimX === null && perpBody <= z.radius * 0.36)) {
+                    isHeadshot = true;
+                  }
                 }
               }
             }
-          } else {
-            const distBody = Math.hypot(b.x - z.x, b.y - z.y);
-            const h25 = getZombieHead25D(z);
-            const distHead = Math.hypot(b.x - h25.x, b.y - h25.y);
-            if (distBody < z.radius + (b.isFlame ? 14 : 6) || (!b.isFlame && distHead < h25.r + 3)) {
-              hitNow = true;
-              if (!b.isFlame && !b.isExplosive) {
-                const aimedOnHead = (b.aimX !== null && b.aimY !== null) && (Math.hypot(b.aimX - h25.x, b.aimY - h25.y) <= h25.r + 5);
-                const perpHead = perpDistToBulletRay(b, h25.x, h25.y);
-                const perpBody = perpDistToBulletRay(b, z.x, z.y);
-                if (aimedOnHead || (distHead <= h25.r + 2.5 && perpHead <= h25.r * 0.85) || (b.aimX === null && perpBody <= z.radius * 0.36)) {
-                  isHeadshot = true;
-                }
+            if (hitNow) {
+              b.hitIds.add(z);
+              if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId); destroyed = true; break; }
+              const sp = Math.hypot(b.vx, b.vy) || 1;
+              z.lastWepId = b.wepId;
+              const finalDmg = isHeadshot ? (b.dmg * 2.2) : b.dmg;
+              const hitKind = isHeadshot ? 'headshot' : (b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'));
+              z.hitPt = { x: b.x, y: b.y, h: (typeof b.z === 'number' ? b.z : null), part: hitPart };
+              damageZombie(z, finalDmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, hitKind, b.ownerId);
+              z.hitPt = null;
+              b.pierce--; if (b.pierce <= 0) { destroyed = true; break; }
+            }
+          }
+          if (destroyed) break;
+
+          // Cadáveres de zombis: se siguen destruyendo extremidades hasta que quedan en charco
+          for (const rec of (fps3DPhys ? fps3d.corpses3d : corpses)) {
+            if (rec.kind !== 'zombie' || rec.life <= 0 || rec.lost === 15 || b.hitIds.has(rec)) continue;
+            const v = corpseView(rec);
+            if (rec.pivot && rec.mesh && rec.mesh.userData && rec.mesh.userData.legL) {
+              const sd = segDist2D(v.x, v.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
+              if (sd > 16 * v.sc) continue;
+              rec.pivot.updateMatrixWorld(true);
+              let part = partHitMesh(rec.mesh, b, 14);
+              if (!part) {
+                const zn = corpseZoneOf(v, b.x, b.y), bitN = LIMB_BITS[zn];
+                if (bitN && (rec.lost & bitN) && (b.z ?? 0) <= 45 * v.sc) part = 'lostLimb';
+                else continue;
               }
+              b.hitIds.add(rec);
+              const shotgun = ['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId);
+              if (part === 'lostLimb') {
+                rec.bodyHp = (rec.bodyHp ?? (rec.maxHp || 30) * 0.6) - b.dmg * (shotgun ? 3 : 1);
+                spawnBlood(b.x, b.y, 4, '#991b1b');
+                if (rec.bodyHp <= 0) shatterCorpse3D(rec, v, b.ownerId);
+              }
+              else if (part === 'armL' || part === 'armR' || part === 'legL' || part === 'legR') corpseLimbHit(rec, b.x, b.y, b.dmg * (shotgun ? 3 : 1), part);
+              else if (shotgun) shatterCorpse3D(rec, v, b.ownerId);
+              else {
+                spawnBlood(b.x, b.y, 3, '#991b1b');
+                const bSp = Math.hypot(b.vx, b.vy) || 1;
+                rec.vx = (rec.vx || 0) + (b.vx / bSp) * 28;
+                rec.vz = (rec.vz || 0) + (b.vy / bSp) * 28;
+                rec.vy = Math.max(rec.vy || 0, 22);
+                rec.landed = false;
+              }
+              break;
             }
-          }
-          if (hitNow) {
-            b.hitIds.add(z);
-            if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId); bullets.splice(i, 1); break; }
-            const sp = Math.hypot(b.vx, b.vy) || 1;
-            z.lastWepId = b.wepId;
-            const finalDmg = isHeadshot ? (b.dmg * 2.2) : b.dmg;
-            const hitKind = isHeadshot ? 'headshot' : (b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'));
-            z.hitPt = { x: b.x, y: b.y, h: (typeof b.z === 'number' ? b.z : null), part: hitPart };
-            damageZombie(z, finalDmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, hitKind, b.ownerId);
-            z.hitPt = null;
-            b.pierce--; if (b.pierce <= 0) { bullets.splice(i, 1); break; }
-          }
-        }
-        // Cadáveres de zombis: se siguen destruyendo extremidades hasta que quedan en charco
-        if (bullets[i] === b) for (const rec of (isFpsMode() ? fps3d.corpses3d : corpses)) {
-          if (rec.kind !== 'zombie' || rec.life <= 0 || rec.lost === 15 || b.hitIds.has(rec)) continue;
-          const v = corpseView(rec);
-          if (rec.pivot && rec.mesh && rec.mesh.userData && rec.mesh.userData.legL) {
-            // 3D: el impacto se mide contra la geometría real del cuerpo tendido (altura incluida)
-            const sd = segDist2D(v.x, v.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
-            if (sd > 16 * v.sc) continue;
-            rec.pivot.updateMatrixWorld(true);
-            let part = partHitMesh(rec.mesh, b, 14);
-            if (!part) {
-              // Sitio de una extremidad ya perdida: el daño lo recibe el cuerpo
-              const zn = corpseZoneOf(v, b.x, b.y), bitN = LIMB_BITS[zn];
-              if (bitN && (rec.lost & bitN) && (b.z ?? 0) <= 45 * v.sc) part = 'lostLimb';
-              else continue;
-            }
+            if (corpseHitDist(v, b.x, b.y) > 6 + 8 * v.sc) continue;
             b.hitIds.add(rec);
-            const shotgun = ['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId);
-            if (part === 'lostLimb') {
-              rec.bodyHp = (rec.bodyHp ?? (rec.maxHp || 30) * 0.6) - b.dmg * (shotgun ? 3 : 1);
-              spawnBlood(b.x, b.y, 4, '#991b1b');
-              if (rec.bodyHp <= 0) shatterCorpse3D(rec, v, b.ownerId);
-            }
-            else if (part === 'armL' || part === 'armR' || part === 'legL' || part === 'legR') corpseLimbHit(rec, b.x, b.y, b.dmg * (shotgun ? 3 : 1), part);
-            else if (shotgun) shatterCorpse3D(rec, v, b.ownerId);   // escopeta al pecho o cabeza: destrucción total
-            else {
-              spawnBlood(b.x, b.y, 3, '#991b1b');
-              const bSp = Math.hypot(b.vx, b.vy) || 1;
-              rec.vx = (rec.vx || 0) + (b.vx / bSp) * 28;
-              rec.vz = (rec.vz || 0) + (b.vy / bSp) * 28;
-              rec.vy = Math.max(rec.vy || 0, 22);
-              rec.landed = false;
-            }
+            if (['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId)) {
+              spawnBlood(v.x, v.y, 5, '#991b1b');
+              rec.life = 0;
+              decals.push({ x: v.x, y: v.y, r: 22 * v.sc, col: 'rgba(127,29,29,0.62)' });
+              if (decals.length > (isMobilePerf ? 42 : 110)) decals.shift();
+            } else corpseLimbHit(rec, b.x, b.y, b.dmg);
             break;
           }
-          if (corpseHitDist(v, b.x, b.y) > 6 + 8 * v.sc) continue;
-          b.hitIds.add(rec);
-          if (['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId)) {
-            spawnBlood(v.x, v.y, 5, '#991b1b');
-            rec.life = 0;
-            decals.push({ x: v.x, y: v.y, r: 22 * v.sc, col: 'rgba(127,29,29,0.62)' });
-            if (decals.length > (isMobilePerf ? 42 : 110)) decals.shift();
-          } else corpseLimbHit(rec, b.x, b.y, b.dmg);
-          break;
         }
+        if (destroyed) bullets.splice(i, 1);
       }
 
       // Wave & Boss Progression (Host or Solo manages zombies)
@@ -9478,27 +9492,33 @@
       }
       if (watchtower) drawWatchtowerRoof25D(ctx, watchtower);
 
-      // Balas simples: pelotas pequeñas y nítidas (sin brillos ni estelas exageradas)
-      ctx.lineWidth = 1;
+      // Trazadoras balísticas rápidas y nítidas
+      ctx.lineCap = 'round';
       for (let i = 0; i < bullets.length; i++) {
         const b = bullets[i];
-        if (b.x < viewL || b.x > viewR || b.y < viewT || b.y > viewB) continue;
+        if (b.x < viewL && (b.trailX ?? b.x) < viewL) continue;
+        if (b.x > viewR && (b.trailX ?? b.x) > viewR) continue;
+        if (b.y < viewT && (b.trailY ?? b.y) < viewT) continue;
+        if (b.y > viewB && (b.trailY ?? b.y) > viewB) continue;
         const bx = b.x, by = b.y - 16;
         if (b.isFlame) {
           ctx.fillStyle = Math.random() < 0.5 ? '#ea580c' : '#f59e0b';
           ctx.beginPath(); ctx.arc(bx, by, 4.8 + Math.random() * 2.2, 0, Math.PI * 2); ctx.fill();
-        } else if (b.isRail) {
-          ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0c4a6e';
-          ctx.beginPath(); ctx.arc(bx, by, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         } else if (b.isExplosive) {
-          ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#090d12';
+          ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#090d12'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.arc(bx, by, 4.0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         } else {
-          ctx.fillStyle = b.fromPlayer ? (b.isCrit ? '#f97316' : '#facc15') : '#93c5fd';
-          ctx.strokeStyle = '#090d12';
-          ctx.beginPath(); ctx.arc(bx, by, b.isCrit ? 3.1 : 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          const sp = Math.hypot(b.vx, b.vy) || 1;
+          const tLen = Math.min(b.isRail ? 95 : 48, Math.hypot(b.x - (b.trailX ?? b.x), b.y - (b.trailY ?? b.y)) * 0.9 + 14);
+          const sx = bx - (b.vx / sp) * tLen, sy = by - (b.vy / sp) * tLen;
+          ctx.strokeStyle = b.isRail ? '#38bdf8' : (b.fromPlayer ? (b.isCrit ? '#fb923c' : '#fde047') : '#93c5fd');
+          ctx.lineWidth = b.isRail ? 3.0 : (b.isCrit ? 2.4 : 1.9);
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(bx, by); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(bx, by, b.isRail ? 2.4 : 1.6, 0, Math.PI * 2); ctx.fill();
         }
       }
+      ctx.lineWidth = 1;
       for (let i = 0; i < zombieProjectiles.length; i++) {
         const zp = zombieProjectiles[i];
         if (zp.x < viewL || zp.x > viewR || zp.y < viewT || zp.y > viewB) continue;
@@ -11483,34 +11503,323 @@
       return tex;
     }
 
-    // CONSTRUCTOR MODULAR DE ARMAS EN 3D REAL (con ópticas 3D huecas, retículas 3D y accesorios acoplables)
+    // TEXTURAS PROCEDURALES DE ALTA RESOLUCIÓN PARA ARMAS 3D (madera laminada, acero cepillado, polímero)
+    function create3DWeaponTexture(kind) {
+      const cacheKey = 'weptex_' + kind;
+      if (fps3d.texCache[cacheKey]) return fps3d.texCache[cacheKey];
+      const sz = 256;
+      const cv = document.createElement('canvas'); cv.width = sz; cv.height = sz;
+      const c = cv.getContext('2d');
+      let sd = 1337 + kind.length * 911;
+      const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+
+      if (kind === 'wood_ak' || kind === 'wood_walnut') {
+        const isAK = kind === 'wood_ak';
+        const g = c.createLinearGradient(0, 0, sz, sz);
+        g.addColorStop(0, isAK ? '#a14b1c' : '#6b3a1e');
+        g.addColorStop(0.5, isAK ? '#8a3c15' : '#582d15');
+        g.addColorStop(1, isAK ? '#6e2e0f' : '#43210e');
+        c.fillStyle = g; c.fillRect(0, 0, sz, sz);
+        for (let y = 0; y < sz; y += 2) {
+          c.strokeStyle = y % 6 === 0 ? 'rgba(32,12,4,0.28)' : 'rgba(255,190,120,0.08)';
+          c.lineWidth = 1.2 + rnd() * 1.4;
+          c.beginPath();
+          for (let x = 0; x <= sz; x += 16) {
+            const wy = y + Math.sin(x * 0.03 + y * 0.09) * 3.8 + (rnd() - 0.5) * 1.6;
+            if (x === 0) c.moveTo(x, wy); else c.lineTo(x, wy);
+          }
+          c.stroke();
+        }
+        // Veta oscura laminada estilo AK ruso
+        for (let k = 0; k < 14; k++) {
+          c.fillStyle = isAK ? 'rgba(55,18,6,0.16)' : 'rgba(28,12,5,0.20)';
+          c.fillRect(0, rnd() * sz, sz, 3 + rnd() * 7);
+        }
+      } else if (kind === 'gunmetal' || kind === 'gunmetal_dark' || kind === 'chrome') {
+        const base = kind === 'chrome' ? '#cbd5e1' : (kind === 'gunmetal_dark' ? '#1c2129' : '#2f3744');
+        c.fillStyle = base; c.fillRect(0, 0, sz, sz);
+        for (let i = 0; i < 420; i++) {
+          const y = rnd() * sz;
+          c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
+          c.fillRect(0, y, sz, 1 + rnd() * 1.4);
+        }
+        for (let i = 0; i < 80; i++) {
+          c.fillStyle = 'rgba(255,255,255,0.05)';
+          c.fillRect(rnd() * sz, rnd() * sz, 18 + rnd() * 44, 1);
+        }
+      } else {
+        const base = kind === 'polymer_tan' ? '#a67b32' : (kind === 'polymer_olive' ? '#3d5220' : '#1b1f26');
+        c.fillStyle = base; c.fillRect(0, 0, sz, sz);
+        for (let i = 0; i < 1600; i++) {
+          c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.16)';
+          c.fillRect(rnd() * sz, rnd() * sz, 2.2, 2.2);
+        }
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = Math.min(4, getGfxCfg().aniso || 2);
+      fps3d.texCache[cacheKey] = tex;
+      return tex;
+    }
+
+    // TEXTURAS DIEGÉTICAS DE RETÍCULAS 3D (RENDERIZADAS DIRECTAMENTE EN EL CRISTAL FÍSICO DEL ARMA, CERO UI 2D)
+    function create3DReticleTexture(kind) {
+      const cacheKey = 'ret3d_' + kind;
+      if (fps3d.texCache[cacheKey]) return fps3d.texCache[cacheKey];
+      const sz = 512, cx = sz * 0.5, cy = sz * 0.5;
+      const cv = document.createElement('canvas'); cv.width = sz; cv.height = sz;
+      const c = cv.getContext('2d');
+      c.clearRect(0, 0, sz, sz);
+
+      if (kind === 'optic_reflex') {
+        // Sutil reflejo óptico del vidrio + punto esmeralda brillante con 3 marcas
+        const g = c.createRadialGradient(cx, cy, sz * 0.08, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(56,189,248,0.03)');
+        g.addColorStop(0.82, 'rgba(56,189,248,0.08)');
+        g.addColorStop(1, 'rgba(15,23,42,0.32)');
+        c.fillStyle = g; c.fillRect(0, 0, sz, sz);
+        c.shadowColor = '#22c55e'; c.shadowBlur = 16;
+        c.strokeStyle = '#4ade80'; c.lineWidth = 7; c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(cx - 58, cy); c.lineTo(cx - 22, cy);
+        c.moveTo(cx + 22, cy); c.lineTo(cx + 58, cy);
+        c.moveTo(cx, cy + 22); c.lineTo(cx, cy + 54);
+        c.stroke();
+        c.fillStyle = '#dcfce7';
+        c.beginPath(); c.arc(cx, cy, 9, 0, Math.PI * 2); c.fill();
+      } else if (kind === 'optic_holo') {
+        const g = c.createRadialGradient(cx, cy, sz * 0.1, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(56,189,248,0.02)');
+        g.addColorStop(0.84, 'rgba(56,189,248,0.07)');
+        g.addColorStop(1, 'rgba(15,23,42,0.36)');
+        c.fillStyle = g; c.fillRect(0, 0, sz, sz);
+        const R = 74;
+        c.shadowColor = '#ef4444'; c.shadowBlur = 16;
+        c.strokeStyle = '#f87171'; c.lineWidth = 6.5; c.lineCap = 'round';
+        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+        c.beginPath();
+        c.moveTo(cx - R - 20, cy); c.lineTo(cx - R + 16, cy);
+        c.moveTo(cx + R - 16, cy); c.lineTo(cx + R + 20, cy);
+        c.moveTo(cx, cy - R - 20); c.lineTo(cx, cy - R + 16);
+        c.moveTo(cx, cy + R - 16); c.lineTo(cx, cy + R + 20);
+        c.stroke();
+        c.fillStyle = '#fee2e2';
+        c.beginPath(); c.arc(cx, cy, 7.5, 0, Math.PI * 2); c.fill();
+      } else if (kind === 'turret_holo') {
+        const g = c.createRadialGradient(cx, cy, sz * 0.1, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(56,189,248,0.03)');
+        g.addColorStop(0.85, 'rgba(56,189,248,0.10)');
+        g.addColorStop(1, 'rgba(15,23,42,0.38)');
+        c.fillStyle = g; c.fillRect(0, 0, sz, sz);
+        const R = 68;
+        c.shadowColor = '#38bdf8'; c.shadowBlur = 14;
+        c.strokeStyle = '#7dd3fc'; c.lineWidth = 6; c.lineCap = 'round';
+        c.beginPath(); c.arc(cx, cy, R, 0.25, Math.PI - 0.25); c.stroke();
+        c.beginPath(); c.arc(cx, cy, R, Math.PI + 0.25, Math.PI * 2 - 0.25); c.stroke();
+        c.beginPath();
+        c.moveTo(cx - 108, cy); c.lineTo(cx - 26, cy);
+        c.moveTo(cx + 26, cy); c.lineTo(cx + 108, cy);
+        c.moveTo(cx, cy + 26); c.lineTo(cx, cy + 84);
+        c.stroke();
+        c.fillStyle = '#e0f2fe';
+        c.beginPath(); c.arc(cx, cy, 8, 0, Math.PI * 2); c.fill();
+      } else if (kind === 'optic_acog') {
+        // Anillo óptico interior + chevrón verde Trijicon + escala BDC 200-500 directamente en la lente 3D
+        const g = c.createRadialGradient(cx, cy, sz * 0.34, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.80, 'rgba(8,20,30,0.16)');
+        g.addColorStop(0.94, 'rgba(4,8,14,0.82)');
+        g.addColorStop(1, 'rgba(2,4,8,1)');
+        c.fillStyle = g; c.beginPath(); c.arc(cx, cy, sz * 0.5, 0, Math.PI * 2); c.fill();
+
+        c.strokeStyle = 'rgba(8,12,18,0.95)'; c.lineWidth = 4;
+        c.beginPath();
+        c.moveTo(22, cy); c.lineTo(cx - 26, cy);
+        c.moveTo(cx + 26, cy); c.lineTo(sz - 22, cy);
+        c.moveTo(cx, cy + 22); c.lineTo(cx, sz - 28);
+        c.stroke();
+        c.lineWidth = 11;
+        c.beginPath();
+        c.moveTo(14, cy); c.lineTo(cx - 110, cy);
+        c.moveTo(cx + 110, cy); c.lineTo(sz - 14, cy);
+        c.stroke();
+
+        // Chevrón central iluminado por fibra óptica verde
+        c.shadowColor = '#22c55e'; c.shadowBlur = 14;
+        c.strokeStyle = '#4ade80'; c.lineWidth = 7.5; c.lineJoin = 'miter';
+        c.beginPath();
+        c.moveTo(cx - 20, cy + 20); c.lineTo(cx, cy); c.lineTo(cx + 20, cy + 20);
+        c.stroke();
+        c.shadowBlur = 0;
+
+        // Marcas BDC de caída balística
+        c.strokeStyle = '#4ade80'; c.lineWidth = 4.2;
+        c.font = 'bold 20px Chakra Petch, sans-serif'; c.fillStyle = '#e2e8f0'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        const bdcY = [46, 86, 128, 170];
+        const bdcW = [30, 22, 16, 12];
+        for (let i = 0; i < bdcY.length; i++) {
+          c.beginPath(); c.moveTo(cx - bdcW[i], cy + bdcY[i]); c.lineTo(cx + bdcW[i], cy + bdcY[i]); c.stroke();
+          c.fillText(String((i + 2) * 100), cx + bdcW[i] + 10, cy + bdcY[i]);
+        }
+      } else if (kind === 'optic_6x') {
+        const g = c.createRadialGradient(cx, cy, sz * 0.36, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.82, 'rgba(8,14,22,0.20)');
+        g.addColorStop(0.95, 'rgba(3,6,10,0.88)');
+        g.addColorStop(1, 'rgba(1,3,6,1)');
+        c.fillStyle = g; c.beginPath(); c.arc(cx, cy, sz * 0.5, 0, Math.PI * 2); c.fill();
+
+        c.strokeStyle = 'rgba(6,10,16,0.96)'; c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(16, cy); c.lineTo(sz - 16, cy);
+        c.moveTo(cx, 56); c.lineTo(cx, sz - 16);
+        c.stroke();
+        c.lineWidth = 11.5;
+        c.beginPath();
+        c.moveTo(10, cy); c.lineTo(cx - 122, cy);
+        c.moveTo(cx + 122, cy); c.lineTo(sz - 10, cy);
+        c.moveTo(cx, cy + 132); c.lineTo(cx, sz - 10);
+        c.stroke();
+
+        // Herradura ámbar LPVO iluminada + punto rojo central
+        c.shadowColor = '#f59e0b'; c.shadowBlur = 14;
+        c.strokeStyle = '#fbbf24'; c.lineWidth = 5.5;
+        c.beginPath(); c.arc(cx, cy, 44, Math.PI * 0.16, Math.PI * 0.84); c.stroke();
+        c.beginPath(); c.arc(cx, cy, 44, Math.PI * 1.16, Math.PI * 1.84); c.stroke();
+        c.fillStyle = '#ef4444'; c.beginPath(); c.arc(cx, cy, 5.5, 0, Math.PI * 2); c.fill();
+        c.shadowBlur = 0;
+
+        c.strokeStyle = '#fbbf24'; c.lineWidth = 3.4;
+        for (let k = 1; k <= 4; k++) {
+          const dx = k * 36;
+          c.beginPath();
+          c.moveTo(cx - dx, cy - 10); c.lineTo(cx - dx, cy + 10);
+          c.moveTo(cx + dx, cy - 10); c.lineTo(cx + dx, cy + 10);
+          c.stroke();
+          const dy = k * 34;
+          const w = Math.max(10, 34 - k * 5);
+          c.beginPath(); c.moveTo(cx - w, cy + dy); c.lineTo(cx + w, cy + dy); c.stroke();
+        }
+      } else {
+        // optic_8x — Retícula Mil-Dot de francotirador de alta precisión en la lente 3D
+        const g = c.createRadialGradient(cx, cy, sz * 0.37, cx, cy, sz * 0.5);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.84, 'rgba(5,10,16,0.22)');
+        g.addColorStop(0.95, 'rgba(2,5,9,0.92)');
+        g.addColorStop(1, 'rgba(1,2,4,1)');
+        c.fillStyle = g; c.beginPath(); c.arc(cx, cy, sz * 0.5, 0, Math.PI * 2); c.fill();
+
+        c.strokeStyle = 'rgba(5,8,14,0.96)'; c.lineWidth = 3.0;
+        c.beginPath();
+        c.moveTo(14, cy); c.lineTo(sz - 14, cy);
+        c.moveTo(cx, 14); c.lineTo(cx, sz - 14);
+        c.stroke();
+        c.lineWidth = 12;
+        c.beginPath();
+        c.moveTo(8, cy); c.lineTo(cx - 134, cy);
+        c.moveTo(cx + 134, cy); c.lineTo(sz - 8, cy);
+        c.moveTo(cx, 8); c.lineTo(cx, cy - 138);
+        c.moveTo(cx, cy + 138); c.lineTo(cx, sz - 8);
+        c.stroke();
+
+        // Puntos Mil-Dot calibrados + árbol de viento
+        for (let k = 1; k <= 5; k++) {
+          const d = k * 26;
+          c.fillStyle = '#090d14';
+          for (const [px, py] of [[cx - d, cy], [cx + d, cy], [cx, cy - d], [cx, cy + d]]) {
+            c.beginPath(); c.arc(px, py, 4.5, 0, Math.PI * 2); c.fill();
+          }
+          if (k >= 2 && k <= 4) {
+            c.fillStyle = 'rgba(248,113,113,0.85)';
+            for (let s = 1; s <= k - 1; s++) {
+              const sx = s * 17;
+              c.beginPath(); c.arc(cx - sx, cy + d, 2.8, 0, Math.PI * 2); c.fill();
+              c.beginPath(); c.arc(cx + sx, cy + d, 2.8, 0, Math.PI * 2); c.fill();
+            }
+          }
+        }
+        c.shadowColor = '#ef4444'; c.shadowBlur = 12;
+        c.strokeStyle = '#ef4444'; c.lineWidth = 4.2;
+        c.beginPath();
+        c.moveTo(cx - 22, cy); c.lineTo(cx + 22, cy);
+        c.moveTo(cx, cy - 22); c.lineTo(cx, cy + 22);
+        c.stroke();
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, 3.8, 0, Math.PI * 2); c.fill();
+        c.shadowBlur = 0;
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = Math.min(8, getGfxCfg().aniso || 4);
+      tex.needsUpdate = true;
+      fps3d.texCache[cacheKey] = tex;
+      return tex;
+    }
+
+    // CONSTRUCTOR MODULAR DE ARMAS EN 3D DE ALTA GEOMETRÍA (perfiles biselados, texturas de madera/metal y retículas 100% diegéticas 3D)
     function build3DWeaponMesh(weaponId, isViewmodel = false, mods = null) {
       const def = WEAPONS[weaponId] || WEAPONS.m9;
       const mCfg = (mods && typeof mods === 'object') ? mods : {};
       const opticInfo = getWeaponOpticInfo({ id: weaponId, mods: mCfg });
       const g = new THREE.Group();
+      const hiSegs = isViewmodel ? 24 : Math.max(12, getGfxCfg().segs || 14);
+      const opticSegs = isViewmodel ? 36 : 18;
+
+      const matFor = (col, opts = null) => {
+        const o = Object.assign({ shininess: 52, specular: '#64748b' }, opts || {});
+        if (o.texKind) {
+          o.map = create3DWeaponTexture(o.texKind);
+          delete o.texKind;
+        }
+        return charMat(col, o);
+      };
       const wBox = (w, h, d, col, opts = null) => {
         fps3dEnsureGeo();
-        const m = new THREE.Mesh(fps3d.geo.box, charMat(col, Object.assign({ shininess: 46, specular: '#64748b' }, opts || {})));
+        const m = new THREE.Mesh(fps3d.geo.box, matFor(col, opts));
         m.scale.set(w, h, d);
         return m;
       };
       const wCyl = (rt, rb, h, col, opts = null) => {
         fps3dEnsureGeo();
-        const segs = Math.max(12, getGfxCfg().segs || 16);
+        const segs = (opts && opts.segs) || hiSegs;
         const openEnd = !!(opts && opts.openEnded);
         const key = `wc_${rt.toFixed(2)}_${rb.toFixed(2)}_${segs}_${openEnd ? 1 : 0}`;
         let geo = fps3d.geo[key];
         if (!geo) { geo = new THREE.CylinderGeometry(rt, rb, 1, segs, 1, openEnd); fps3d.geo[key] = geo; }
-        const m = new THREE.Mesh(geo, charMat(col, Object.assign({ shininess: 58, specular: '#94a3b8' }, opts || {})));
+        const m = new THREE.Mesh(geo, matFor(col, Object.assign({ shininess: 64, specular: '#94a3b8' }, opts || {})));
         m.scale.set(1, h, 1);
         return m;
       };
       const wTorus = (r, tube, col, opts = null) => {
-        const key = `wt_${r.toFixed(2)}_${tube.toFixed(2)}`;
+        const tSegs = isViewmodel ? 32 : 18;
+        const key = `wt_${r.toFixed(2)}_${tube.toFixed(2)}_${tSegs}`;
         let geo = fps3d.geo[key];
-        if (!geo) { geo = new THREE.TorusGeometry(r, tube, 10, 28); fps3d.geo[key] = geo; }
-        return new THREE.Mesh(geo, charMat(col, Object.assign({ shininess: 55, specular: '#94a3b8' }, opts || {})));
+        if (!geo) { geo = new THREE.TorusGeometry(r, tube, isViewmodel ? 14 : 9, tSegs); fps3d.geo[key] = geo; }
+        return new THREE.Mesh(geo, matFor(col, Object.assign({ shininess: 60, specular: '#94a3b8' }, opts || {})));
+      };
+      // Extrusión biselada 3D de perfiles reales en el plano (Z longitud, Y altura) extruidos simétricamente en X (ancho)
+      const wExtrude = (geoKey, pts, widthX, bevel, col, opts = null) => {
+        const key = `wx_${geoKey}_${isViewmodel ? 1 : 0}`;
+        let geo = fps3d.geo[key];
+        if (!geo) {
+          const sh = new THREE.Shape();
+          sh.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
+          sh.closePath();
+          const bv = isViewmodel ? bevel : bevel * 0.5;
+          geo = new THREE.ExtrudeGeometry(sh, {
+            depth: Math.max(0.12, widthX - bv * 2),
+            bevelEnabled: bv > 0.01,
+            bevelThickness: bv,
+            bevelSize: bv,
+            bevelSegments: isViewmodel ? 3 : 1,
+            curveSegments: isViewmodel ? 12 : 6
+          });
+          geo.translate(0, 0, -Math.max(0.12, widthX - bv * 2) * 0.5);
+          geo.rotateY(-Math.PI * 0.5);
+          geo.computeVertexNormals();
+          fps3d.geo[key] = geo;
+        }
+        return new THREE.Mesh(geo, matFor(col, opts));
       };
       const addPart = (mesh, x, y, z, rx = 0, ry = 0, rz = 0) => {
         mesh.position.set(x, y, z);
@@ -11518,111 +11827,141 @@
         g.add(mesh);
         return mesh;
       };
+      const addRail = (zStart, zEnd, yTop, w = 1.68, step = 1.15) => {
+        const len = zEnd - zStart;
+        addPart(wBox(w, 0.28, len, '#141820', { shininess: 48 }), 0, yTop, (zStart + zEnd) * 0.5);
+        for (let z = zStart + 0.5; z <= zEnd - 0.5; z += step) {
+          addPart(wBox(w + 0.14, 0.24, step * 0.56, '#272f3c', { shininess: 62 }), 0, yTop + 0.20, z);
+        }
+      };
+      const addTriggerUnit = (zPos, yPos) => {
+        const tg = wExtrude('tguard_std', [[-1.6, 0], [-1.3, -1.65], [1.4, -1.65], [1.7, 0], [1.25, 0], [1.0, -1.2], [-0.95, -1.2], [-1.2, 0]], 0.52, 0.06, '#151920', { shininess: 46 });
+        addPart(tg, 0, yPos, zPos);
+        const trig = wExtrude('trig_std', [[0.15, -0.05], [-0.25, -1.05], [0.10, -1.08], [0.48, -0.05]], 0.26, 0.04, '#64748b', { shininess: 78 });
+        addPart(trig, 0, yPos - 0.05, zPos + 0.15);
+      };
 
+      // ÓPTICAS 3D CON RETÍCULA 100% DIEGÉTICA DENTRO DEL CRISTAL DEL ARMA
       const attachOptic3D = (kind, mountY, mountZ) => {
         const og = new THREE.Group();
         og.position.set(0, mountY, mountZ);
-        let sightCenterY = mountY + 1.45;
+        let sightCenterY = mountY + 1.55;
         let eyeZ = mountZ - 2.0;
 
+        const makeReticleMat = (k) => new THREE.MeshBasicMaterial({
+          map: create3DReticleTexture(k),
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+
         if (kind === 'optic_reflex') {
-          const base = wBox(2.0, 0.56, 4.0, '#181c22', { shininess: 60 }); base.position.set(0, 0.28, 0); og.add(base);
-          for (const bz of [-1.2, 1.2]) {
-            const bolt = wCyl(0.22, 0.22, 2.25, '#64748b'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 0.3, bz); og.add(bolt);
+          const base = wBox(2.05, 0.52, 4.2, '#181c22', { shininess: 64, texKind: 'gunmetal_dark' }); base.position.set(0, 0.26, 0); og.add(base);
+          for (const bz of [-1.25, 1.25]) {
+            const bolt = wCyl(0.24, 0.24, 2.35, '#94a3b8'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 0.28, bz); og.add(bolt);
           }
-          const cradle = wBox(2.25, 0.38, 1.2, '#272e3a'); cradle.position.set(0, 0.65, 0.55); og.add(cradle);
-          const lPost = wBox(0.22, 1.95, 0.62, '#1f2630', { shininess: 68 }); lPost.position.set(-1.12, 1.55, 0.55); og.add(lPost);
-          const rPost = wBox(0.22, 1.95, 0.62, '#1f2630', { shininess: 68 }); rPost.position.set(1.12, 1.55, 0.55); og.add(rPost);
-          const topBar = wBox(2.46, 0.22, 0.62, '#1f2630', { shininess: 68 }); topBar.position.set(0, 2.52, 0.55); og.add(topBar);
-          const hoodL = wBox(0.14, 1.4, 1.4, '#334155'); hoodL.position.set(-1.24, 1.45, 0.25); og.add(hoodL);
-          const hoodR = wBox(0.14, 1.4, 1.4, '#334155'); hoodR.position.set(1.24, 1.45, 0.25); og.add(hoodR);
-          const glass = wBox(2.02, 1.72, 0.06, '#38bdf8', { basic: true, transparent: true, opacity: 0.11 });
-          glass.position.set(0, 1.58, 0.55); og.add(glass);
-          const dot = fps3dSph(0.085, '#4ade80', { basic: true }); dot.position.set(0, 1.58, 0.57); og.add(dot);
+          const cradle = wBox(2.35, 0.36, 1.35, '#272e3a', { shininess: 62 }); cradle.position.set(0, 0.62, 0.55); og.add(cradle);
+          // Marco curvo superior CNC (alta geometría)
+          const lPost = wBox(0.24, 1.98, 0.72, '#1f2630', { shininess: 72 }); lPost.position.set(-1.14, 1.56, 0.55); og.add(lPost);
+          const rPost = wBox(0.24, 1.98, 0.72, '#1f2630', { shininess: 72 }); rPost.position.set(1.14, 1.56, 0.55); og.add(rPost);
+          const topBar = wBox(2.50, 0.24, 0.72, '#1f2630', { shininess: 72 }); topBar.position.set(0, 2.54, 0.55); og.add(topBar);
+          const hoodL = wBox(0.16, 1.45, 1.6, '#334155'); hoodL.position.set(-1.26, 1.44, 0.20); og.add(hoodL);
+          const hoodR = wBox(0.16, 1.45, 1.6, '#334155'); hoodR.position.set(1.26, 1.44, 0.20); og.add(hoodR);
+          // Cristal 3D con retícula Reflex diegética pintada directamente en el lente
+          const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.76), makeReticleMat('optic_reflex'));
+          retPlane.position.set(0, 1.58, 0.55); retPlane.renderOrder = 10; og.add(retPlane);
           sightCenterY = mountY + 1.58;
-          eyeZ = mountZ - 3.8;
+          eyeZ = mountZ - 3.6;
         } else if (kind === 'optic_holo') {
-          const base = wBox(2.35, 0.72, 5.0, '#181b20', { shininess: 55 }); base.position.set(0, 0.36, 0.2); og.add(base);
-          const batBox = wBox(2.3, 1.15, 2.2, '#242933'); batBox.position.set(0, 1.0, 2.2); og.add(batBox);
-          const hoodL = wBox(0.26, 2.35, 3.2, '#1e242c', { shininess: 64 }); hoodL.position.set(-1.24, 1.75, 0.0); og.add(hoodL);
-          const hoodR = wBox(0.26, 2.35, 3.2, '#1e242c', { shininess: 64 }); hoodR.position.set(1.24, 1.75, 0.0); og.add(hoodR);
-          const hoodT = wBox(2.74, 0.26, 3.2, '#1e242c', { shininess: 64 }); hoodT.position.set(0, 2.9, 0.0); og.add(hoodT);
-          for (const sx of [-1.42, 1.42]) {
-            const btn = wBox(0.14, 0.52, 0.55, '#64748b'); btn.position.set(sx, 1.1, -0.8); og.add(btn);
+          const base = wBox(2.42, 0.72, 5.2, '#181b20', { shininess: 58, texKind: 'gunmetal_dark' }); base.position.set(0, 0.36, 0.2); og.add(base);
+          const batBox = wBox(2.38, 1.18, 2.3, '#242933', { shininess: 54 }); batBox.position.set(0, 1.0, 2.25); og.add(batBox);
+          const hoodL = wBox(0.28, 2.42, 3.4, '#1e242c', { shininess: 68 }); hoodL.position.set(-1.26, 1.78, 0.0); og.add(hoodL);
+          const hoodR = wBox(0.28, 2.42, 3.4, '#1e242c', { shininess: 68 }); hoodR.position.set(1.26, 1.78, 0.0); og.add(hoodR);
+          const hoodT = wBox(2.80, 0.28, 3.4, '#1e242c', { shininess: 68 }); hoodT.position.set(0, 2.96, 0.0); og.add(hoodT);
+          for (const sx of [-1.45, 1.45]) {
+            const btn = wBox(0.16, 0.56, 0.58, '#64748b'); btn.position.set(sx, 1.12, -0.8); og.add(btn);
           }
-          const glass = wBox(2.2, 2.0, 0.06, '#38bdf8', { basic: true, transparent: true, opacity: 0.09 });
-          glass.position.set(0, 1.76, 0.3); og.add(glass);
-          const ring = wTorus(0.42, 0.028, '#ef4444', { basic: true }); ring.position.set(0, 1.76, 0.32); og.add(ring);
-          const dot = fps3dSph(0.065, '#fca5a5', { basic: true }); dot.position.set(0, 1.76, 0.32); og.add(dot);
-          sightCenterY = mountY + 1.76;
-          eyeZ = mountZ - 4.0;
+          // Cristal 3D EOTech con anillo holográfico 100% diegético
+          const retPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.24, 2.08), makeReticleMat('optic_holo'));
+          retPlane.position.set(0, 1.78, 0.32); retPlane.renderOrder = 10; og.add(retPlane);
+          sightCenterY = mountY + 1.78;
+          eyeZ = mountZ - 3.8;
         } else if (kind === 'optic_acog') {
-          const mount = wBox(1.65, 0.95, 5.2, '#181b20'); mount.position.set(0, 0.48, 0.2); og.add(mount);
-          for (const mz of [-1.4, 1.6]) {
-            const nut = wCyl(0.32, 0.32, 2.1, '#64748b'); nut.rotation.z = Math.PI / 2; nut.position.set(0, 0.5, mz); og.add(nut);
+          const mount = wBox(1.70, 0.96, 5.4, '#181b20', { texKind: 'gunmetal_dark' }); mount.position.set(0, 0.48, 0.2); og.add(mount);
+          for (const mz of [-1.45, 1.65]) {
+            const nut = wCyl(0.34, 0.34, 2.2, '#94a3b8'); nut.rotation.z = Math.PI / 2; nut.position.set(0, 0.5, mz); og.add(nut);
           }
-          const body = wCyl(1.42, 1.24, 7.0, '#1e242d', { openEnded: true, side: THREE.DoubleSide, shininess: 56 });
-          body.rotation.x = Math.PI / 2; body.position.set(0, 2.12, 0.5); og.add(body);
-          const bellF = wCyl(1.74, 1.42, 2.6, '#181c24', { openEnded: true, side: THREE.DoubleSide, shininess: 64 });
-          bellF.rotation.x = Math.PI / 2; bellF.position.set(0, 2.12, 5.2); og.add(bellF);
-          const rearRing = wTorus(1.26, 0.16, '#111827'); rearRing.position.set(0, 2.12, -3.0); og.add(rearRing);
-          const frontRing = wTorus(1.74, 0.15, '#111827'); frontRing.position.set(0, 2.12, 6.45); og.add(frontRing);
-          const fiber = wCyl(0.14, 0.14, 4.2, '#ef4444', { basic: true }); fiber.rotation.x = Math.PI / 2; fiber.position.set(0, 3.68, 1.0); og.add(fiber);
-          for (const fz of [-0.9, 2.9]) { const fc = wBox(0.45, 0.42, 0.35, '#334155'); fc.position.set(0, 3.55, fz); og.add(fc); }
-          const capT = wCyl(0.38, 0.38, 0.75, '#475569'); capT.position.set(0, 3.62, -1.6); og.add(capT);
-          const capS = wCyl(0.36, 0.36, 0.7, '#475569'); capS.rotation.z = Math.PI / 2; capS.position.set(1.52, 2.12, -1.4); og.add(capS);
-          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.22, 28), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.08, side: THREE.DoubleSide }));
-          glass.position.set(0, 2.12, 1.5); og.add(glass);
-          sightCenterY = mountY + 2.12;
-          eyeZ = mountZ - 3.3;
+          const body = wCyl(1.46, 1.32, 6.8, '#1e242d', { openEnded: true, side: THREE.DoubleSide, shininess: 62, segs: opticSegs });
+          body.rotation.x = Math.PI / 2; body.position.set(0, 2.16, 0.5); og.add(body);
+          const bellF = wCyl(1.78, 1.46, 2.6, '#181c24', { openEnded: true, side: THREE.DoubleSide, shininess: 68, segs: opticSegs });
+          bellF.rotation.x = Math.PI / 2; bellF.position.set(0, 2.16, 5.2); og.add(bellF);
+          const rearRing = wTorus(1.32, 0.17, '#111827'); rearRing.position.set(0, 2.16, -2.9); og.add(rearRing);
+          const frontRing = wTorus(1.78, 0.16, '#111827'); frontRing.position.set(0, 2.16, 6.45); og.add(frontRing);
+          const fiber = wCyl(0.15, 0.15, 4.3, '#4ade80', { basic: true }); fiber.rotation.x = Math.PI / 2; fiber.position.set(0, 3.74, 1.0); og.add(fiber);
+          for (const fz of [-0.9, 2.9]) { const fc = wBox(0.46, 0.44, 0.36, '#334155'); fc.position.set(0, 3.60, fz); og.add(fc); }
+          const capT = wCyl(0.40, 0.40, 0.78, '#475569'); capT.position.set(0, 3.66, -1.5); og.add(capT);
+          const capS = wCyl(0.38, 0.38, 0.72, '#475569'); capS.rotation.z = Math.PI / 2; capS.position.set(1.56, 2.16, -1.4); og.add(capS);
+          // Lente focal interior con retícula ACOG 4x diegética 3D
+          const retDisc = new THREE.Mesh(new THREE.CircleGeometry(1.30, opticSegs), makeReticleMat('optic_acog'));
+          retDisc.position.set(0, 2.16, -1.75); retDisc.renderOrder = 10; og.add(retDisc);
+          const frontLens = new THREE.Mesh(new THREE.CircleGeometry(1.72, opticSegs), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false }));
+          frontLens.position.set(0, 2.16, 6.1); og.add(frontLens);
+          sightCenterY = mountY + 2.16;
+          eyeZ = mountZ - 2.9;
         } else if (kind === 'optic_6x') {
-          const railBase = wBox(1.75, 0.55, 7.8, '#141820'); railBase.position.set(0, 0.28, 0.5); og.add(railBase);
+          const railBase = wBox(1.80, 0.56, 8.0, '#141820', { texKind: 'gunmetal_dark' }); railBase.position.set(0, 0.28, 0.5); og.add(railBase);
           for (const rz of [-2.3, 3.1]) {
-            const leg = wBox(1.05, 1.45, 1.15, '#2b3442', { shininess: 65 }); leg.position.set(0, 0.85, rz); og.add(leg);
-            const clamp = wTorus(1.26, 0.19, '#334155', { shininess: 72 }); clamp.position.set(0, 2.22, rz); og.add(clamp);
-            const screw = wCyl(0.14, 0.14, 2.7, '#94a3b8'); screw.rotation.z = Math.PI / 2; screw.position.set(0, 2.22, rz); og.add(screw);
+            const leg = wBox(1.08, 1.48, 1.2, '#2b3442', { shininess: 68 }); leg.position.set(0, 0.86, rz); og.add(leg);
+            const clamp = wTorus(1.30, 0.20, '#334155', { shininess: 76 }); clamp.position.set(0, 2.26, rz); og.add(clamp);
+            const screw = wCyl(0.15, 0.15, 2.8, '#94a3b8'); screw.rotation.z = Math.PI / 2; screw.position.set(0, 2.26, rz); og.add(screw);
           }
-          const mainTube = wCyl(1.24, 1.24, 9.6, '#181e27', { openEnded: true, side: THREE.DoubleSide, shininess: 68 });
-          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.22, 0.8); og.add(mainTube);
-          const eyeBell = wCyl(1.52, 1.24, 2.8, '#202734', { openEnded: true, side: THREE.DoubleSide });
-          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.22, -5.2); og.add(eyeBell);
-          const frontBell = wCyl(1.72, 1.24, 3.0, '#202734', { openEnded: true, side: THREE.DoubleSide });
-          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.22, 7.0); og.add(frontBell);
-          const rearRing = wTorus(1.52, 0.17, '#0f172a'); rearRing.position.set(0, 2.22, -6.55); og.add(rearRing);
-          const frontRing = wTorus(1.72, 0.15, '#0f172a'); frontRing.position.set(0, 2.22, 8.45); og.add(frontRing);
-          const lever = wBox(0.24, 0.95, 0.34, '#fbbf24', { shininess: 82 }); lever.position.set(-1.1, 3.32, -3.8); lever.rotation.z = 0.55; og.add(lever);
-          const turTop = wCyl(0.48, 0.52, 1.15, '#334155', { shininess: 74 }); turTop.position.set(0, 3.68, 0.6); og.add(turTop);
-          const turCap = wCyl(0.5, 0.5, 0.2, '#fbbf24'); turCap.position.set(0, 4.26, 0.6); og.add(turCap);
-          const turSide = wCyl(0.44, 0.44, 1.0, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.52, 2.22, 0.6); og.add(turSide);
-          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.20, 28), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide }));
-          glass.position.set(0, 2.22, 2.0); og.add(glass);
-          sightCenterY = mountY + 2.22;
-          eyeZ = mountZ - 6.6;
+          const mainTube = wCyl(1.28, 1.28, 9.6, '#181e27', { openEnded: true, side: THREE.DoubleSide, shininess: 72, segs: opticSegs });
+          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.26, 0.8); og.add(mainTube);
+          const eyeBell = wCyl(1.56, 1.28, 2.8, '#202734', { openEnded: true, side: THREE.DoubleSide, segs: opticSegs });
+          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.26, -5.2); og.add(eyeBell);
+          const frontBell = wCyl(1.76, 1.28, 3.0, '#202734', { openEnded: true, side: THREE.DoubleSide, segs: opticSegs });
+          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.26, 7.0); og.add(frontBell);
+          const rearRing = wTorus(1.56, 0.18, '#0f172a'); rearRing.position.set(0, 2.26, -6.55); og.add(rearRing);
+          const frontRing = wTorus(1.76, 0.16, '#0f172a'); frontRing.position.set(0, 2.26, 8.45); og.add(frontRing);
+          const lever = wBox(0.25, 0.98, 0.36, '#fbbf24', { shininess: 84 }); lever.position.set(-1.14, 3.36, -3.8); lever.rotation.z = 0.55; og.add(lever);
+          const turTop = wCyl(0.50, 0.54, 1.18, '#334155', { shininess: 76 }); turTop.position.set(0, 3.72, 0.6); og.add(turTop);
+          const turCap = wCyl(0.52, 0.52, 0.22, '#fbbf24'); turCap.position.set(0, 4.32, 0.6); og.add(turCap);
+          const turSide = wCyl(0.46, 0.46, 1.05, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.56, 2.26, 0.6); og.add(turSide);
+          // Lente focal interior con retícula LPVO 6x diegética 3D
+          const retDisc = new THREE.Mesh(new THREE.CircleGeometry(1.48, opticSegs), makeReticleMat('optic_6x'));
+          retDisc.position.set(0, 2.26, -5.65); retDisc.renderOrder = 10; og.add(retDisc);
+          const frontLens = new THREE.Mesh(new THREE.CircleGeometry(1.68, opticSegs), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false }));
+          frontLens.position.set(0, 2.26, 8.1); og.add(frontLens);
+          sightCenterY = mountY + 2.26;
+          eyeZ = mountZ - 6.55;
         } else if (kind === 'optic_8x' || kind === 'optic_sniper') {
-          const railBase = wBox(1.85, 0.6, 9.2, '#111827'); railBase.position.set(0, 0.3, 0.8); og.add(railBase);
+          const railBase = wBox(1.88, 0.62, 9.2, '#111827', { texKind: 'gunmetal_dark' }); railBase.position.set(0, 0.31, 0.8); og.add(railBase);
           for (const rz of [-2.8, 3.4]) {
-            const leg = wBox(1.1, 1.5, 1.3, '#334155', { shininess: 70 }); leg.position.set(0, 0.9, rz); og.add(leg);
-            const clamp = wTorus(1.28, 0.21, '#334155', { shininess: 76 }); clamp.position.set(0, 2.28, rz); og.add(clamp);
-            const bolt = wCyl(0.16, 0.16, 2.8, '#cbd5e1'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 2.28, rz); og.add(bolt);
+            const leg = wBox(1.12, 1.52, 1.32, '#334155', { shininess: 72 }); leg.position.set(0, 0.92, rz); og.add(leg);
+            const clamp = wTorus(1.32, 0.22, '#334155', { shininess: 78 }); clamp.position.set(0, 2.32, rz); og.add(clamp);
+            const bolt = wCyl(0.17, 0.17, 2.9, '#cbd5e1'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 2.32, rz); og.add(bolt);
           }
-          const mainTube = wCyl(1.24, 1.24, 10.6, '#111827', { openEnded: true, side: THREE.DoubleSide, shininess: 72 });
-          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.28, 0.8); og.add(mainTube);
-          const eyeBell = wCyl(1.58, 1.24, 3.0, '#181e28', { openEnded: true, side: THREE.DoubleSide });
-          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.28, -5.8); og.add(eyeBell);
-          const frontBell = wCyl(2.08, 1.24, 4.4, '#181e28', { openEnded: true, side: THREE.DoubleSide });
-          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.28, 8.1); og.add(frontBell);
-          const sunshade = wCyl(2.08, 2.08, 2.6, '#141923', { openEnded: true, side: THREE.DoubleSide });
-          sunshade.rotation.x = Math.PI / 2; sunshade.position.set(0, 2.28, 11.5); og.add(sunshade);
-          const rearRing = wTorus(1.58, 0.19, '#0f172a'); rearRing.position.set(0, 2.28, -7.25); og.add(rearRing);
-          const frontRing = wTorus(2.08, 0.16, '#0f172a'); frontRing.position.set(0, 2.28, 12.75); og.add(frontRing);
-          const turTop = wCyl(0.52, 0.56, 1.35, '#334155', { shininess: 78 }); turTop.position.set(0, 3.82, 0.5); og.add(turTop);
-          const turRing = wCyl(0.58, 0.58, 0.22, '#ef4444'); turRing.position.set(0, 4.35, 0.5); og.add(turRing);
-          const turSide = wCyl(0.48, 0.48, 1.1, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.58, 2.28, 0.5); og.add(turSide);
-          const parWheel = wCyl(0.72, 0.72, 0.45, '#1f2937'); parWheel.rotation.z = Math.PI / 2; parWheel.position.set(-1.55, 2.28, 0.5); og.add(parWheel);
-          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.22, 32), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.06, side: THREE.DoubleSide }));
-          glass.position.set(0, 2.28, 2.2); og.add(glass);
-          sightCenterY = mountY + 2.28;
-          eyeZ = mountZ - 7.3;
+          const mainTube = wCyl(1.28, 1.28, 10.6, '#111827', { openEnded: true, side: THREE.DoubleSide, shininess: 74, segs: opticSegs });
+          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.32, 0.8); og.add(mainTube);
+          const eyeBell = wCyl(1.64, 1.28, 3.0, '#181e28', { openEnded: true, side: THREE.DoubleSide, segs: opticSegs });
+          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.32, -5.8); og.add(eyeBell);
+          const frontBell = wCyl(2.12, 1.28, 4.4, '#181e28', { openEnded: true, side: THREE.DoubleSide, segs: opticSegs });
+          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.32, 8.1); og.add(frontBell);
+          const sunshade = wCyl(2.12, 2.12, 2.6, '#141923', { openEnded: true, side: THREE.DoubleSide, segs: opticSegs });
+          sunshade.rotation.x = Math.PI / 2; sunshade.position.set(0, 2.32, 11.5); og.add(sunshade);
+          const rearRing = wTorus(1.64, 0.20, '#0f172a'); rearRing.position.set(0, 2.32, -7.25); og.add(rearRing);
+          const frontRing = wTorus(2.12, 0.17, '#0f172a'); frontRing.position.set(0, 2.32, 12.75); og.add(frontRing);
+          const turTop = wCyl(0.54, 0.58, 1.38, '#334155', { shininess: 80 }); turTop.position.set(0, 3.88, 0.5); og.add(turTop);
+          const turRing = wCyl(0.60, 0.60, 0.24, '#ef4444'); turRing.position.set(0, 4.42, 0.5); og.add(turRing);
+          const turSide = wCyl(0.50, 0.50, 1.12, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.62, 2.32, 0.5); og.add(turSide);
+          const parWheel = wCyl(0.74, 0.74, 0.48, '#1f2937'); parWheel.rotation.z = Math.PI / 2; parWheel.position.set(-1.58, 2.32, 0.5); og.add(parWheel);
+          // Lente focal interior con retícula Mil-Dot 8x diegética 3D
+          const retDisc = new THREE.Mesh(new THREE.CircleGeometry(1.56, opticSegs), makeReticleMat('optic_8x'));
+          retDisc.position.set(0, 2.32, -6.35); retDisc.renderOrder = 10; og.add(retDisc);
+          const frontLens = new THREE.Mesh(new THREE.CircleGeometry(2.02, opticSegs), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+          frontLens.position.set(0, 2.32, 10.2); og.add(frontLens);
+          sightCenterY = mountY + 2.32;
+          eyeZ = mountZ - 7.25;
         }
         g.add(og);
         g.userData.sightY = sightCenterY;
@@ -11630,46 +11969,121 @@
         g.userData.opticKind = kind;
       };
 
+      const attachMuzzleMods = (muzZStart, yBar, baseCol, baseR, isEnergy, isSilencedDefault) => {
+        let muzZ = muzZStart;
+        if (mCfg.muzzle === 'muzzle_silencer' && !isEnergy && weaponId !== 'm79') {
+          const collar = wCyl(1.04, 0.96, 1.3, '#475569', { shininess: 78, texKind: 'gunmetal' });
+          collar.rotation.x = Math.PI / 2; addPart(collar, 0, yBar, muzZ - 0.1);
+          const silEx = wCyl(1.24, 1.24, 8.4, '#181c24', { shininess: 50, texKind: 'gunmetal_dark' });
+          silEx.rotation.x = Math.PI / 2; addPart(silEx, 0, yBar, muzZ + 4.1);
+          for (let sr = 1.1; sr <= 7.2; sr += 1.45) {
+            addPart(wTorus(1.26, 0.08, '#334155'), 0, yBar, muzZ + sr);
+          }
+          const tipCap = wCyl(0.86, 1.20, 0.62, '#334155'); tipCap.rotation.x = Math.PI / 2; addPart(tipCap, 0, yBar, muzZ + 8.4);
+          muzZ += 8.4;
+        } else if (mCfg.muzzle === 'muzzle_comp' && !isEnergy && weaponId !== 'm79') {
+          addPart(wBox(2.38, 2.22, 4.5, '#272e3a', { shininess: 80, texKind: 'gunmetal' }), 0, yBar, muzZ + 1.85);
+          for (const pz of [0.6, 1.85, 3.1]) {
+            addPart(wBox(2.50, 0.88, 0.60, '#070a10'), 0, yBar, muzZ + pz);
+            addPart(wBox(0.88, 2.36, 0.56, '#070a10'), 0, yBar, muzZ + pz);
+          }
+          muzZ += 3.9;
+        } else if (!isEnergy && weaponId !== 'm79') {
+          if (weaponId === 'ak47' || weaponId === 'aks74u') {
+            // Freno de boca biselado característico del AKM
+            const collar = wCyl(0.92, 0.92, 1.0, '#1c2128', { shininess: 68 });
+            collar.rotation.x = Math.PI / 2; addPart(collar, 0, yBar, muzZ - 0.1);
+            const slant = wCyl(0.86, 0.96, 1.9, '#272e38', { shininess: 72 });
+            slant.rotation.x = Math.PI / 2; addPart(slant, 0, yBar, muzZ + 1.1);
+            const bore = wCyl(0.56, 0.56, 0.4, '#05070a'); bore.rotation.x = Math.PI / 2; addPart(bore, 0, yBar, muzZ + 2.05);
+            muzZ += 1.9;
+          } else if (weaponId === 'barrett') {
+            // Freno de boca antimaterial doble cámara en flecha (Barrett M82)
+            const brk = wExtrude('barrett_brk', [[0, -1.7], [4.6, -1.1], [4.6, 1.1], [0, 1.7]], 3.6, 0.12, '#1f2630', { shininess: 76 });
+            addPart(brk, 0, yBar, muzZ - 0.2);
+            for (const bz of [1.1, 2.8]) addPart(wBox(3.75, 1.5, 0.85, '#070a10'), 0, yBar, muzZ + bz);
+            muzZ += 4.3;
+          } else if (isSilencedDefault) {
+            const sil = wCyl(1.16, 1.12, 6.8, '#181c22', { shininess: 44, texKind: 'gunmetal_dark' });
+            sil.rotation.x = Math.PI / 2; addPart(sil, 0, yBar, muzZ + 2.8);
+            muzZ += 6.2;
+          } else {
+            const mb = wCyl(baseR, baseR * 0.92, 2.2, baseCol || '#181b20', { shininess: 68 });
+            mb.rotation.x = Math.PI / 2; addPart(mb, 0, yBar, muzZ + 0.5);
+            for (let a = 0; a < 4; a++) {
+              const ang = (a / 4) * Math.PI * 2;
+              addPart(wBox(0.28, 0.28, 1.15, '#070a10'), Math.cos(ang) * baseR * 0.86, yBar + Math.sin(ang) * baseR * 0.86, muzZ + 0.65);
+            }
+            muzZ += 1.4;
+          }
+        }
+        return muzZ;
+      };
+
+      const attachUnderMods = (hgZ, yBottom, sideX, allowVert = true) => {
+        if (mCfg.grip === 'grip_vert' && allowVert) {
+          addPart(wBox(1.75, 0.72, 2.45, '#334155', { shininess: 68 }), 0, yBottom - 0.35, hgZ + 0.5);
+          addPart(wCyl(0.68, 0.78, 4.5, '#1a1e26', { shininess: 30, texKind: 'polymer_blk' }), 0, yBottom - 2.6, hgZ + 0.5);
+          for (let gy = yBottom - 1.4; gy >= yBottom - 4.0; gy -= 0.75) addPart(wCyl(0.82, 0.82, 0.24, '#334155'), 0, gy, hgZ + 0.5);
+          addPart(wCyl(0.84, 0.78, 0.55, '#475569'), 0, yBottom - 4.75, hgZ + 0.5);
+        }
+        if (mCfg.grip === 'grip_laser') {
+          addPart(wBox(1.25, 1.18, 4.5, '#202630', { shininess: 56, texKind: 'gunmetal_dark' }), sideX, 0.68, hgZ + 0.6);
+          addPart(wCyl(0.36, 0.36, 0.36, '#475569'), sideX, 1.38, hgZ + 0.2);
+          addPart(wBox(0.46, 0.46, 0.48, '#111827'), sideX, 0.68, hgZ + 2.9);
+          addPart(fps3dSph(0.24, '#4ade80', { basic: true }), sideX, 0.68, hgZ + 3.12);
+          if (isViewmodel) addPart(wBox(0.085, 0.085, 135, '#4ade80', { basic: true, transparent: true, opacity: 0.44 }), sideX, 0.68, hgZ + 70);
+        }
+      };
+
+      // ======================== 1. ARMAS CUERPO A CUERPO (MELEES) ========================
       if (def.melee) {
         if (weaponId === 'chainsaw') {
-          addPart(wBox(4.4, 4.8, 8.8, '#ea580c', { shininess: 35 }), 0, 0.5, 1.5);
-          addPart(wBox(4.9, 1.1, 1.3, '#1f2937'), 0, 3.4, 3.2);
-          addPart(wBox(0.95, 2.9, 1.15, '#1f2937'), -2.15, 2.2, 3.2);
-          addPart(wBox(0.95, 2.9, 1.15, '#1f2937'), 2.15, 2.2, 3.2);
-          addPart(wBox(1.1, 2.5, 16.0, '#cbd5e1', { shininess: 78 }), 0, 0.4, 13.2);
-          for (let tz = 6; tz <= 20; tz += 2.2) {
-            addPart(wBox(1.45, 0.7, 0.8, '#1e293b'), 0, 1.8, tz);
-            addPart(wBox(1.45, 0.7, 0.8, '#1e293b'), 0, -1.0, tz);
+          addPart(wExtrude('cs_body', [[-3.4, -2.0], [4.4, -2.0], [5.8, 0.8], [4.0, 3.0], [-2.8, 3.0]], 4.6, 0.28, '#ea580c', { shininess: 42 }), 0, 0.4, 1.5);
+          for (let vz = -1.2; vz <= 2.6; vz += 0.9) addPart(wBox(4.78, 0.35, 0.42, '#111827'), 0, 1.2, vz);
+          const topBar = wCyl(0.44, 0.44, 4.9, '#1f2937'); topBar.rotation.z = Math.PI / 2; addPart(topBar, 0, 3.55, 3.2);
+          addPart(wCyl(0.42, 0.42, 3.0, '#1f2937'), -2.2, 2.15, 3.2);
+          addPart(wCyl(0.42, 0.42, 3.0, '#1f2937'), 2.2, 2.15, 3.2);
+          addPart(wExtrude('cs_bar', [[0, -1.25], [14.5, -1.05], [16.8, 0], [14.5, 1.05], [0, 1.25]], 0.95, 0.12, '#cbd5e1', { shininess: 84, texKind: 'chrome' }), 0, 0.4, 5.4);
+          for (let tz = 6; tz <= 20.5; tz += 1.9) {
+            addPart(wBox(1.32, 0.65, 0.65, '#1e293b'), 0, 1.75, tz);
+            addPart(wBox(1.32, 0.65, 0.65, '#1e293b'), 0, -0.95, tz);
           }
           g.userData.gripLocal = new THREE.Vector3(0, 0.5, -2.2);
           g.userData.foreLocal = new THREE.Vector3(-1.4, 3.2, 3.2);
           g.userData.twoHanded = true;
         } else if (weaponId === 'axe' || weaponId === 'sledge') {
-          const handle = wCyl(0.68, 0.78, 21.5, '#92400e', { shininess: 14 });
-          handle.rotation.x = Math.PI / 2; addPart(handle, 0, 0, 8.5);
+          const handle = wCyl(0.66, 0.78, 22.0, '#ffffff', { shininess: 22, texKind: 'wood_walnut' });
+          handle.rotation.x = Math.PI / 2; addPart(handle, 0, 0, 8.6);
           if (weaponId === 'axe') {
-            addPart(wBox(1.5, 7.8, 5.4, '#dc2626', { shininess: 40 }), 0, -1.6, 16.5);
-            addPart(wBox(0.65, 7.4, 1.8, '#f1f5f9', { shininess: 85 }), 0, -1.6, 19.4);
+            addPart(wExtrude('axe_head', [[-2.6, -1.8], [2.2, -4.8], [3.6, -4.4], [3.6, 4.4], [2.2, 4.8], [-2.6, 1.8]], 1.45, 0.18, '#dc2626', { shininess: 48 }), 0, -1.2, 16.8);
+            addPart(wBox(0.52, 8.4, 1.5, '#f1f5f9', { shininess: 92, texKind: 'chrome' }), 0, -1.2, 20.1);
           } else {
-            addPart(wBox(5.0, 6.4, 5.6, '#334155', { shininess: 55 }), 0, 0, 17.5);
-            addPart(wBox(5.3, 5.5, 1.2, '#94a3b8', { shininess: 75 }), 0, 0, 20.3);
+            addPart(wBox(5.2, 6.6, 5.8, '#334155', { shininess: 60, texKind: 'gunmetal' }), 0, 0, 17.6);
+            addPart(wBox(5.5, 5.6, 1.2, '#cbd5e1', { shininess: 84, texKind: 'chrome' }), 0, 0, 20.5);
+            addPart(wBox(5.5, 5.6, 1.2, '#cbd5e1', { shininess: 84, texKind: 'chrome' }), 0, 0, 14.7);
           }
           g.userData.gripLocal = new THREE.Vector3(0, 0, 0.5);
           g.userData.foreLocal = new THREE.Vector3(0, 0, 5.5);
         } else if (weaponId === 'crowbar') {
-          const bar = wCyl(0.55, 0.55, 18.2, '#b91c1c', { shininess: 48 });
+          const bar = wCyl(0.55, 0.55, 18.4, '#b91c1c', { shininess: 54 });
           bar.rotation.x = Math.PI / 2; addPart(bar, 0, 0, 8.0);
-          addPart(wBox(1.2, 4.0, 1.7, '#e2e8f0', { shininess: 80 }), 0, 1.7, 17.3, 0.42, 0, 0);
+          addPart(wExtrude('crow_tip', [[0, -0.6], [2.4, 0.4], [3.4, 3.2], [2.2, 3.8], [1.2, 1.4], [-0.4, 0.5]], 1.25, 0.12, '#e2e8f0', { shininess: 86, texKind: 'chrome' }), 0, 0, 16.5);
           g.userData.gripLocal = new THREE.Vector3(0, 0, 1.0);
         } else {
-          const blLen = weaponId === 'katana' ? 23.8 : (weaponId === 'machete' ? 16.8 : 10.8);
-          const blH = weaponId === 'machete' ? 2.7 : (weaponId === 'katana' ? 1.25 : 1.75);
-          const hCol = weaponId === 'katana' ? '#1e1b4b' : '#3f2a14';
-          addPart(wBox(1.25, 1.7, 6.4, hCol, { shininess: 14 }), 0, 0, 0);
-          for (let wz = -2.2; wz <= 2.2; wz += 1.4) addPart(wBox(1.38, 1.78, 0.45, weaponId === 'katana' ? '#e2e8f0' : '#1f2937'), 0, 0, wz);
-          addPart(wBox(2.8, 3.8, 0.95, weaponId === 'katana' ? '#eab308' : '#475569', { shininess: 72 }), 0, 0, 3.5);
-          addPart(wBox(0.52, blH, blLen, '#f1f5f9', { shininess: 92, specular: '#ffffff' }), 0, 0.2, 3.9 + blLen * 0.5);
-          addPart(wBox(0.28, blH * 0.45, blLen * 0.96, '#94a3b8', { shininess: 80 }), 0, 0.65, 3.9 + blLen * 0.5);
+          const blLen = weaponId === 'katana' ? 24.5 : (weaponId === 'machete' ? 17.5 : 11.2);
+          const blH = weaponId === 'machete' ? 2.8 : (weaponId === 'katana' ? 1.25 : 1.85);
+          const hCol = weaponId === 'katana' ? '#1e1b4b' : '#ffffff';
+          addPart(wBox(1.25, 1.75, 6.6, hCol, { shininess: 18, texKind: weaponId === 'katana' ? 'polymer_blk' : 'wood_walnut' }), 0, 0, 0);
+          for (let wz = -2.3; wz <= 2.3; wz += 1.15) addPart(wBox(1.40, 1.84, 0.42, weaponId === 'katana' ? '#e2e8f0' : '#1f2937'), 0, 0, wz);
+          addPart(wBox(3.0, 4.0, 0.95, weaponId === 'katana' ? '#eab308' : '#475569', { shininess: 78 }), 0, 0, 3.5);
+          const bladePts = weaponId === 'katana'
+            ? [[0, -0.65], [blLen - 2.6, -0.50], [blLen, 0.25], [blLen - 1.8, 0.65], [0, 0.65]]
+            : (weaponId === 'machete'
+              ? [[0, -1.1], [blLen - 3.5, -1.5], [blLen, -0.5], [blLen - 1.5, 1.3], [0, 1.1]]
+              : [[0, -0.95], [blLen - 2.8, -0.95], [blLen, 0.15], [blLen - 3.2, 0.95], [0, 0.95]]);
+          addPart(wExtrude('bl_' + weaponId, bladePts, 0.56, 0.08, '#f1f5f9', { shininess: 96, specular: '#ffffff', texKind: 'chrome' }), 0, 0.2, 3.9);
+          addPart(wBox(0.64, blH * 0.24, blLen * 0.72, '#64748b', { shininess: 72 }), 0, 0.35, 4.2 + blLen * 0.38);
           g.userData.gripLocal = new THREE.Vector3(0, 0, 0);
         }
         return g;
@@ -11683,38 +12097,34 @@
       const isWood = ['ak47', 'mosin', 'svd', 'pkm', 'm79', 'sawedoff', 'aks74u', 'vss', 'mg42'].includes(weaponId);
       const isTan = weaponId === 'scarh';
       const isOlive = ['aug', 'awp', 'rpg7', 'm60'].includes(weaponId);
-      const isSilenced = ['m4a1', 'usp', 'vss'].includes(weaponId) || mCfg.muzzle === 'muzzle_silencer';
-      const hasComp = mCfg.muzzle === 'muzzle_comp';
+      const isSilencedDefault = ['m4a1', 'usp', 'vss'].includes(weaponId);
       const hasExtMag = mCfg.mag === 'mag_ext';
       const hasQuickMag = mCfg.mag === 'mag_quick';
       const hasLaser = mCfg.grip === 'grip_laser';
       const hasVertGrip = mCfg.grip === 'grip_vert';
       const isEnergy = ['railgun', 'plasma', 'taser'].includes(weaponId);
 
-      const recCol = isTan ? '#ca8a04' : (isOlive ? '#3f6212' : (isEnergy ? (weaponId === 'plasma' ? '#4c1d95' : '#1e293b') : (weaponId === 'deagle' || weaponId === 'magnum' ? '#cbd5e1' : '#334155')));
-      const darkCol = '#181b20';
-      const stockCol = isWood ? '#854d0e' : (isTan ? '#a16207' : (isOlive ? '#365314' : '#1f2329'));
-      const barrelCol = '#475569';
-
+      // ======================== 2. MINIGUN / RPG-7 / FLAMETHROWER ========================
       if (weaponId === 'minigun') {
-        addPart(wBox(5.4, 5.4, 11.4, '#334155'), 0, 0, 2.0);
-        addPart(wBox(5.8, 1.1, 6.4, '#18181b'), 0, 3.7, 2.5);
-        addPart(wBox(4.4, 4.6, 5.8, '#3f6212', { shininess: 18 }), -3.8, -2.2, 3.0);
+        addPart(wCyl(2.9, 2.9, 10.5, '#334155', { shininess: 60, texKind: 'gunmetal' }), 0, 0, 2.0, Math.PI / 2, 0, 0);
+        addPart(wBox(5.6, 4.8, 8.6, '#272f3c', { shininess: 54 }), 0, 0.2, 0.5);
+        addPart(wCyl(0.45, 0.45, 5.8, '#18181b'), 0, 3.85, 2.5, 0, 0, Math.PI / 2);
+        addPart(wCyl(0.42, 0.42, 2.8, '#18181b'), -2.7, 2.5, 2.5);
+        addPart(wCyl(0.42, 0.42, 2.8, '#18181b'), 2.7, 2.5, 2.5);
+        addPart(wBox(4.6, 4.8, 6.2, '#3f6212', { shininess: 22, texKind: 'polymer_olive' }), -4.0, -2.2, 2.8);
+        for (let bz = 0.6; bz <= 4.4; bz += 0.85) addPart(wBox(2.2, 0.65, 0.48, '#eab308', { shininess: 86 }), -2.1, -0.4, bz);
         const cluster = new THREE.Group(); cluster.name = 'spinCluster'; cluster.position.set(0, 0, 15.2);
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2;
-          const b = wCyl(0.56, 0.56, 17.0, '#cbd5e1', { shininess: 78 });
-          b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * 1.9, Math.sin(a) * 1.9, 0); cluster.add(b);
+          const b = wCyl(0.56, 0.56, 17.5, '#cbd5e1', { shininess: 84, texKind: 'chrome' });
+          b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * 1.92, Math.sin(a) * 1.92, 0); cluster.add(b);
         }
-        for (const cz of [-2.0, 2.2, 6.2]) {
-          const cl = wCyl(2.55, 2.55, 1.35, '#475569'); cl.rotation.x = Math.PI / 2; cl.position.z = cz; cluster.add(cl);
+        for (const cz of [-2.4, 2.2, 6.6]) {
+          const cl = wCyl(2.65, 2.65, 1.35, '#475569', { shininess: 68 }); cl.rotation.x = Math.PI / 2; cl.position.z = cz; cluster.add(cl);
         }
         g.add(cluster);
-        if (hasLaser) {
-          addPart(wBox(1.1, 1.1, 3.6, '#111827'), 3.1, 1.2, 6.0);
-          if (isViewmodel) addPart(wBox(0.14, 0.14, 95, '#4ade80', { basic: true, transparent: true, opacity: 0.42 }), 3.1, 1.2, 55);
-        }
-        g.userData.muzzleZ = 24.4;
+        if (hasLaser) attachUnderMods(5.4, -2.0, 3.2, false);
+        g.userData.muzzleZ = 24.6;
         g.userData.sightY = 4.6; g.userData.sightZ = 0; g.userData.opticKind = 'iron';
         g.userData.gripLocal = new THREE.Vector3(0, 0.5, -2.5);
         g.userData.foreLocal = new THREE.Vector3(-0.8, 3.6, 3.2);
@@ -11723,13 +12133,16 @@
       }
 
       if (weaponId === 'rpg7') {
-        const tube = wCyl(1.45, 1.45, 24.5, '#525252'); tube.rotation.x = Math.PI / 2; addPart(tube, 0, 0.5, 4.0);
-        const coneB = wCyl(1.45, 2.4, 3.6, '#3f3f46'); coneB.rotation.x = Math.PI / 2; addPart(coneB, 0, 0.5, -9.2);
-        const wood = wCyl(1.8, 1.8, 8.8, '#92400e', { shininess: 16 }); wood.rotation.x = Math.PI / 2; addPart(wood, 0, 0.5, 2.5);
-        addPart(wBox(1.3, 4.6, 2.1, darkCol), 0, -2.2, 5.5);
-        const head1 = wCyl(3.0, 1.35, 4.8, '#365314', { shininess: 24 }); head1.rotation.x = Math.PI / 2; addPart(head1, 0, 0.5, 18.2);
-        const head2 = wCyl(0.42, 3.0, 4.4, '#365314', { shininess: 24 }); head2.rotation.x = Math.PI / 2; addPart(head2, 0, 0.5, 22.8);
-        g.userData.muzzleZ = 25.2;
+        const tube = wCyl(1.48, 1.48, 25.0, '#475569', { shininess: 58, texKind: 'gunmetal' }); tube.rotation.x = Math.PI / 2; addPart(tube, 0, 0.5, 4.0);
+        const coneB = wCyl(1.48, 2.55, 3.8, '#334155', { shininess: 54 }); coneB.rotation.x = Math.PI / 2; addPart(coneB, 0, 0.5, -9.5);
+        const wood = wCyl(1.88, 1.88, 9.2, '#ffffff', { shininess: 22, texKind: 'wood_walnut' }); wood.rotation.x = Math.PI / 2; addPart(wood, 0, 0.5, 2.5);
+        for (const bz of [-2.0, 7.0]) addPart(wTorus(1.88, 0.16, '#1f2937'), 0, 0.5, bz);
+        addPart(wExtrude('rpg_g', [[-0.9, 0], [0.9, 0], [0.2, -4.6], [-1.5, -4.6]], 1.4, 0.12, '#181c22', { texKind: 'polymer_blk' }), 0, -0.6, 5.5);
+        addTriggerUnit(6.8, -0.9);
+        const head1 = wCyl(3.05, 1.38, 5.0, '#365314', { shininess: 30, texKind: 'polymer_olive' }); head1.rotation.x = Math.PI / 2; addPart(head1, 0, 0.5, 18.4);
+        const head2 = wCyl(0.42, 3.05, 4.6, '#365314', { shininess: 30, texKind: 'polymer_olive' }); head2.rotation.x = Math.PI / 2; addPart(head2, 0, 0.5, 23.1);
+        const fuse = wCyl(0.32, 0.42, 1.2, '#cbd5e1', { shininess: 85 }); fuse.rotation.x = Math.PI / 2; addPart(fuse, 0, 0.5, 25.9);
+        g.userData.muzzleZ = 26.5;
         g.userData.sightY = 2.8; g.userData.sightZ = 2.0; g.userData.opticKind = 'iron';
         g.userData.gripLocal = new THREE.Vector3(0, -2.2, 5.5);
         g.userData.foreLocal = new THREE.Vector3(-0.8, -0.8, 10.5);
@@ -11738,13 +12151,18 @@
       }
 
       if (weaponId === 'flamethrower') {
-        const tk1 = wCyl(2.05, 2.05, 10.2, '#dc2626', { shininess: 48 }); tk1.rotation.x = Math.PI / 2; addPart(tk1, -2.2, -0.2, -1.0);
-        const tk2 = wCyl(2.05, 2.05, 10.2, '#dc2626', { shininess: 48 }); tk2.rotation.x = Math.PI / 2; addPart(tk2, 2.2, -0.2, -1.0);
-        addPart(wBox(3.5, 3.3, 10.8, '#475569'), 0, 0.2, 5.5);
-        const noz = wCyl(1.12, 1.12, 11.4, '#7f1d1d'); noz.rotation.x = Math.PI / 2; addPart(noz, 0, 0.6, 15.0);
-        const tip = wCyl(1.75, 1.35, 2.3, '#334155'); tip.rotation.x = Math.PI / 2; addPart(tip, 0, 0.6, 21.2);
-        addPart(fps3dSph(0.95, '#f97316', { basic: true }), 0, 0.6, 22.8);
-        g.userData.muzzleZ = 23.2;
+        for (const sx of [-2.25, 2.25]) {
+          const tk = wCyl(2.05, 2.05, 10.4, '#dc2626', { shininess: 56 }); tk.rotation.x = Math.PI / 2; addPart(tk, sx, -0.2, -1.0);
+          addPart(fps3dSph(2.04, '#dc2626'), sx, -0.2, 4.2);
+          addPart(fps3dSph(2.04, '#b91c1c'), sx, -0.2, -6.2);
+          addPart(wTorus(2.10, 0.16, '#1f2937'), sx, -0.2, 1.6);
+          addPart(wTorus(2.10, 0.16, '#1f2937'), sx, -0.2, -3.6);
+        }
+        addPart(wBox(3.6, 3.4, 11.2, '#475569', { shininess: 56, texKind: 'gunmetal' }), 0, 0.2, 5.5);
+        const noz = wCyl(1.12, 1.18, 11.8, '#7f1d1d', { shininess: 52 }); noz.rotation.x = Math.PI / 2; addPart(noz, 0, 0.6, 15.2);
+        const tip = wCyl(1.80, 1.38, 2.5, '#334155', { shininess: 68 }); tip.rotation.x = Math.PI / 2; addPart(tip, 0, 0.6, 21.5);
+        addPart(fps3dSph(0.95, '#f97316', { basic: true }), 0, 0.6, 23.1);
+        g.userData.muzzleZ = 23.5;
         g.userData.sightY = 2.6; g.userData.sightZ = 2.0; g.userData.opticKind = 'iron';
         g.userData.gripLocal = new THREE.Vector3(0, -1.6, 2.5);
         g.userData.foreLocal = new THREE.Vector3(-0.8, -0.6, 10.2);
@@ -11752,47 +12170,95 @@
         return g;
       }
 
+      // ======================== 3. PISTOLAS DE ALTA GEOMETRÍA ========================
       if (isPistol) {
-        addPart(wBox(1.62, 4.9, 2.4, weaponId === 'magnum' ? '#854d0e' : darkCol, { shininess: 16 }), 0, -2.5, -1.8, -0.22, 0, 0);
-        if (hasExtMag || hasQuickMag) {
-          addPart(wBox(1.32, hasExtMag ? 3.2 : 1.6, 1.9, hasQuickMag ? '#38bdf8' : '#111827'), 0, hasExtMag ? -5.8 : -5.1, -2.4, -0.22, 0, 0);
+        const isDeagle = weaponId === 'deagle';
+        const isMag = weaponId === 'magnum';
+        const isTec9 = weaponId === 'tec9';
+        const slideCol = isDeagle || isMag ? '#e2e8f0' : (weaponId === 'usp' ? '#3d443a' : (isEnergy ? '#0284c7' : '#334155'));
+        const slideTex = isDeagle || isMag ? 'chrome' : 'gunmetal';
+        const gripCol = isMag || weaponId === 'm1911' ? '#ffffff' : '#1b1f26';
+        const gripTex = isMag || weaponId === 'm1911' ? 'wood_walnut' : 'polymer_blk';
+
+        // Empuñadura ergonómica biselada
+        const pGrip = wExtrude('pgrip_' + (isMag ? 'rev' : 'std'),
+          isMag ? [[-3.1, -5.0], [-0.9, -4.8], [-0.4, 0.1], [-2.5, 0.1]] : [[-3.2, -5.1], [-0.9, -5.1], [-0.2, 0.0], [-2.5, 0.0]],
+          1.72, 0.16, gripCol, { shininess: 22, texKind: gripTex });
+        addPart(pGrip, 0, 0, 0);
+        // Base de cargador o cargador extendido
+        if (hasExtMag || hasQuickMag || weaponId === 'b93r' || weaponId === 'glock18') {
+          const extH = hasExtMag ? 3.5 : (hasQuickMag ? 2.0 : 1.1);
+          addPart(wBox(1.36, extH, 1.95, hasQuickMag ? '#0284c7' : '#111827', { shininess: 46 }), 0, -5.0 - extH * 0.48, -2.2 - extH * 0.16, -0.22, 0, 0);
+        } else if (!isMag) {
+          addPart(wBox(1.66, 0.45, 2.25, '#111827'), 0, -5.25, -2.1, -0.22, 0, 0);
         }
-        addPart(wBox(1.8, 1.1, 8.8, darkCol), 0, -0.35, 1.8);
-        addPart(wBox(0.45, 1.15, 2.4, darkCol), 0, -1.5, 0.9);
+        // Armazón inferior + riel Picatinny + guardamonte y gatillo reales
+        addPart(wBox(1.88, 1.18, isDeagle ? 10.6 : 9.2, '#1a1f28', { shininess: 38, texKind: 'polymer_blk' }), 0, -0.35, 2.1);
+        addTriggerUnit(0.85, -0.75);
+        for (let rz = 3.2; rz <= 6.2; rz += 0.95) addPart(wBox(1.62, 0.25, 0.5, '#111827'), 0, -1.02, rz);
+
+        // Corredera biselada animada (`boltPart`) con estrías de agarre y ventana de expulsión con cañón cromado visible
         const slideG = new THREE.Group(); slideG.name = 'boltPart';
-        const slide = wBox(1.98, 2.0, 9.8, recCol, { shininess: weaponId === 'deagle' || weaponId === 'magnum' ? 82 : 52 });
-        slide.position.set(0, 0.85, 2.1); slideG.add(slide);
-        const ePort = wBox(2.04, 0.85, 2.4, '#0f172a'); ePort.position.set(0, 1.25, 1.2); slideG.add(ePort);
+        const slLen = isDeagle ? 11.4 : (isTec9 ? 11.0 : 10.2);
+        const slideMesh = wExtrude('pslide_' + (isDeagle ? 'd' : 's'),
+          isDeagle ? [[-2.7, 0.0], [8.7, 0.0], [8.7, 1.8], [7.2, 2.35], [-2.7, 2.35]] : [[-2.6, 0.0], [slLen - 2.6, 0.0], [slLen - 2.6, 1.85], [slLen - 3.2, 2.05], [-2.6, 2.05]],
+          isDeagle ? 2.25 : 2.02, 0.14, slideCol, { shininess: isDeagle || isMag ? 92 : 66, texKind: slideTex });
+        slideMesh.position.set(0, -0.05, 0); slideG.add(slideMesh);
+        // Ventana de expulsión y recámara cromada
+        const ePort = wBox(2.08, 0.85, 2.5, '#0b0f17'); ePort.position.set(0, 1.48, 1.35); slideG.add(ePort);
+        const chamber = wCyl(0.64, 0.64, 2.4, '#e2e8f0', { shininess: 92, texKind: 'chrome' }); chamber.rotation.x = Math.PI / 2; chamber.position.set(0, 1.12, 1.35); slideG.add(chamber);
+        // Estrías traseras de la corredera
+        for (let sz = -2.1; sz <= -0.3; sz += 0.42) {
+          const ser = wBox((isDeagle ? 2.30 : 2.08), 1.35, 0.18, '#0b0f17'); ser.position.set(0, 0.95, sz); slideG.add(ser);
+        }
+        // Martillo trasero
+        const ham = wBox(0.45, 0.85, 0.85, '#475569', { shininess: 76 }); ham.position.set(0, 0.95, -2.95); ham.rotation.x = -0.45; slideG.add(ham);
         addPart(slideG, 0, 0, 0);
-        if (weaponId === 'magnum') {
-          const cyl = wCyl(1.48, 1.48, 3.0, '#94a3b8', { shininess: 76 }); cyl.rotation.x = Math.PI / 2; addPart(cyl, 0, 0.45, 1.4);
+
+        if (isMag) {
+          const cyl = wCyl(1.56, 1.56, 3.2, '#cbd5e1', { shininess: 86, texKind: 'chrome' }); cyl.rotation.x = Math.PI / 2; addPart(cyl, 0, 0.55, 1.5);
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const flute = wCyl(0.32, 0.32, 2.5, '#475569'); flute.rotation.x = Math.PI / 2;
+            addPart(flute, Math.cos(a) * 1.45, 0.55 + Math.sin(a) * 1.45, 1.5);
+          }
+          // Cañón ventilado con banda superior
+          const mb = wCyl(0.66, 0.72, 6.6, '#e2e8f0', { shininess: 90, texKind: 'chrome' }); mb.rotation.x = Math.PI / 2; addPart(mb, 0, 1.05, 7.6);
+          addPart(wBox(0.75, 0.62, 6.4, '#cbd5e1', { shininess: 86 }), 0, 1.82, 7.5);
         }
-        if (isSilenced) {
-          const sil = wCyl(0.88, 0.88, 7.6, '#1e2024', { shininess: 32 }); sil.rotation.x = Math.PI / 2; addPart(sil, 0, 0.8, 10.6);
-          g.userData.muzzleZ = 14.8;
-        } else if (hasComp) {
-          addPart(wBox(1.85, 1.85, 3.2, '#334155', { shininess: 70 }), 0, 0.82, 8.4);
-          g.userData.muzzleZ = 10.6;
-        } else if (isEnergy) {
-          addPart(wBox(0.55, 0.6, 4.8, '#38bdf8', { basic: true }), -0.72, 0.9, 9.0);
-          addPart(wBox(0.55, 0.6, 4.8, '#38bdf8', { basic: true }), 0.72, 0.9, 9.0);
-          g.userData.muzzleZ = 11.8;
-        } else {
-          const b = wCyl(0.56, 0.56, 3.2, barrelCol); b.rotation.x = Math.PI / 2; addPart(b, 0, 0.9, 7.9);
-          g.userData.muzzleZ = 10.0;
+        if (isTec9) {
+          addPart(wBox(1.42, 6.2, 2.05, '#111827', { shininess: 35 }), 0, -3.5, 4.2);
+          const shroud = wCyl(0.95, 0.95, 6.4, '#272f3c', { shininess: 60 }); shroud.rotation.x = Math.PI / 2; addPart(shroud, 0, 0.95, 10.6);
         }
+
+        let pMuzZ = isDeagle ? 9.2 : (isMag ? 11.2 : (isTec9 ? 14.0 : 8.2));
+        if (isEnergy) {
+          addPart(wBox(0.56, 0.62, 5.2, '#38bdf8', { basic: true }), -0.74, 0.95, 9.2);
+          addPart(wBox(0.56, 0.62, 5.2, '#38bdf8', { basic: true }), 0.74, 0.95, 9.2);
+          pMuzZ = 12.0;
+        } else if (!isMag && !isTec9) {
+          const b = wCyl(0.58, 0.58, 2.8, '#64748b', { shininess: 82, texKind: 'chrome' }); b.rotation.x = Math.PI / 2; addPart(b, 0, 1.02, pMuzZ - 0.5);
+        }
+        pMuzZ = attachMuzzleMods(pMuzZ, 1.0, '#181c24', 0.85, isEnergy, isSilencedDefault);
+        g.userData.muzzleZ = pMuzZ + 0.6;
+
         if (hasLaser) {
-          addPart(wBox(1.0, 0.95, 2.8, '#111827'), 0, -1.25, 4.4);
-          addPart(wBox(0.28, 0.28, 0.2, '#4ade80', { basic: true }), 0, -1.25, 5.9);
-          if (isViewmodel) addPart(wBox(0.11, 0.11, 90, '#4ade80', { basic: true, transparent: true, opacity: 0.42 }), 0, -1.25, 51);
+          addPart(wBox(1.06, 0.96, 3.0, '#111827'), 0, -1.35, 4.6);
+          addPart(fps3dSph(0.22, '#4ade80', { basic: true }), 0, -1.35, 6.2);
+          if (isViewmodel) addPart(wBox(0.085, 0.085, 95, '#4ade80', { basic: true, transparent: true, opacity: 0.42 }), 0, -1.35, 53);
         }
+        const optBaseY = isDeagle ? 2.30 : 2.02;
         if (opticInfo.kind !== 'iron') {
-          attachOptic3D(opticInfo.kind, 1.85, 0.8);
+          attachOptic3D(opticInfo.kind, optBaseY, 0.8);
         } else {
-          addPart(wBox(0.45, 0.72, 0.55, '#0f172a'), -0.58, 2.08, -2.0);
-          addPart(wBox(0.45, 0.72, 0.55, '#0f172a'), 0.58, 2.08, -2.0);
-          addPart(wBox(0.26, 0.68, 0.45, '#4ade80', { basic: true }), 0, 2.10, 6.5);
-          g.userData.sightY = 2.24; g.userData.sightZ = -2.0; g.userData.opticKind = 'iron';
+          // Miras de hierro 3-puntos de tritio (100% 3D)
+          addPart(wBox(0.46, 0.76, 0.58, '#0f172a'), -0.58, optBaseY + 0.34, -2.0);
+          addPart(wBox(0.46, 0.76, 0.58, '#0f172a'), 0.58, optBaseY + 0.34, -2.0);
+          addPart(fps3dSph(0.11, '#e2e8f0', { basic: true }), -0.56, optBaseY + 0.48, -2.30);
+          addPart(fps3dSph(0.11, '#e2e8f0', { basic: true }), 0.56, optBaseY + 0.48, -2.30);
+          addPart(wBox(0.28, 0.78, 0.52, '#0f172a'), 0, optBaseY + 0.36, isDeagle ? 7.8 : 6.8);
+          addPart(fps3dSph(0.13, '#4ade80', { basic: true }), 0, optBaseY + 0.52, isDeagle ? 7.5 : 6.5);
+          g.userData.sightY = optBaseY + 0.52; g.userData.sightZ = -2.0; g.userData.opticKind = 'iron';
         }
         g.userData.gripLocal = new THREE.Vector3(0, -2.4, -1.8);
         g.userData.foreLocal = new THREE.Vector3(-0.7, -2.2, -1.2);
@@ -11800,119 +12266,409 @@
         return g;
       }
 
-      const recL = isSMG ? 10.6 : (isSniper ? 14.4 : (isLMG ? 15.2 : 12.8));
-      const barL = isSMG ? 6.8 : (isSniper ? 16.0 : (isLMG ? 13.0 : (isShotgun ? 11.8 : 10.8)));
-      addPart(wBox(2.05, 3.7, 8.4, stockCol, { shininess: isWood ? 22 : 28 }), 0, -0.5, -recL * 0.5 - 3.6);
-      addPart(wBox(2.18, 3.9, 1.0, '#111827', { shininess: 10 }), 0, -0.55, -recL * 0.5 - 7.8);
-      addPart(wBox(1.62, 4.7, 2.25, darkCol, { shininess: 16 }), 0, -3.0, -2.6, -0.25, 0, 0);
-      addPart(wBox(2.55, 3.5, recL, recCol, { shininess: 52 }), 0, 0.4, 0.5);
-      for (let rz = -recL * 0.38; rz <= recL * 0.42; rz += 1.55) {
-        addPart(wBox(1.65, 0.42, 0.85, '#18181b', { shininess: 35 }), 0, 2.28, rz);
+      // ======================== 4. AK-47 Y AKS-74U (ALTA GEOMETRÍA Y DETALLE ICÓNICO) ========================
+      if (weaponId === 'ak47' || weaponId === 'aks74u') {
+        const isShort = weaponId === 'aks74u';
+        const woodOpts = { shininess: 26, specular: '#78350f', texKind: 'wood_ak' };
+        const steelOpts = { shininess: 68, specular: '#94a3b8', texKind: 'gunmetal_dark' };
+
+        // 4.1 Culata: madera laminada curva biselada (AK-47) o culata esqueleto plegable (AKS-74U)
+        if (isShort) {
+          addPart(wCyl(0.30, 0.30, 8.8, '#2b323e', steelOpts), -0.65, 0.55, -10.2, Math.PI / 2, 0, 0);
+          addPart(wCyl(0.30, 0.30, 8.8, '#2b323e', steelOpts), -0.65, -1.55, -10.2, Math.PI / 2 - 0.14, 0, 0);
+          addPart(wBox(1.55, 3.6, 0.75, '#181c24', steelOpts), -0.35, -0.8, -14.6);
+        } else {
+          const akStock = wExtrude('ak_stock', [
+            [-14.8, -3.7], [-14.8, 0.6], [-6.1, 1.35], [-6.1, -1.45]
+          ], 2.05, 0.22, '#ffffff', woodOpts);
+          addPart(akStock, 0, 0, 0);
+          // Cantonera de acero estriada + anilla portafusil
+          addPart(wBox(2.14, 4.4, 0.65, '#181c24', steelOpts), 0, -1.55, -15.05);
+          addPart(wTorus(0.45, 0.11, '#64748b'), 0, -3.55, -13.2, 0, Math.PI / 2, 0);
+          // Placa de refuerzo donde se une la culata al cajón
+          addPart(wBox(2.16, 1.2, 1.2, '#232a35', steelOpts), 0, 0.9, -6.2);
+        }
+
+        // 4.2 Cajón de mecanismos estampado + cubierta superior curva acanalada + remaches + selector
+        const akRec = wExtrude('ak_rec', [
+          [-6.2, -1.45], [6.4, -1.45], [6.4, 1.35], [-6.2, 1.35]
+        ], 2.48, 0.14, '#242b35', steelOpts);
+        addPart(akRec, 0, 0, 0);
+        // Cubierta superior redondeada (dust cover) con 3 costillas transversales estampadas
+        const dust = wCyl(1.18, 1.22, 11.4, '#202630', { shininess: 72, texKind: 'gunmetal_dark' });
+        dust.rotation.x = Math.PI / 2; dust.scale.set(1.0, 11.4, 0.72); addPart(dust, 0, 1.28, -0.35);
+        for (const rz of [-4.2, -2.0, 0.2]) {
+          const rib = wTorus(1.12, 0.11, '#2b3340'); rib.scale.set(1.0, 0.76, 1.0); addPart(rib, 0, 1.32, rz);
+        }
+        // Botón trasero de desarme de la cubierta
+        addPart(wBox(0.82, 0.65, 0.85, '#475569', { shininess: 78 }), 0, 1.28, -6.25);
+        // Remaches laterales del cajón estampado AKM
+        for (const sx of [-1.27, 1.27]) {
+          for (const [rz, ry] of [[-5.2, 0.6], [-5.2, -0.8], [4.8, 0.7], [5.4, -0.7], [1.4, -0.95]]) {
+            addPart(fps3dSph(0.18, '#64748b'), sx, ry, rz);
+          }
+        }
+        // Palanca selectora de tiro en el lateral derecho + riel lateral dovetail izquierdo
+        addPart(wBox(0.22, 0.55, 5.2, '#334155', { shininess: 74 }), 1.36, 0.25, -0.8, 0.16, 0, 0);
+        addPart(wBox(0.32, 0.92, 5.4, '#181c22', steelOpts), -1.36, -0.1, -1.6);
+
+        // 4.3 Empuñadura ergonómica de madera/baquelita + guardamonte + gatillo + retén de cargador
+        const akGrip = wExtrude('ak_grip', [
+          [-4.8, -5.8], [-2.7, -5.8], [-1.7, -1.3], [-3.8, -1.3]
+        ], 1.65, 0.18, isShort ? '#b45309' : '#ffffff', isShort ? { shininess: 28, texKind: 'wood_ak' } : woodOpts);
+        addPart(akGrip, 0, 0, 0);
+        addTriggerUnit(-0.6, -1.4);
+        addPart(wBox(0.55, 1.15, 0.65, '#334155'), 0, -2.0, 1.15);
+
+        // 4.4 Cerrojo cromado animado (`boltPart`) con maneta curva icónica
+        const boltG = new THREE.Group(); boltG.name = 'boltPart';
+        const carrier = wBox(0.52, 0.92, 4.2, '#cbd5e1', { shininess: 92, texKind: 'chrome' }); carrier.position.set(1.18, 0.92, 1.4); boltG.add(carrier);
+        const handle = wCyl(0.26, 0.22, 1.65, '#e2e8f0', { shininess: 94 }); handle.rotation.z = Math.PI / 2 - 0.18; handle.position.set(1.95, 1.05, 0.45); boltG.add(handle);
+        addPart(boltG, 0, 0, 0);
+
+        // 4.5 Cargador curvo banana icónico (30 balas o 45 balas extendido) con costillas de refuerzo
+        const magCol = isShort ? '#c2410c' : '#232933';
+        const magTex = isShort ? 'polymer_tan' : 'gunmetal_dark';
+        const akMagPts = hasExtMag
+          ? [[1.8, -1.3], [4.7, -1.3], [6.6, -6.2], [9.4, -10.8], [6.7, -11.9], [4.1, -7.2], [1.9, -2.2]]
+          : [[1.8, -1.3], [4.7, -1.3], [6.1, -5.2], [7.8, -8.3], [5.2, -9.2], [3.6, -5.8], [1.9, -2.2]];
+        addPart(wExtrude('ak_mag_' + (hasExtMag ? 'ext' : 'std'), akMagPts, 1.72, 0.16, magCol, { shininess: 48, texKind: magTex }), 0, 0, 0);
+        // Nervadura trasera del cargador + base
+        addPart(wBox(1.88, 0.55, 2.95, '#334155', { shininess: 62 }), 0, hasExtMag ? -11.3 : -8.65, hasExtMag ? 8.0 : 6.45, 0.36, 0, 0);
+        if (hasQuickMag) {
+          addPart(wBox(1.95, 1.15, 2.8, '#0284c7', { shininess: 56 }), 0, hasExtMag ? -10.7 : -8.1, hasExtMag ? 7.7 : 6.2, 0.36, 0, 0);
+          const pullLoop = wTorus(0.75, 0.16, '#38bdf8'); pullLoop.rotation.y = Math.PI / 2;
+          addPart(pullLoop, 0, hasExtMag ? -12.1 : -9.4, hasExtMag ? 8.3 : 6.7);
+        }
+
+        // 4.6 Alza trasera de bloque tangente + guardamanos doble de madera contorneado (superior e inferior)
+        addPart(wBox(1.95, 1.18, 2.5, '#1e242d', steelOpts), 0, 1.85, 6.2);
+        const hgLen = isShort ? 6.2 : 8.6;
+        const hgZ = 6.4 + hgLen * 0.5;
+        // Guardamanos inferior de madera con abultamiento ergonómico y 2 ranuras de ventilación
+        const lowHg = wExtrude('ak_lhg_' + (isShort ? 's' : 'l'), [
+          [6.4, -1.35], [6.4 + hgLen, -1.05], [6.4 + hgLen, 0.68], [6.4, 0.82]
+        ], 2.46, 0.24, '#ffffff', woodOpts);
+        addPart(lowHg, 0, 0, 0);
+        // Guardamanos superior cilíndrico de madera sobre el tubo de gas
+        const upHg = wCyl(0.92, 0.96, hgLen * 0.88, '#ffffff', woodOpts);
+        upHg.rotation.x = Math.PI / 2; addPart(upHg, 0, 1.68, hgZ - 0.15);
+        // Ranuras oscuras de ventilación entre ambos guardamanos + casquillo delantero de acero
+        for (const sx of [-1.18, 1.18]) {
+          addPart(wBox(0.22, 0.36, hgLen * 0.58, '#0b0e14'), sx, 0.78, hgZ);
+        }
+        addPart(wBox(2.58, 2.55, 0.85, '#1f2630', steelOpts), 0, 0.22, 6.4 + hgLen + 0.2);
+
+        // 4.7 Tubo de gas + bloque de gas a 45° + cañón + baqueta de limpieza inferior + torre de mira delantera
+        const barLen = isShort ? 6.4 : 11.8;
+        const barStart = 6.4 + hgLen;
+        const gasLen = isShort ? 2.4 : 4.8;
+        const gasTube = wCyl(0.54, 0.54, gasLen, '#272f3c', steelOpts);
+        gasTube.rotation.x = Math.PI / 2; addPart(gasTube, 0, 1.62, barStart + gasLen * 0.5);
+        // Bloque de gas a 45 grados
+        const gasBlk = wExtrude('ak_gb', [[-0.9, 0], [0.8, 0], [0.1, 1.55], [-1.1, 1.55]], 1.45, 0.10, '#1e242d', steelOpts);
+        addPart(gasBlk, 0, 0.25, barStart + gasLen + 0.3);
+        // Cañón principal cilíndrico de acero pavonado
+        const bar = wCyl(0.58, 0.64, barLen, '#2f3744', { shininess: 76, texKind: 'gunmetal' });
+        bar.rotation.x = Math.PI / 2; addPart(bar, 0, 0.45, barStart + barLen * 0.5);
+        // Baqueta de limpieza fina debajo del cañón
+        const rod = wCyl(0.16, 0.16, barLen + hgLen * 0.8, '#64748b', { shininess: 78 });
+        rod.rotation.x = Math.PI / 2; addPart(rod, 0, -0.58, barStart + (barLen - hgLen * 0.8) * 0.48);
+
+        // Torre de mira delantera con protector circular semicerrado
+        const fsZ = barStart + barLen - 1.3;
+        const fsTower = wExtrude('ak_fs', [[-0.85, 0], [0.85, 0], [0.45, 2.65], [-0.45, 2.65]], 1.25, 0.08, '#1b2029', steelOpts);
+        addPart(fsTower, 0, 0.45, fsZ);
+        addPart(wBox(0.22, 1.25, 0.48, '#181c24'), -0.58, 2.75, fsZ);
+        addPart(wBox(0.22, 1.25, 0.48, '#181c24'), 0.58, 2.75, fsZ);
+        addPart(wBox(0.18, 0.92, 0.32, '#4ade80', { basic: true }), 0, 2.68, fsZ);
+
+        // Accesorios acoplados (óptica sobre montura lateral AK, empuñadura, láser, silenciador/compensador)
+        attachUnderMods(hgZ, -1.25, 1.55, true);
+        if (opticInfo.kind !== 'iron') {
+          // Montura lateral dovetail AK que sube sobre la cubierta
+          addPart(wBox(0.32, 2.6, 3.8, '#1e242d', steelOpts), -1.42, 1.25, -0.2);
+          addPart(wBox(1.85, 0.36, 6.2, '#1e242d', steelOpts), -0.45, 2.48, 0.2);
+          attachOptic3D(opticInfo.kind, 2.65, 0.4);
+        } else {
+          // Alza trasera AK con muesca U limpia
+          addPart(wBox(0.55, 0.65, 0.55, '#111827'), -0.52, 2.68, 5.2);
+          addPart(wBox(0.55, 0.65, 0.55, '#111827'), 0.52, 2.68, 5.2);
+          addPart(fps3dSph(0.09, '#e2e8f0', { basic: true }), -0.42, 2.86, 4.92);
+          addPart(fps3dSph(0.09, '#e2e8f0', { basic: true }), 0.42, 2.86, 4.92);
+          g.userData.sightY = 2.94; g.userData.sightZ = -1.5; g.userData.opticKind = 'iron';
+        }
+        const akMuz = attachMuzzleMods(barStart + barLen, 0.45, '#1c2128', 0.85, false, false);
+        g.userData.muzzleZ = akMuz + 0.7;
+        g.userData.gripLocal = new THREE.Vector3(0, -2.8, -3.2);
+        g.userData.foreLocal = new THREE.Vector3(-0.6, hasVertGrip ? -3.0 : -0.6, hgZ);
+        g.userData.twoHanded = true;
+        return g;
       }
+
+      // ======================== 5. RIFLES, SMGs, ESCOPETAS, FRANCOTIRADORES, LMGs Y ENERGÍA (ALTA GEOMETRÍA) ========================
+      const isBullpup = ['aug', 'famas', 'p90', 'ksg'].includes(weaponId);
+      const isAR = ['m16a4', 'm4a1', 'scarh', 'an94', 'galil'].includes(weaponId);
+      const recCol = isTan ? '#ca8a04' : (isOlive ? '#3f6212' : (isEnergy ? (weaponId === 'plasma' ? '#4c1d95' : '#1e293b') : '#2a323f'));
+      const recTex = isTan ? 'polymer_tan' : (isOlive ? 'polymer_olive' : (isEnergy ? 'gunmetal' : 'gunmetal_dark'));
+      const stockCol = isWood ? '#ffffff' : (isTan ? '#a16207' : (isOlive ? '#365314' : '#1d222b'));
+      const stockTex = isWood ? 'wood_walnut' : (isTan ? 'polymer_tan' : (isOlive ? 'polymer_olive' : 'polymer_blk'));
+      const barrelCol = '#475569';
+
+      const recL = isBullpup ? 16.5 : (isSMG ? 10.8 : (isSniper ? 14.8 : (isLMG ? 15.6 : 13.0)));
+      const barL = isBullpup ? (weaponId === 'p90' ? 4.2 : 9.4) : (isSMG ? 6.8 : (isSniper ? 16.8 : (isLMG ? 13.4 : (isShotgun ? 12.2 : 11.4))));
+
+      // 5.1 Culata contorneada según arquitectura del arma
+      if (!isBullpup) {
+        if (weaponId === 'scarh') {
+          // Culata bota SCAR-H con apoyo de mejilla elevado
+          addPart(wExtrude('scar_stk', [[-14.5, -3.4], [-14.5, 1.4], [-6.5, 1.6], [-6.5, -0.8]], 2.1, 0.22, stockCol, { shininess: 26, texKind: stockTex }), 0, 0, 0);
+          addPart(wBox(2.2, 1.2, 4.6, '#854d0e', { shininess: 22 }), 0, 1.75, -10.6);
+        } else if (weaponId === 'awp' || weaponId === 'svd' || weaponId === 'pkm' || weaponId === 'vss') {
+          // Culata esqueleto con orificio thumbhole
+          addPart(wExtrude('th_stk_top', [[-15.5, 0.2], [-6.8, 1.4], [-6.8, 0.1], [-15.5, -1.0]], 2.05, 0.18, stockCol, { shininess: 26, texKind: stockTex }), 0, 0, 0);
+          addPart(wExtrude('th_stk_bot', [[-15.5, -3.6], [-15.5, -2.0], [-7.0, -3.2], [-7.0, -4.4]], 1.95, 0.16, stockCol, { shininess: 26, texKind: stockTex }), 0, 0, 0);
+          addPart(wBox(2.15, 4.2, 1.4, '#111827'), 0, -1.65, -15.3);
+        } else if (weaponId === 'mp5' || weaponId === 'mp7' || weaponId === 'uzi' || weaponId === 'vector') {
+          // Culata retráctil / plegable táctica de doble varilla
+          for (const sx of [-0.92, 0.92]) {
+            const rod = wCyl(0.24, 0.24, 7.6, '#334155', { shininess: 70 }); rod.rotation.x = Math.PI / 2; addPart(rod, sx, 0.2, -recL * 0.5 - 3.8);
+          }
+          addPart(wBox(2.2, 3.6, 0.9, '#111827'), 0, -0.45, -recL * 0.5 - 7.6);
+        } else if (weaponId === 'm4a1' || weaponId === 'galil' || weaponId === 'm249') {
+          // Tubo buffer cilíndrico + culata telescópica Crane M4
+          const buf = wCyl(0.85, 0.85, 7.8, '#1f2630', { shininess: 54 }); buf.rotation.x = Math.PI / 2; addPart(buf, 0, 0.95, -recL * 0.5 - 3.8);
+          addPart(wExtrude('m4_crane', [[-7.6, -3.2], [-7.6, 1.6], [-2.0, 1.6], [-1.6, -0.6]], 2.15, 0.20, '#1d222b', { shininess: 28, texKind: 'polymer_blk' }), 0, 0, -recL * 0.5);
+          addPart(wBox(2.26, 4.8, 0.72, '#0f131a'), 0, -0.8, -recL * 0.5 - 7.8);
+        } else {
+          // Culata fija contorneada biselada (M16A4, Mosin, SPAS-12, M1014, M60, Barrett, etc.)
+          addPart(wExtrude('std_stk', [[-8.6, -3.4], [-8.6, 1.2], [0, 1.5], [0, -1.2]], 2.08, 0.20, stockCol, { shininess: 26, texKind: stockTex }), 0, 0, -recL * 0.5);
+          addPart(wBox(2.20, 4.6, 0.85, '#111827'), 0, -1.1, -recL * 0.5 - 8.7);
+        }
+      }
+
+      // 5.2 Empuñadura ergonómica + guardamonte + gatillo
+      const gripZ = isBullpup ? 2.4 : -2.6;
+      addPart(wExtrude('rif_grip', [[-1.6, -4.7], [0.6, -4.7], [1.4, -0.2], [-0.9, -0.2]], 1.62, 0.16, '#181c22', { shininess: 22, texKind: 'polymer_blk' }), 0, -1.2, gripZ);
+      addTriggerUnit(gripZ + 2.1, -1.35);
+
+      // 5.3 Receptor superior e inferior biselados con volumen real
+      if (isBullpup) {
+        addPart(wExtrude('bp_body_' + weaponId, [
+          [-9.5, -2.2], [7.2, -1.5], [7.8, 1.8], [5.8, 2.2], [-9.2, 2.2]
+        ], 2.68, 0.22, recCol, { shininess: 48, texKind: recTex }), 0, 0, 0);
+        addPart(wBox(2.80, 4.2, 0.85, '#111827'), 0, -0.1, -9.6);
+        if (weaponId === 'p90') {
+          // Cargador superior translúcido con balas de latón visibles
+          addPart(wBox(2.1, 1.15, 11.4, '#78716c', { transparent: true, opacity: 0.58, shininess: 72 }), 0, 2.75, -0.8);
+          for (let rz = -5.4; rz <= 3.6; rz += 0.9) addPart(wCyl(0.24, 0.24, 1.65, '#eab308', { shininess: 86 }), 0, 2.75, rz, 0, 0, Math.PI / 2);
+        } else if (weaponId === 'famas') {
+          // Asa característica FAMAS
+          addPart(wBox(1.5, 0.65, 11.6, '#1e242d'), 0, 3.85, -0.4);
+          addPart(wBox(1.5, 1.7, 1.2, '#1e242d'), 0, 2.95, -5.4);
+          addPart(wBox(1.5, 1.7, 1.2, '#1e242d'), 0, 2.95, 4.6);
+        } else if (weaponId === 'aug') {
+          // Empuñadura plegable frontal AUG
+          addPart(wCyl(0.55, 0.62, 4.0, '#1e242d', { texKind: 'polymer_blk' }), 0, -3.0, 9.2, 0.16, 0, 0);
+        }
+      } else {
+        // Receptor superior biselado + receptor inferior + deflector de vainas + ventana de expulsión
+        addPart(wExtrude('rec_up_' + recL.toFixed(0), [
+          [-recL * 0.5, 0.0], [recL * 0.5, 0.0], [recL * 0.5, 2.15], [-recL * 0.47, 2.15], [-recL * 0.5, 1.75]
+        ], 2.58, 0.16, recCol, { shininess: 58, texKind: recTex }), 0, 0, 0.5);
+        addPart(wExtrude('rec_lo_' + recL.toFixed(0), [
+          [-recL * 0.48, -1.48], [recL * 0.44, -1.48], [recL * 0.48, 0.12], [-recL * 0.48, 0.12]
+        ], 2.38, 0.14, shade(recCol[0] === '#' ? recCol : '#2a323f', -16), { shininess: 46, texKind: recTex }), 0, 0, 0.5);
+        // Alojamiento ensanchado del cargador (magwell)
+        if (!isShotgun && weaponId !== 'm79') {
+          addPart(wBox(2.74, 1.85, 3.6, shade(recCol[0] === '#' ? recCol : '#2a323f', -12), { shininess: 48 }), 0, -1.15, 3.0);
+        }
+        // Deflector de casquillos y forward assist en ARs
+        if (isAR) {
+          addPart(wBox(0.55, 0.92, 0.95, '#1e242d'), 1.48, 1.05, -1.2);
+          const fa = wCyl(0.32, 0.32, 1.2, '#334155'); fa.rotation.x = Math.PI / 2 - 0.35; addPart(fa, 1.48, 0.72, -3.4);
+          // Maneta T trasera AR-15
+          addPart(wBox(2.2, 0.45, 0.62, '#1f2630', { shininess: 72 }), 0, 1.88, -recL * 0.5 - 0.15);
+        }
+      }
+
+      // Riel Picatinny superior detallado con dientes
+      const railTopY = weaponId === 'famas' ? 4.22 : (weaponId === 'p90' ? 3.35 : 2.18);
+      if (weaponId !== 'mosin' && weaponId !== 'sawedoff' && weaponId !== 'm79') {
+        addRail(-recL * 0.42, recL * 0.48, railTopY, 1.66, 1.15);
+      }
+      if (weaponId === 'm16a4' && opticInfo.kind === 'iron') {
+        // Asa de transporte clásica M16A4 cuando no lleva mira externa
+        addPart(wBox(1.55, 0.62, 8.6, '#1b2029', { shininess: 54 }), 0, 3.68, -0.4);
+        addPart(wBox(1.55, 1.55, 1.35, '#1b2029'), 0, 2.82, -4.1);
+        addPart(wBox(1.55, 1.55, 1.35, '#1b2029'), 0, 2.82, 3.3);
+      }
+
+      // Cerrojo animado (`boltPart`)
       const boltG = new THREE.Group(); boltG.name = 'boltPart';
-      const bolt = wBox(0.55, 0.9, 3.6, '#94a3b8', { shininess: 85 }); bolt.position.set(1.32, 0.9, 0.8); boltG.add(bolt);
-      const chKnob = wBox(1.2, 0.5, 0.6, '#cbd5e1', { shininess: 85 }); chKnob.position.set(1.75, 0.9, -0.4); boltG.add(chKnob);
+      const bolt = wBox(0.52, 0.95, 3.8, '#cbd5e1', { shininess: 90, texKind: 'chrome' }); bolt.position.set(1.36, 0.96, 0.8); boltG.add(bolt);
+      if (isSniper && (weaponId === 'mosin' || weaponId === 'awp')) {
+        const bStem = wCyl(0.22, 0.22, 1.8, '#cbd5e1', { shininess: 92 }); bStem.rotation.z = Math.PI / 2 - 0.35; bStem.position.set(2.05, 0.82, -0.5); boltG.add(bStem);
+        const bBall = fps3dSph(0.48, '#e2e8f0', { shininess: 94 }); bBall.position.set(2.85, 0.48, -0.5); boltG.add(bBall);
+      } else {
+        const chKnob = wCyl(0.28, 0.24, 1.3, '#e2e8f0', { shininess: 90 }); chKnob.rotation.z = Math.PI / 2; chKnob.position.set(1.88, 0.98, -0.4); boltG.add(chKnob);
+      }
       addPart(boltG, 0, 0, 0);
 
-      const hgCol = isWood ? '#92400e' : (isTan ? '#a16207' : '#262930');
-      const hgZ = recL * 0.5 + barL * 0.32;
-      addPart(wBox(2.38, 2.8, barL * 0.64, hgCol, { shininess: isWood ? 22 : 30 }), 0, 0.3, hgZ);
-
-      if (hasVertGrip) {
-        addPart(wBox(1.75, 0.72, 2.4, '#334155', { shininess: 65 }), 0, -1.0, hgZ + 0.5);
-        addPart(wCyl(0.68, 0.76, 4.4, '#1a1e26', { shininess: 28 }), 0, -3.2, hgZ + 0.5);
-        for (let gy = -2.0; gy >= -4.4; gy -= 0.8) addPart(wCyl(0.80, 0.80, 0.26, '#334155'), 0, gy, hgZ + 0.5);
-        addPart(wCyl(0.82, 0.78, 0.55, '#475569'), 0, -5.35, hgZ + 0.5);
+      // 5.4 Guardamanos de alta geometría (ventilado, con rieles o madera contorneada)
+      const hgCol = isWood ? '#ffffff' : (isTan ? '#a16207' : (isOlive ? '#365314' : '#222833'));
+      const hgTex = isWood ? 'wood_walnut' : (isTan ? 'polymer_tan' : (isOlive ? 'polymer_olive' : 'polymer_blk'));
+      const hgLen = isBullpup ? 4.8 : barL * 0.64;
+      const hgZ = recL * 0.5 + hgLen * 0.5;
+      if (weaponId === 'mp5') {
+        // Guardamanos inclinado icónico + tubo superior de carga MP5
+        const upTube = wCyl(0.76, 0.76, hgLen + 2.2, '#2a313d', { shininess: 68, texKind: 'gunmetal' });
+        upTube.rotation.x = Math.PI / 2; addPart(upTube, 0, 1.72, hgZ + 0.4);
+        addPart(wExtrude('mp5_hg', [[-hgLen * 0.5, -1.25], [hgLen * 0.5, -0.75], [hgLen * 0.5, 1.1], [-hgLen * 0.5, 1.3]], 2.38, 0.24, '#181c22', { shininess: 30, texKind: 'polymer_blk' }), 0, 0, hgZ);
+      } else if (weaponId === 'vector') {
+        // Carcasa inclinada Super-V del Kriss Vector
+        addPart(wExtrude('vec_v', [[0, -1.5], [7.2, -1.5], [5.8, -6.2], [1.4, -6.2]], 2.42, 0.20, '#1e242d', { shininess: 46, texKind: 'polymer_blk' }), 0, 0, 1.2);
+        addPart(wBox(2.42, 2.7, hgLen, '#262d38', { shininess: 48 }), 0, 0.35, hgZ);
+      } else if (weaponId === 'spas12') {
+        // Escudo térmico bronce perforado + culata superior plegada con orificios (SPAS-12)
+        addPart(wBox(2.58, 2.4, hgLen + 2.0, '#786c52', { shininess: 54, texKind: 'gunmetal' }), 0, 0.75, hgZ + 0.5);
+        for (let vz = recL * 0.5 + 1.2; vz <= recL * 0.5 + hgLen + 1.2; vz += 1.45) {
+          addPart(wBox(2.68, 0.55, 0.62, '#090d12'), 0, 1.25, vz);
+        }
+        // Culata metálica plegada sobre el cajón
+        if (opticInfo.kind === 'iron') {
+          addPart(wBox(1.85, 0.42, 9.2, '#64748b', { shininess: 68 }), 0, 2.85, -1.2);
+        }
+      } else if (weaponId === 'mg42' || weaponId === 'm249' || weaponId === 'm60') {
+        // Camisa de refrigeración perforada + asa de transporte lateral
+        const shroud = wCyl(1.42, 1.48, hgLen + 2.2, '#272f3c', { shininess: 62, texKind: 'gunmetal' });
+        shroud.rotation.x = Math.PI / 2; addPart(shroud, 0, 0.65, hgZ + 0.5);
+        for (let vz = recL * 0.5 + 1.2; vz <= recL * 0.5 + hgLen + 1.6; vz += 1.6) {
+          addPart(wBox(2.96, 0.56, 0.72, '#070a10'), 0, 0.65, vz);
+        }
+        // Patas del bípode plegadas bajo el guardamanos
+        for (const sx of [-1.25, 1.25]) {
+          const bp = wCyl(0.24, 0.24, 7.2, '#1f2630'); bp.rotation.x = Math.PI / 2; addPart(bp, sx, -0.95, hgZ + 2.4);
+        }
+      } else {
+        // Guardamanos octagonal / biselado con ranuras de ventilación M-LOK / Picatinny
+        addPart(wExtrude('hg_std_' + hgLen.toFixed(0), [
+          [-hgLen * 0.5, -1.18], [hgLen * 0.5, -1.02], [hgLen * 0.5, 1.65], [-hgLen * 0.5, 1.78]
+        ], 2.44, 0.22, hgCol, { shininess: isWood ? 24 : 38, texKind: hgTex }), 0, 0, hgZ);
+        if (!isWood && !isShotgun) {
+          for (let vz = -hgLen * 0.36; vz <= hgLen * 0.36; vz += 1.5) {
+            addPart(wBox(2.54, 0.42, 0.75, '#0b0f17'), 0, 0.45, hgZ + vz);
+          }
+          addRail(recL * 0.5 + 0.4, recL * 0.5 + hgLen - 0.4, 1.85, 1.56, 1.15);
+        }
       }
-      if (hasLaser) {
-        addPart(wBox(1.25, 1.15, 4.4, '#202630', { shininess: 54 }), 1.72, 0.65, hgZ + 0.6);
-        addPart(wCyl(0.35, 0.35, 0.35, '#475569'), 1.72, 1.32, hgZ + 0.2);
-        addPart(wBox(0.45, 0.45, 0.45, '#111827'), 1.72, 0.65, hgZ + 2.85);
-        addPart(fps3dSph(0.24, '#4ade80', { basic: true }), 1.72, 0.65, hgZ + 3.02);
-        if (isViewmodel) addPart(wBox(0.09, 0.09, 130, '#4ade80', { basic: true, transparent: true, opacity: 0.44 }), 1.72, 0.65, hgZ + 68);
-      } else if (!isWood && !isShotgun && weaponId !== 'm79') {
-        addPart(wBox(0.85, 0.95, 3.0, '#111827'), 1.52, 0.55, hgZ + 0.5);
+
+      // Acoples inferiores y laterales (empuñadura vertical, módulo láser PEQ-15)
+      attachUnderMods(hgZ, -1.15, 1.68, weaponId !== 'sawedoff' && weaponId !== 'uzi');
+      if (!hasLaser && !isWood && !isShotgun && weaponId !== 'm79' && !isBullpup) {
+        addPart(wBox(0.82, 0.92, 2.8, '#141820'), 1.52, 0.55, hgZ + 0.5);
       }
 
+      // 5.5 Cañón / Tubo / Rieles de Energía / Doble Cañón
       if (isEnergy) {
         const coreCol = weaponId === 'plasma' ? '#c084fc' : '#38bdf8';
-        addPart(wBox(2.9, 1.05, barL + 2.6, '#334155', { shininess: 72 }), 0, 1.65, recL * 0.5 + barL * 0.5);
-        addPart(wBox(2.9, 1.05, barL + 2.6, '#334155', { shininess: 72 }), 0, -0.85, recL * 0.5 + barL * 0.5);
-        addPart(wBox(1.55, 1.25, barL + 2.2, coreCol, { basic: true }), 0, 0.4, recL * 0.5 + barL * 0.5);
+        addPart(wBox(2.95, 1.05, barL + 2.8, '#334155', { shininess: 78, texKind: 'gunmetal' }), 0, 1.68, recL * 0.5 + barL * 0.5);
+        addPart(wBox(2.95, 1.05, barL + 2.8, '#334155', { shininess: 78, texKind: 'gunmetal' }), 0, -0.82, recL * 0.5 + barL * 0.5);
+        addPart(wBox(1.58, 1.28, barL + 2.4, coreCol, { basic: true }), 0, 0.42, recL * 0.5 + barL * 0.5);
+        for (let cz = recL * 0.5 + 1.5; cz <= recL * 0.5 + barL; cz += 2.6) {
+          addPart(wTorus(1.65, 0.14, coreCol, { basic: true }), 0, 0.42, cz);
+        }
       } else if (weaponId === 'm79') {
-        const tube = wCyl(1.75, 1.75, 12.2, '#525252'); tube.rotation.x = Math.PI / 2; addPart(tube, 0, 0.6, recL * 0.5 + 4.5);
+        const tube = wCyl(1.78, 1.82, 12.6, '#525252', { shininess: 62, texKind: 'gunmetal' }); tube.rotation.x = Math.PI / 2; addPart(tube, 0, 0.6, recL * 0.5 + 4.8);
+        addPart(wTorus(1.80, 0.16, '#1f2630'), 0, 0.6, recL * 0.5 + 11.0);
+      } else if (weaponId === 'sawedoff') {
+        for (const sx of [-0.92, 0.92]) {
+          const sb = wCyl(0.82, 0.86, barL, '#475569', { shininess: 74, texKind: 'gunmetal' });
+          sb.rotation.x = Math.PI / 2; addPart(sb, sx, 0.85, recL * 0.5 + barL * 0.5);
+        }
       } else {
-        const barR = isSilenced ? 1.08 : (isShotgun ? 0.90 : 0.64);
-        const bar = wCyl(barR, barR, barL, isSilenced ? '#1e2024' : barrelCol, { shininess: 68 });
+        const barR = isSilencedDefault ? 1.12 : (isShotgun ? 0.90 : (isSniper ? 0.72 : 0.62));
+        const bar = wCyl(barR, barR * 1.06, barL, isSilencedDefault ? '#1c2028' : barrelCol, { shininess: 74, texKind: isSilencedDefault ? 'gunmetal_dark' : 'gunmetal' });
         bar.rotation.x = Math.PI / 2;
-        addPart(bar, 0, 0.9, recL * 0.5 + barL * 0.52);
+        addPart(bar, 0, 0.92, recL * 0.5 + barL * 0.52);
+        if (isSniper) {
+          // Estrías longitudinales del cañón flotante + bípode plegado
+          for (const sx of [-1.2, 1.2]) {
+            const leg = wCyl(0.22, 0.22, 6.8, '#1f2630'); leg.rotation.x = Math.PI / 2; addPart(leg, sx, -0.75, recL * 0.5 + barL * 0.55);
+          }
+        }
         if (isShotgun) {
-          const tub = wCyl(0.76, 0.76, barL * 0.85, '#1f2937');
-          tub.rotation.x = Math.PI / 2; addPart(tub, 0, -0.5, recL * 0.5 + barL * 0.44);
-          const pumpM = wBox(2.6, 2.2, 5.2, '#111827'); pumpM.name = 'pumpPart';
-          addPart(pumpM, 0, -0.45, recL * 0.5 + barL * 0.36);
+          const tub = wCyl(0.76, 0.76, barL * 0.86, '#1f2937', { shininess: 56 });
+          tub.rotation.x = Math.PI / 2; addPart(tub, 0, -0.52, recL * 0.5 + barL * 0.44);
+          const pumpG = new THREE.Group(); pumpG.name = 'pumpPart';
+          pumpG.position.set(0, -0.48, recL * 0.5 + barL * 0.36);
+          const pCore = wCyl(1.26, 1.26, 5.4, '#151921', { shininess: 28, texKind: 'polymer_blk' }); pCore.rotation.x = Math.PI / 2; pumpG.add(pCore);
+          for (let pz = -2.0; pz <= 2.0; pz += 0.72) {
+            const pRib = wTorus(1.28, 0.08, '#2b3340'); pRib.position.z = pz; pumpG.add(pRib);
+          }
+          g.add(pumpG);
         }
       }
 
+      // 5.6 Cargadores detallados por tipo de arma
+      const magZ = isBullpup ? -4.8 : 3.2;
       if (isLMG) {
-        addPart(wBox(hasExtMag ? 5.6 : 4.6, hasExtMag ? 5.8 : 4.9, 5.8, '#3f6212', { shininess: 18 }), 0, -3.4, 2.2);
-        for (let bz = 0.6; bz <= 3.8; bz += 0.95) addPart(wBox(2.2, 0.65, 0.55, '#eab308', { shininess: 78 }), 1.85, -0.65, bz);
+        addPart(wBox(hasExtMag ? 5.8 : 4.8, hasExtMag ? 6.0 : 5.0, 6.0, '#3f6212', { shininess: 24, texKind: 'polymer_olive' }), 0, -3.5, 2.2);
+        // Cinta de cartuchos de latón entrando al cajón
+        for (let bz = 0.2; bz <= 4.0; bz += 0.85) {
+          const round = wCyl(0.24, 0.24, 2.2, '#eab308', { shininess: 88 }); round.rotation.z = Math.PI / 2;
+          addPart(round, 1.95, -0.65, bz);
+          addPart(wBox(0.45, 0.45, 0.42, '#181c22'), 1.85, -0.65, bz);
+        }
       } else if (weaponId === 'aa12') {
-        const drum = wCyl(hasExtMag ? 3.8 : 3.1, hasExtMag ? 3.8 : 3.1, 2.9, '#18181b'); drum.rotation.x = Math.PI / 2; addPart(drum, 0, -3.2, 2.5);
+        const drum = wCyl(hasExtMag ? 3.85 : 3.2, hasExtMag ? 3.85 : 3.2, 3.0, '#181c22', { shininess: 42 }); drum.rotation.x = Math.PI / 2; addPart(drum, 0, -3.3, 2.5);
+        addPart(wTorus(hasExtMag ? 3.85 : 3.2, 0.16, '#334155'), 0, -3.3, 4.0);
+        addPart(wTorus(hasExtMag ? 3.85 : 3.2, 0.16, '#334155'), 0, -3.3, 1.0);
       } else if (!isShotgun && weaponId !== 'm79' && weaponId !== 'p90') {
-        const magCol = weaponId === 'aks74u' ? '#c2410c' : (isTan ? '#854d0e' : '#1a1e26');
-        const magH = (isSMG ? 6.4 : 5.6) * (hasExtMag ? 1.45 : 1.0);
-        addPart(wBox(1.62, magH, 2.45, magCol, { shininess: 34 }), 0, -1.0 - magH * 0.44, 3.2, 0.24, 0, 0);
+        const magCol = isTan ? '#854d0e' : '#1b2028';
+        const magH = (isSMG ? 6.6 : (isSniper ? 4.4 : 5.8)) * (hasExtMag ? 1.45 : 1.0);
+        const magTilt = weaponId === 'an94' ? 0.22 : 0;
+        const magMesh = wExtrude('mag_' + magH.toFixed(0), [
+          [-1.25, 0], [1.25, 0], [1.85, -magH], [-0.65, -magH]
+        ], 1.66, 0.14, magCol, { shininess: 40, texKind: isTan ? 'polymer_tan' : 'gunmetal_dark' });
+        addPart(magMesh, magTilt ? 0.45 : 0, -1.1, magZ, 0, 0, magTilt);
         if (hasExtMag) {
-          addPart(wBox(1.74, magH * 0.55, 0.85, '#eab308', { shininess: 85 }), 0, -1.0 - magH * 0.48, 3.35, 0.24, 0, 0);
-          addPart(wBox(1.88, 0.72, 2.75, '#475569', { shininess: 68 }), 0, -1.0 - magH * 0.92, 4.15, 0.24, 0, 0);
+          addPart(wBox(1.76, magH * 0.52, 0.82, '#eab308', { shininess: 88 }), 0, -1.1 - magH * 0.48, magZ + 0.35, 0.10, 0, magTilt);
+          addPart(wBox(1.88, 0.72, 2.75, '#475569', { shininess: 70 }), 0, -1.1 - magH * 0.96, magZ + 0.65, 0.10, 0, magTilt);
         }
         if (hasQuickMag) {
-          addPart(wBox(1.86, 1.1, 2.7, '#0284c7', { shininess: 52 }), 0, -1.0 - magH * 0.86, 3.85, 0.24, 0, 0);
-          const pullLoop = wTorus(0.75, 0.16, '#38bdf8'); pullLoop.rotation.y = Math.PI / 2;
-          addPart(pullLoop, 0, -1.0 - magH * 0.98, 4.1);
+          addPart(wBox(1.86, 1.12, 2.72, '#0284c7', { shininess: 56 }), 0, -1.1 - magH * 0.90, magZ + 0.55, 0.10, 0, magTilt);
+          const pullLoop = wTorus(0.76, 0.16, '#38bdf8'); pullLoop.rotation.y = Math.PI / 2;
+          addPart(pullLoop, 0, -1.1 - magH * 1.04, magZ + 0.7);
         }
       }
 
+      // 5.7 Óptica 3D diegética O miras de hierro 3D esculpidas
+      const optMountY = railTopY + 0.25;
       if (opticInfo.kind !== 'iron') {
-        attachOptic3D(opticInfo.kind, 2.45, 0.6);
+        attachOptic3D(opticInfo.kind, optMountY, 0.6);
       } else {
-        addPart(wBox(0.42, 1.15, 0.65, '#111827'), -0.58, 2.75, -2.2);
-        addPart(wBox(0.42, 1.15, 0.65, '#111827'), 0.58, 2.75, -2.2);
-        addPart(wBox(0.28, 1.15, 0.55, '#4ade80', { basic: true }), 0, 2.75, recL * 0.5 + barL * 0.78);
-        g.userData.sightY = 2.95; g.userData.sightZ = -2.2; g.userData.opticKind = 'iron';
+        const irY = weaponId === 'm16a4' ? 4.02 : (optMountY + 0.36);
+        // Alza trasera con protección lateral y puntos de alineación
+        addPart(wBox(0.40, 1.12, 0.68, '#111827'), -0.58, irY, -2.2);
+        addPart(wBox(0.40, 1.12, 0.68, '#111827'), 0.58, irY, -2.2);
+        addPart(fps3dSph(0.10, '#e2e8f0', { basic: true }), -0.45, irY + 0.18, -2.55);
+        addPart(fps3dSph(0.10, '#e2e8f0', { basic: true }), 0.45, irY + 0.18, -2.55);
+        // Poste delantero con aletas protectoras y punto verde luminoso
+        const fsZ = recL * 0.5 + barL * 0.78;
+        addPart(wBox(0.22, 1.18, 0.52, '#111827'), -0.52, irY, fsZ);
+        addPart(wBox(0.22, 1.18, 0.52, '#111827'), 0.52, irY, fsZ);
+        addPart(wBox(0.20, 1.05, 0.42, '#4ade80', { basic: true }), 0, irY + 0.04, fsZ);
+        g.userData.sightY = irY + 0.24; g.userData.sightZ = -2.2; g.userData.opticKind = 'iron';
       }
 
-      let muzZ = recL * 0.5 + barL + 0.6;
-      if (mCfg.muzzle === 'muzzle_silencer' && !isEnergy && weaponId !== 'm79') {
-        const collar = wCyl(1.02, 0.95, 1.2, '#475569', { shininess: 75 });
-        collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.9, muzZ - 0.1); g.add(collar);
-        const silEx = wCyl(1.22, 1.22, 8.2, '#181c24', { shininess: 46 });
-        silEx.rotation.x = Math.PI / 2; silEx.position.set(0, 0.9, muzZ + 4.0); g.add(silEx);
-        for (let sr = 1.2; sr <= 7.0; sr += 1.45) {
-          const ring = wTorus(1.24, 0.08, '#334155'); ring.position.set(0, 0.9, muzZ + sr); g.add(ring);
-        }
-        const tipCap = wCyl(0.85, 1.18, 0.55, '#334155'); tipCap.rotation.x = Math.PI / 2; tipCap.position.set(0, 0.9, muzZ + 8.25); g.add(tipCap);
-        muzZ += 8.2;
-      } else if (hasComp && !isEnergy && weaponId !== 'm79') {
-        addPart(wBox(2.35, 2.2, 4.4, '#272e3a', { shininess: 78 }), 0, 0.9, muzZ + 1.8);
-        for (const pz of [0.6, 1.8, 3.0]) {
-          addPart(wBox(2.48, 0.85, 0.58, '#070a10'), 0, 0.9, muzZ + pz);
-          addPart(wBox(0.85, 2.32, 0.55, '#070a10'), 0, 0.9, muzZ + pz);
-        }
-        muzZ += 3.8;
-      } else if (!isEnergy && weaponId !== 'm79') {
-        const mzR = isSilenced ? 1.12 : (isShotgun ? 1.04 : 0.88);
-        const muzzleBrake = wCyl(mzR, mzR * 0.92, 2.1, '#181b20', { shininess: 64 });
-        muzzleBrake.rotation.x = Math.PI / 2; muzzleBrake.position.set(0, 0.9, muzZ - 0.3); g.add(muzzleBrake);
-      }
-      g.userData.muzzleZ = muzZ + 0.8;
+      const muzEnd = attachMuzzleMods(recL * 0.5 + barL + 0.4, 0.92, '#181b20', isShotgun ? 1.04 : 0.88, isEnergy, isSilencedDefault);
+      g.userData.muzzleZ = muzEnd + 0.7;
       if (opticInfo.kind !== 'iron') {
-        addPart(wBox(0.36, 1.05, 0.55, '#111827'), 0, 2.05, recL * 0.5 + barL * 0.78);
+        addPart(wBox(0.32, 0.98, 0.52, '#111827'), 0, 1.98, recL * 0.5 + barL * 0.78);
       }
-      addPart(wBox(0.55, 1.15, 2.9, '#181b20'), 0, -1.9, -0.4);
-      g.userData.gripLocal = new THREE.Vector3(0, -2.5, -2.5);
-      g.userData.foreLocal = new THREE.Vector3(-0.6, hasVertGrip ? -2.6 : -0.6, recL * 0.5 + barL * 0.28);
+      g.userData.gripLocal = new THREE.Vector3(0, -2.5, gripZ);
+      g.userData.foreLocal = new THREE.Vector3(-0.6, hasVertGrip ? -2.8 : -0.6, recL * 0.5 + barL * 0.28);
       g.userData.twoHanded = true;
       return g;
     }
@@ -14905,7 +15661,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         camera3.rotation.order = 'YXZ';
 
         const vmScene = new THREE.Scene();
-        const vmCamera = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 150);
+        const vmCamera = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.15, 160);
         const vmRoot = new THREE.Group();
         vmScene.add(vmRoot);
 
@@ -14990,7 +15746,11 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const tOptL = fps3dBox(0.32, 2.2, 0.8, '#0f172a'); tOptL.position.set(-1.35, -1.6, -13.5); vmTurret.add(tOptL);
         const tOptR = fps3dBox(0.32, 2.2, 0.8, '#0f172a'); tOptR.position.set(1.35, -1.6, -13.5); vmTurret.add(tOptR);
         const tOptT = fps3dBox(3.0, 0.32, 0.8, '#0f172a'); tOptT.position.set(0, -0.5, -13.5); vmTurret.add(tOptT);
-        const tOptDot = fps3dSph(0.16, '#38bdf8', { basic: true }); tOptDot.position.set(0, -1.6, -13.5); vmTurret.add(tOptDot);
+        const tOptGlass = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.38, 1.92),
+          new THREE.MeshBasicMaterial({ map: create3DReticleTexture('turret_holo'), transparent: true, depthWrite: false, side: THREE.DoubleSide })
+        );
+        tOptGlass.position.set(0, -1.6, -13.5); tOptGlass.renderOrder = 10; vmTurret.add(tOptGlass);
         const tMuz = new THREE.Group();
         tMuz.add(fps3dSph(1.8, '#fef9c3', { basic: true }));
         for (let fi = 0; fi < 3; fi++) {
@@ -15536,15 +16296,24 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       for (const [k, m] of fps3d.maps.puddles) { if (!pdSeen.has(k)) { dyn.remove(m); fps3d.maps.puddles.delete(k); } }
 
-      // 12) Balas 3D (pelotas pequeñas limpias con altura real b.z), proyectiles de ácido, partículas y explosiones
+      // 12) Trazadoras balísticas 3D de alta velocidad con orientación real
       syncPoolMeshes(fps3d.pools.bullets, bullets.length, () => new THREE.Mesh(fps3d.geo.sph, fps3dMat('#facc15', { basic: true })));
       for (let i = 0; i < bullets.length; i++) {
         const b = bullets[i], m = fps3d.pools.bullets[i];
         m.visible = true;
-        const r = b.isFlame ? 3.0 : (b.isExplosive ? 2.4 : 1.4);
-        m.scale.set(r, r, r);
-        m.position.set(b.x, Math.max(1.5, b.z ?? 26), b.y);
-        m.material = fps3dMat(b.isFlame ? '#f97316' : (b.isRail ? '#38bdf8' : (b.isExplosive ? '#d97706' : '#facc15')), { basic: true });
+        const bz = Math.max(1.5, b.z ?? 26);
+        m.position.set(b.x, bz, b.y);
+        if (b.isFlame || b.isExplosive) {
+          const r = b.isFlame ? 3.0 : 2.5;
+          m.scale.set(r, r, r);
+          m.rotation.set(0, 0, 0);
+        } else {
+          const r = b.isRail ? 1.15 : 0.72;
+          const len = b.isRail ? 38 : 19;
+          m.scale.set(r, r, len);
+          m.lookAt(b.x + b.vx, bz + (b.vz || 0), b.y + b.vy);
+        }
+        m.material = fps3dMat(b.isFlame ? '#f97316' : (b.isRail ? '#38bdf8' : (b.isExplosive ? '#d97706' : '#fef08a')), { basic: true });
       }
 
       syncPoolMeshes(fps3d.pools.zproj, zombieProjectiles.length, () => new THREE.Mesh(fps3d.geo.sph, fps3dMat('#84cc16', { basic: true })));
@@ -15628,8 +16397,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           const adsX = 0.0;
           const adsY = -(typeof wmUD.sightY === 'number' ? wmUD.sightY : (wDef.slot === 2 ? 2.25 : 3.2));
           const adsZ = isMagScope
-            ? (optKind === 'optic_acog' ? -8.4 : (optKind === 'optic_6x' ? -10.2 : -11.0))
-            : (isHoloRef ? (wDef.slot === 2 ? -10.2 : -11.2) : (wDef.slot === 2 ? -13.6 : -15.4));
+            ? (optKind === 'optic_acog' ? -6.6 : (optKind === 'optic_6x' ? -9.2 : -10.0))
+            : (isHoloRef ? (wDef.slot === 2 ? -9.4 : -9.8) : (wDef.slot === 2 ? -13.0 : -14.6));
           const aB = wDef.melee ? 0 : adsB;
           const stab = 1 - aB * 0.86;
           const recStab = 1 - aB * 0.62;
@@ -15779,163 +16548,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         ctx.restore();
       }
 
-      // RETÍCULAS ÓPTICAS DE ALTA PRECISIÓN DENTRO DEL VISOR 3D AL APUNTAR (1.5x, 2x, 4x, 6x, 8x)
-      if (adsB > 0.42 && curOptic && curOptic.kind && curOptic.kind !== 'iron' && (!wDef.melee || player.mountedTurret)) {
-        const rAlpha = Math.min(1, (adsB - 0.42) / 0.50);
-        const minDim = Math.min(cw, ch);
-        const rxOff = -fpsState.swayX * 0.14;
-        const ryOff = -fpsState.recoil * 0.95 - fpsState.swayY * 0.10;
-        const ox = cx + rxOff, oy = cy + ryOff;
-        const ok = curOptic.kind;
-
-        ctx.save();
-        ctx.globalAlpha = rAlpha;
-
-        if (ok === 'optic_reflex' || ok === 'turret_holo') {
-          const col = ok === 'turret_holo' ? '#38bdf8' : '#4ade80';
-          ctx.shadowColor = col; ctx.shadowBlur = 6;
-          ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(ox - 12, oy); ctx.lineTo(ox - 5, oy);
-          ctx.moveTo(ox + 5, oy); ctx.lineTo(ox + 12, oy);
-          ctx.moveTo(ox, oy + 5); ctx.lineTo(ox, oy + 11);
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(ox, oy, 2.0, 0, Math.PI * 2); ctx.fill();
-        } else if (ok === 'optic_holo') {
-          const R = Math.max(18, minDim * 0.036);
-          ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 7;
-          ctx.strokeStyle = 'rgba(239,68,68,0.92)'; ctx.lineWidth = 1.65;
-          ctx.beginPath(); ctx.arc(ox, oy, R, 0, Math.PI * 2); ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(ox - R - 6, oy); ctx.lineTo(ox - R + 4, oy);
-          ctx.moveTo(ox + R - 4, oy); ctx.lineTo(ox + R + 6, oy);
-          ctx.moveTo(ox, oy - R - 6); ctx.lineTo(ox, oy - R + 4);
-          ctx.moveTo(ox, oy + R - 4); ctx.lineTo(ox, oy + R + 6);
-          ctx.stroke();
-          ctx.fillStyle = '#fecaca';
-          ctx.beginPath(); ctx.arc(ox, oy, 1.9, 0, Math.PI * 2); ctx.fill();
-        } else if (ok === 'optic_acog') {
-          const R = Math.max(95, minDim * 0.24);
-          const vig = ctx.createRadialGradient(ox, oy, R * 0.85, ox, oy, Math.max(cw, ch) * 0.65);
-          vig.addColorStop(0, 'rgba(0,0,0,0)');
-          vig.addColorStop(0.55, `rgba(4,8,14,${(0.32 * rAlpha).toFixed(2)})`);
-          vig.addColorStop(1, `rgba(2,5,10,${(0.72 * rAlpha).toFixed(2)})`);
-          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
-
-          ctx.strokeStyle = 'rgba(10,16,24,0.88)'; ctx.lineWidth = 1.25;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.82, oy); ctx.lineTo(ox - 12, oy);
-          ctx.moveTo(ox + 12, oy); ctx.lineTo(ox + R * 0.82, oy);
-          ctx.moveTo(ox, oy + 10); ctx.lineTo(ox, oy + R * 0.78);
-          ctx.stroke();
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.92, oy); ctx.lineTo(ox - R * 0.42, oy);
-          ctx.moveTo(ox + R * 0.42, oy); ctx.lineTo(ox + R * 0.92, oy);
-          ctx.stroke();
-          ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 7;
-          ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.moveTo(ox - 7, oy + 7); ctx.lineTo(ox, oy); ctx.lineTo(ox + 7, oy + 7);
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = 'rgba(74,222,128,0.85)'; ctx.lineWidth = 1.2;
-          const bdcY = [22, 42, 64, 88];
-          const bdcW = [14, 11, 8, 6];
-          ctx.font = 'bold 9px Chakra Petch'; ctx.fillStyle = 'rgba(226,232,240,0.82)'; ctx.textAlign = 'left';
-          for (let i = 0; i < bdcY.length; i++) {
-            ctx.beginPath(); ctx.moveTo(ox - bdcW[i], oy + bdcY[i]); ctx.lineTo(ox + bdcW[i], oy + bdcY[i]); ctx.stroke();
-            ctx.fillText(String((i + 2) * 100), ox + bdcW[i] + 4, oy + bdcY[i] + 3);
-          }
-        } else if (ok === 'optic_6x') {
-          const R = Math.max(115, minDim * 0.30);
-          const vig = ctx.createRadialGradient(ox, oy, R * 0.82, ox, oy, Math.max(cw, ch) * 0.62);
-          vig.addColorStop(0, 'rgba(0,0,0,0)');
-          vig.addColorStop(0.45, `rgba(4,8,14,${(0.38 * rAlpha).toFixed(2)})`);
-          vig.addColorStop(1, `rgba(2,4,9,${(0.82 * rAlpha).toFixed(2)})`);
-          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
-
-          ctx.strokeStyle = 'rgba(8,12,20,0.9)'; ctx.lineWidth = 1.15;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.9, oy); ctx.lineTo(ox + R * 0.9, oy);
-          ctx.moveTo(ox, oy - R * 0.65); ctx.lineTo(ox, oy + R * 0.9);
-          ctx.stroke();
-          ctx.lineWidth = 3.4;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.96, oy); ctx.lineTo(ox - R * 0.45, oy);
-          ctx.moveTo(ox + R * 0.45, oy); ctx.lineTo(ox + R * 0.96, oy);
-          ctx.moveTo(ox, oy + R * 0.48); ctx.lineTo(ox, oy + R * 0.96);
-          ctx.stroke();
-          ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 7;
-          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.65;
-          ctx.beginPath(); ctx.arc(ox, oy, 20, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
-          ctx.beginPath(); ctx.arc(ox, oy, 20, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
-          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, Math.PI * 2); ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.lineWidth = 1.15;
-          for (let k = 1; k <= 4; k++) {
-            const dx = k * 24;
-            ctx.beginPath();
-            ctx.moveTo(ox - dx, oy - 4); ctx.lineTo(ox - dx, oy + 4);
-            ctx.moveTo(ox + dx, oy - 4); ctx.lineTo(ox + dx, oy + 4);
-            ctx.stroke();
-            const dy = k * 22;
-            const w = Math.max(5, 16 - k * 2.4);
-            ctx.beginPath(); ctx.moveTo(ox - w, oy + dy); ctx.lineTo(ox + w, oy + dy); ctx.stroke();
-          }
-        } else if (ok === 'optic_8x' || ok === 'optic_sniper') {
-          const R = Math.max(125, minDim * 0.34);
-          const vig = ctx.createRadialGradient(ox, oy, R * 0.84, ox, oy, Math.max(cw, ch) * 0.58);
-          vig.addColorStop(0, 'rgba(0,0,0,0)');
-          vig.addColorStop(0.38, `rgba(3,6,12,${(0.45 * rAlpha).toFixed(2)})`);
-          vig.addColorStop(1, `rgba(1,3,7,${(0.88 * rAlpha).toFixed(2)})`);
-          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
-
-          ctx.strokeStyle = 'rgba(6,10,18,0.92)'; ctx.lineWidth = 1.05;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.95, oy); ctx.lineTo(ox + R * 0.95, oy);
-          ctx.moveTo(ox, oy - R * 0.95); ctx.lineTo(ox, oy + R * 0.95);
-          ctx.stroke();
-          ctx.lineWidth = 3.8;
-          ctx.beginPath();
-          ctx.moveTo(ox - R * 0.98, oy); ctx.lineTo(ox - R * 0.48, oy);
-          ctx.moveTo(ox + R * 0.48, oy); ctx.lineTo(ox + R * 0.98, oy);
-          ctx.moveTo(ox, oy - R * 0.98); ctx.lineTo(ox, oy - R * 0.52);
-          ctx.moveTo(ox, oy + R * 0.52); ctx.lineTo(ox, oy + R * 0.98);
-          ctx.stroke();
-          for (let k = 1; k <= 5; k++) {
-            const d = k * (R * 0.092);
-            ctx.fillStyle = '#0f172a';
-            for (const [px, py] of [[ox - d, oy], [ox + d, oy], [ox, oy - d], [ox, oy + d]]) {
-              ctx.beginPath(); ctx.arc(px, py, 2.0, 0, Math.PI * 2); ctx.fill();
-            }
-            if (k >= 2 && k <= 4) {
-              ctx.fillStyle = 'rgba(248,113,113,0.72)';
-              for (let s = 1; s <= k - 1; s++) {
-                const sx = s * (R * 0.055);
-                ctx.beginPath(); ctx.arc(ox - sx, oy + d, 1.3, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(ox + sx, oy + d, 1.3, 0, Math.PI * 2); ctx.fill();
-              }
-            }
-          }
-          ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 7;
-          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.45;
-          ctx.beginPath();
-          ctx.moveTo(ox - 10, oy); ctx.lineTo(ox + 10, oy);
-          ctx.moveTo(ox, oy - 10); ctx.lineTo(ox, oy + 10);
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox, oy, 1.6, 0, Math.PI * 2); ctx.fill();
-          ctx.shadowBlur = 0;
-        }
-
-        if (curOptic.zoom >= 1.5) {
-          ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-          ctx.fillStyle = 'rgba(56,189,248,0.88)';
-          ctx.fillText(`🔍 ${curOptic.label} · ${curOptic.zoom.toFixed(curOptic.zoom % 1 ? 1 : 0)}x`, cx, cy + minDim * 0.37);
-        }
-        ctx.restore();
-      }
+      // SIN RETÍCULA 2D UI AL APUNTAR: toda retícula (Reflex, Holo, ACOG, 6x, 8x, Hierro y Torreta) es 100% diegética en el cristal 3D del arma.
 
       if (fpsState.headMarker > 0) {
         ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3.0;
