@@ -1706,6 +1706,7 @@
   <div class="overlay-screen hidden" id="pauseScreen">
     <div class="lobby-card" style="max-width:420px;text-align:center;">
       <div class="lobby-title" style="font-size:30px;">PAUSA</div>
+      <div id="pauseMpLiveNote" style="display:none;font-size:11px;color:#38bdf8;font-family:'Chakra Petch',sans-serif;margin:4px 0 6px;">🌐 MULTIJUGADOR ACTIVO: LA PARTIDA CONTINÚA EN TIEMPO REAL</div>
       <div id="pausePlayers" style="margin:10px 0;text-align:left;"></div>
       <label class="vol-control pause-vol">🔊 VOLUMEN <input type="range" id="pauseVolSlider" min="0" max="250" step="5" value="140"><span id="pauseVolVal">140%</span></label>
       <label class="gfx-control pause-gfx">🖼️ TEXTURAS / RES <select id="pauseGfxSelect"><option value="min">Mínima (128px)</option><option value="med">Media (256px)</option><option value="high">Alta (512px)</option><option value="max">Máxima (1024px)</option></select></label>
@@ -1823,7 +1824,7 @@
       pitch: 0, targetPitch: 0, pendingAng: 0, bob: 0, bobAmp: 0, idleT: 0, recoil: 0, boltKick: 0, pump: 0, equip: 0,
       sprintBlend: 0, channelBlend: 0, swayX: 0, swayY: 0,
       shoveAnim: 0, meleeDir: 1, spinAng: 0, spinVel: 0,
-      hitMarker: 0, turnInput: 0, pitchInput: 0,
+      hitMarker: 0, headMarker: 0, turnInput: 0, pitchInput: 0,
       dragId: null, dragX: 0, dragY: 0,
       zBuf: new Float32Array(360), lowWallDist: new Float32Array(360), lowWallTop: new Float32Array(360),
       shells: [], smoke: []
@@ -2852,7 +2853,7 @@
         }
         case 'fire': {
           const def = WEAPONS[msg.weaponId];
-          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false, msg.senderId, msg.pitch || 0, msg.z || 28); }
+          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false, msg.senderId, msg.pitch || 0, msg.z || 28, msg.ax ?? null, msg.ay ?? null); }
           break;
         }
         case 'p_melee': {
@@ -3431,9 +3432,12 @@
       document.getElementById('diffMaxBtn').classList.toggle('selected', difficulty === 'veterano');
       if (typeof markLobbySquadDirty === 'function') markLobbySquadDirty();
     }
-    let roomTickN = 0;
+    let roomTickN = 0, lastRoomTickAt = 0;
     function roomTick() {
       if (!mpState.inRoom) return;
+      const nowTick = Date.now();
+      if (nowTick - lastRoomTickAt < 850) return;
+      lastRoomTickAt = nowTick;
       roomTickN++;
       const now = Date.now();
       if (mpState.isHost) {
@@ -3730,6 +3734,12 @@
       playHeartbeat() { this.tone(70, 42, 0.12, 'sine', 0.2); setTimeout(() => this.tone(62, 38, 0.1, 'sine', 0.15), 155); }
       playJump() { this.tone(170, 310, 0.11, 'sine', 0.15); this.noise(0.06, 700, 'bandpass', 0.08); }
       playLand() { this.tone(110, 45, 0.09, 'sine', 0.16); this.noise(0.07, 420, 'lowpass', 0.12); }
+      playHeadshot() {
+        this.tone(2200, 1280, 0.085, 'triangle', 0.24);
+        this.tone(920, 320, 0.09, 'sawtooth', 0.15);
+        this.noise(0.065, 2600, 'bandpass', 0.22);
+        this.playSample('boxin', 1.85, 0.24, { dur: 0.07, hp: 1400 });
+      }
     }
     const sfx = new SoundEngine();
 
@@ -5645,8 +5655,10 @@
         sfx.playFire('turret', 1);
         const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.045, pierce:2, kb:125, len:30 };
         const sx0 = isFpsMode() ? player.x : tu.x, sy0 = isFpsMode() ? player.y : tu.y;
-        spawnProjectiles(sx0, sy0, player.angle, tDef, true, userProfile.id, pPitch, eyeZNow - 2);
-        if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: sx0, y: sy0, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, weaponId: 'm60' });
+        const tAimX = (!isFpsMode() && !isTouchDevice) ? mouse.worldX : null;
+        const tAimY = (!isFpsMode() && !isTouchDevice) ? mouse.worldY : null;
+        spawnProjectiles(sx0, sy0, player.angle, tDef, true, userProfile.id, pPitch, eyeZNow - 2, tAimX, tAimY);
+        if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: sx0, y: sy0, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, ax: tAimX !== null ? r1(tAimX) : null, ay: tAimY !== null ? r1(tAimY) : null, weaponId: 'm60' });
         return;
       }
       if (player.channel) player.channel = null; // Shooting cancels channeling
@@ -5700,12 +5712,14 @@
       player.semiLocked = false;
       const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
       const eyeZNow = (player.downed ? 18 : 38) + (player.zElev || 0) + (player.jumpZ || 0);
-      spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id, pPitch, eyeZNow - 2);
-      if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, weaponId: def.id });
+      const pAimX = (!isFpsMode() && !isTouchDevice) ? mouse.worldX : null;
+      const pAimY = (!isFpsMode() && !isTouchDevice) ? mouse.worldY : null;
+      spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id, pPitch, eyeZNow - 2, pAimX, pAimY);
+      if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, ax: pAimX !== null ? r1(pAimX) : null, ay: pAimY !== null ? r1(pAimY) : null, weaponId: def.id });
       if (w.mag === 0 && w.reserve > 0) startReload();
     }
 
-    function spawnProjectiles(ox, oy, angle, def, isPlayer, ownerId = null, aimPitch = 0, startZ = 26) {
+    function spawnProjectiles(ox, oy, angle, def, isPlayer, ownerId = null, aimPitch = 0, startZ = 26, aimX = null, aimY = null) {
       const use3D = isFpsMode();
       const baseCosP = use3D ? Math.cos(aimPitch) : 1;
       const baseSinP = use3D ? Math.sin(aimPitch) : 0;
@@ -5729,7 +5743,7 @@
           if (Math.random() < 0.2) { dmgVal *= 1.6; isCrit = true; }
         }
         bullets.push({
-          x: mx, y: my, z: mz,
+          x: mx, y: my, z: mz, ox: mx, oy: my, aimX, aimY,
           vx: Math.cos(a) * cp * def.bSpeed,
           vy: Math.sin(a) * cp * def.bSpeed,
           vz: sp * def.bSpeed,
@@ -6125,8 +6139,28 @@
       }
     }
 
+    function getZombieHead25D(z) {
+      const elev = (z.zElev || 0) * 0.42;
+      if (z === boss) {
+        const sc = z.radius / 18;
+        return { x: z.x + Math.cos(z.angle || 0) * 3 * sc, y: z.y - elev - 20, r: Math.max(15, 9.5 * sc) };
+      }
+      const sc = (z.radius || 16) / 16;
+      return { x: z.x + Math.cos(z.angle || 0) * 1.2 * sc, y: z.y - elev - 13 * sc, r: Math.max(8.5, 9.2 * sc) };
+    }
+
+    function perpDistToBulletRay(b, px, py) {
+      const sp = Math.hypot(b.vx, b.vy);
+      if (sp < 0.001) return Math.hypot(px - b.x, py - b.y);
+      const ux = b.vx / sp, uy = b.vy / sp;
+      const dx = px - b.x, dy = py - b.y;
+      return Math.abs(dx * uy - dy * ux);
+    }
+
     function damageZombie(z, dmg, kbX, kbY, isFire, hitKind = 'bullet', attackerId = null) {
+      const isHead = hitKind === 'headshot';
       if (z.type === 'pyro' && isFire && hitKind !== 'explosive') dmg *= 0.2;
+      // Un tiro a la cabeza supera el escudo frontal del Coloso Blindado
       if (z.type === 'juggernaut' && hitKind === 'bullet') dmg *= 0.55;
       if (z.type === 'phantom' && z.hp > dmg && (!z.tpCd || z.tpCd <= 0)) {
         z.tpCd = 2.4;
@@ -6134,16 +6168,32 @@
         z.x += Math.cos(ang) * 78; z.y += Math.sin(ang) * 78;
         keepInBounds(z); ripple(z.x, z.y, '#a855f7');
       }
-      z.hp -= dmg; z.hitFlash = 0.1; z.sinceHit = 0; z.lastHitKind = hitKind;
-      if (attackerId === userProfile.id && isFpsMode()) fpsState.hitMarker = 0.15;
+      z.hp -= dmg; z.hitFlash = isHead ? 0.16 : 0.1; z.sinceHit = 0; z.lastHitKind = hitKind;
+      if (attackerId === userProfile.id && isFpsMode()) {
+        fpsState.hitMarker = 0.16;
+        if (isHead) fpsState.headMarker = 0.26;
+      }
       if (attackerId && (gameMode === 'solo' || mpState.isHost)) { z.lastAttackerId = attackerId; recordMatchDamage(attackerId, dmg); }
-      if (floaters.length < 40 && (!isFire || hitKind === 'explosive')) {
-        addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), hitKind === 'crit' ? '#f97316' : '#fde047');
+      if (floaters.length < 44 && (!isFire || hitKind === 'explosive')) {
+        if (isHead) {
+          addFloater(z.x + (Math.random() - 0.5) * 10, z.y - z.radius - 22, `💀 ${Math.round(dmg)}`, '#ff3b3b');
+        } else {
+          addFloater(z.x + (Math.random() - 0.5) * 14, z.y - z.radius - 14, Math.round(dmg), hitKind === 'crit' ? '#f97316' : '#fde047');
+        }
       }
       z.vx += kbX * (z === boss ? 0.15 : (z.type === 'juggernaut' ? 0.3 : 1));
       z.vy += kbY * (z === boss ? 0.15 : (z.type === 'juggernaut' ? 0.3 : 1));
+      const bloodCol = (z.type === 'toxic' || z.type === 'spitter') ? '#84cc16' : (z.type === 'freezer' ? '#38bdf8' : '#dc2626');
       if (isFire && z !== boss && z.type !== 'pyro') z.burnT = 3.0;
-      else { sfx.playHit(); spawnBlood(z.x, z.y, 4, (z.type === 'toxic' || z.type === 'spitter') ? '#84cc16' : (z.type === 'freezer' ? '#38bdf8' : '#dc2626')); }
+      else if (isHead) {
+        if (attackerId === userProfile.id || gameMode === 'solo') sfx.playHeadshot();
+        else sfx.playHit();
+        spawnBlood(z.x, z.y - 12, 9, bloodCol);
+        ripple(z.x, z.y - 12, '#ef4444');
+      } else {
+        sfx.playHit();
+        spawnBlood(z.x, z.y, 4, bloodCol);
+      }
     }
 
     function applyDamageToHuman(h, dmg, isToxic, kbX = 0, kbY = 0) {
@@ -6316,8 +6366,10 @@
      * MAIN UPDATE LOOP (60 FPS)
      *************************************************************************/
     function update(dt) {
-      if (gameState !== 'playing') return;
-      if (overlayOpen()) return;
+      const isMpActive = gameMode === 'multiplayer' && mpState.inRoom && (gameState === 'playing' || gameState === 'paused');
+      if (gameState !== 'playing' && !isMpActive) return;
+      if (!isMpActive && overlayOpen()) return;
+      const inputBlocked = (gameState === 'paused') || overlayOpen() || document.hidden;
 
       if (alertTimer > 0) { alertTimer -= dt; if (alertTimer <= 0) document.getElementById('alertBanner').classList.remove('show'); }
       if (defibWarnCd > 0) defibWarnCd -= dt;
@@ -6357,14 +6409,14 @@
       const targetZoom = isFpsMode() ? 1.0 : ZOOM_LEVELS[zoomIdx].scale;
       camZoom += (targetZoom - camZoom) * Math.min(1, dt * 11);
 
-      if (!player.dead && !player.pinnedBy && isFpsMode()) {
+      if (!inputBlocked && !player.dead && !player.pinnedBy && isFpsMode()) {
         // Permite girar 360° y apuntar arriba/abajo con cualquier arma o montado en la torreta
         const keyTurn = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
         if (keyTurn) player.angle += keyTurn * 2.55 * dt;
         if (fpsState.turnInput) player.angle += fpsState.turnInput * 3.05 * dt;
         if (fpsState.pitchInput) fpsState.targetPitch = clampFpsPitch(fpsState.targetPitch + fpsState.pitchInput * 240 * dt);
       }
-      if (!player.dead && !player.pinnedBy && !player.mountedTurret) {
+      if (!inputBlocked && !player.dead && !player.pinnedBy && !player.mountedTurret) {
         const hasStick = Math.hypot(touchMoveVec.x, touchMoveVec.y) > 0.08;
         if (isFpsMode()) {
 
@@ -6450,6 +6502,7 @@
         if (fpsState.equip > 0) fpsState.equip = Math.max(0, fpsState.equip - dt * 3.4);
         if (fpsState.shoveAnim > 0) fpsState.shoveAnim = Math.max(0, fpsState.shoveAnim - dt * 4.2);
         if (fpsState.hitMarker > 0) fpsState.hitMarker = Math.max(0, fpsState.hitMarker - dt);
+        if (fpsState.headMarker > 0) fpsState.headMarker = Math.max(0, fpsState.headMarker - dt);
 
         // Suavizado de inercia del arma al girar/mover + transiciones de sprint y curación
         const wantSprint = (isSprinting && moveSpdNow > 85 && !mouse.down && !player.reloading && !player.channel && !player.downed) ? 1 : 0;
@@ -6479,7 +6532,7 @@
       } else {
         mouse.worldX = camera.x + (mouse.x - canvas.width / 2) / camZoom;
         mouse.worldY = camera.y + (mouse.y - canvas.height / 2) / camZoom;
-        if (!player.dead && !player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+        if (!inputBlocked && !player.dead && !player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
       }
 
       // Hover Bot Detection
@@ -6520,7 +6573,7 @@
       if (player.hurtTimer > 0) { player.hurtTimer -= dt; if (player.hurtTimer <= 0) document.getElementById('damageFlash').style.opacity = '0'; }
 
       // Hold E (o botón REVIVIR) para revivir abatidos o desfibrilar muertos definitivos
-      if (keys['KeyE'] && !player.downed && !player.dead && !player.pinnedBy && (!player.channel || player.channel.type === 'revive' || player.channel.type === 'defib')) {
+      if (!inputBlocked && keys['KeyE'] && !player.downed && !player.dead && !player.pinnedBy && (!player.channel || player.channel.type === 'revive' || player.channel.type === 'defib')) {
         const downedBot = bots.find(b => b.downed && !b.dead && Math.hypot(b.x - player.x, b.y - player.y) < 80);
         let dt0 = downedBot ? { kind: 'bot', id: downedBot.id, name: downedBot.name, isDead: false } : null;
         if (!dt0) for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs.downed && !rs.dead && Math.hypot(rs.x - player.x, rs.y - player.y) < 80) { dt0 = { kind: 'remote', id: rid, name: rs.tag || 'ALIADO', isDead: false }; break; } }
@@ -6576,7 +6629,7 @@
         }
       }
 
-      if (!player.dead && mouse.down && player.fireCooldown <= 0 && !player.semiLocked) firePlayerWeapon();
+      if (!inputBlocked && !player.dead && mouse.down && player.fireCooldown <= 0 && !player.semiLocked) firePlayerWeapon();
 
       // Player Infection
       if (!player.dead && player.infection > 0) {
@@ -6744,16 +6797,44 @@
         const targets = boss ? [...zombies, boss] : zombies;
         for (const z of targets) {
           if (b.hitIds.has(z)) continue;
+          const baseZ = z.zElev || 0;
+          let hitNow = false, isHeadshot = false;
           if (fps3DPhys) {
-            const zTop = (z === boss) ? 122 : ((z.zH || 28) * 1.88);
-            if (b.z < -4 || b.z > zTop) continue;
+            const zTop = (z === boss) ? (baseZ + 124) : (baseZ + (z.zH || 28) * 1.88);
+            if (b.z < baseZ - 4 || b.z > zTop) continue;
+            const hDist = Math.hypot(b.x - z.x, b.y - z.y);
+            if (hDist < z.radius + (b.isFlame ? 14 : 6)) {
+              hitNow = true;
+              if (!b.isFlame && !b.isExplosive) {
+                const headMinZ = (z === boss) ? (baseZ + 80) : (baseZ + (z.zH || 28) * 1.38);
+                const headMaxR = (z === boss) ? 30 : Math.max(10, z.radius * 0.85);
+                if (b.z >= headMinZ && hDist <= headMaxR) isHeadshot = true;
+              }
+            }
+          } else {
+            const distBody = Math.hypot(b.x - z.x, b.y - z.y);
+            const h25 = getZombieHead25D(z);
+            const distHead = Math.hypot(b.x - h25.x, b.y - h25.y);
+            if (distBody < z.radius + (b.isFlame ? 14 : 6) || (!b.isFlame && distHead < h25.r + 3)) {
+              hitNow = true;
+              if (!b.isFlame && !b.isExplosive) {
+                const aimedOnHead = (b.aimX !== null && b.aimY !== null) && (Math.hypot(b.aimX - h25.x, b.aimY - h25.y) <= h25.r + 5);
+                const perpHead = perpDistToBulletRay(b, h25.x, h25.y);
+                const perpBody = perpDistToBulletRay(b, z.x, z.y);
+                if (aimedOnHead || (distHead <= h25.r + 2.5 && perpHead <= h25.r * 0.85) || (b.aimX === null && perpBody <= z.radius * 0.36)) {
+                  isHeadshot = true;
+                }
+              }
+            }
           }
-          if (Math.hypot(b.x - z.x, b.y - z.y) < z.radius + (b.isFlame ? 14 : 6)) {
+          if (hitNow) {
             b.hitIds.add(z);
             if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId); bullets.splice(i, 1); break; }
             const sp = Math.hypot(b.vx, b.vy) || 1;
             z.lastWepId = b.wepId;
-            damageZombie(z, b.dmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'), b.ownerId);
+            const finalDmg = isHeadshot ? (b.dmg * 2.2) : b.dmg;
+            const hitKind = isHeadshot ? 'headshot' : (b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'));
+            damageZombie(z, finalDmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, hitKind, b.ownerId);
             b.pierce--; if (b.pierce <= 0) { bullets.splice(i, 1); break; }
           }
         }
@@ -7143,8 +7224,9 @@
         if (z.hp <= 0) {
           kills++;
           const zDef = ZOMBIE_DEF[z.type] || ZOMBIE_DEF.walker;
-          recordMatchKill(z.lastAttackerId, zDef.reward || 20);
-          grantCoins(zDef.reward || 20, z.x, z.y, true);
+          const hsBonus = z.lastHitKind === 'headshot' ? 10 : 0;
+          recordMatchKill(z.lastAttackerId, (zDef.reward || 20) + hsBonus);
+          grantCoins((zDef.reward || 20) + hsBonus, z.x, z.y, true);
           if (hasTrait('vampire') && player && !player.downed) player.hp = Math.min(player.maxHp, player.hp + 4);
           if (z.lastHitKind === 'melee') sess.meleeKills = (sess.meleeKills || 0) + 1;
           if (z.lastHitKind === 'explosive') sess.explosiveKills = (sess.explosiveKills || 0) + 1;
@@ -8271,6 +8353,29 @@
         ctx.lineWidth = Math.max(2, (1 - p) * 10);
         ctx.beginPath(); ctx.arc(ex.x, ex.y, curR * 1.08, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
+      }
+
+      // Indicador de tiro a la cabeza en 2.5D cuando el cursor apunta a la cabeza de un zombi
+      if (!isTouchDevice && gameState === 'playing' && !overlayOpen() && player && !player.dead) {
+        const hTargets = boss ? [...zombies, boss] : zombies;
+        for (let i = 0; i < hTargets.length; i++) {
+          const hz = hTargets[i];
+          const hh = getZombieHead25D(hz);
+          if (Math.hypot(mouse.worldX - hh.x, mouse.worldY - hh.y) <= hh.r + 4) {
+            ctx.save();
+            ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.arc(hh.x, hh.y, hh.r + 3, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(hh.x - hh.r - 6, hh.y); ctx.lineTo(hh.x - hh.r - 1, hh.y);
+            ctx.moveTo(hh.x + hh.r + 1, hh.y); ctx.lineTo(hh.x + hh.r + 6, hh.y);
+            ctx.moveTo(hh.x, hh.y - hh.r - 6); ctx.lineTo(hh.x, hh.y - hh.r - 1);
+            ctx.moveTo(hh.x, hh.y + hh.r + 1); ctx.lineTo(hh.x, hh.y + hh.r + 6);
+            ctx.stroke();
+            ctx.restore();
+            break;
+          }
+        }
       }
 
       // Flotantes y ondas (mismo espacio de cámara)
@@ -13174,16 +13279,22 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       let aimOnEnemy = false;
       const cx = cw * 0.5, cy = ch * 0.5;
 
+      let aimOnHead = false;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         const d = Math.hypot(z.x - eyeX, z.y - eyeY);
         if (d > 1100) continue;
-        const pMid = proj2D(z.x, (z.zH || 28) * 0.9, z.y);
+        const ze = z.zElev || 0;
+        const pMid = proj2D(z.x, ze + (z.zH || 28) * 0.9, z.y);
         if (pMid && Math.abs(pMid.x - cx) < Math.max(18, (900 / Math.max(30, d))) && Math.abs(pMid.y - cy) < Math.max(28, (1400 / Math.max(30, d)))) {
           aimOnEnemy = true;
         }
+        const pHead = proj2D(z.x, ze + (z.zH || 28) * 1.54, z.y);
+        if (pHead && Math.abs(pHead.x - cx) < Math.max(11, 520 / Math.max(30, d)) && Math.abs(pHead.y - cy) < Math.max(11, 560 / Math.max(30, d))) {
+          aimOnEnemy = true; aimOnHead = true;
+        }
         if (z.hp < z.maxHp) {
-          const pTop = proj2D(z.x, (z.zH || 28) * 1.78, z.y);
+          const pTop = proj2D(z.x, ze + (z.zH || 28) * 1.78, z.y);
           if (pTop) {
             const bw = Math.max(26, Math.min(64, 18000 / Math.max(80, d)));
             ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(pTop.x - bw * 0.5, pTop.y - 6, bw, 4.5);
@@ -13199,8 +13310,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       if (boss) {
         const d = Math.hypot(boss.x - eyeX, boss.y - eyeY);
-        const pMid = proj2D(boss.x, 60, boss.y);
+        const pMid = proj2D(boss.x, (boss.zElev || 0) + 60, boss.y);
         if (pMid && Math.abs(pMid.x - cx) < Math.max(28, 1900 / Math.max(40, d)) && Math.abs(pMid.y - cy) < Math.max(42, 2600 / Math.max(40, d))) aimOnEnemy = true;
+        const pBHead = proj2D(boss.x, (boss.zElev || 0) + 94, boss.y);
+        if (pBHead && Math.abs(pBHead.x - cx) < Math.max(18, 1150 / Math.max(40, d)) && Math.abs(pBHead.y - cy) < Math.max(18, 1150 / Math.max(40, d))) { aimOnEnemy = true; aimOnHead = true; }
         const pTop = proj2D(boss.x, 120, boss.y);
         if (pTop && d < 1400) {
           const bw = 96;
@@ -13238,18 +13351,28 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
 
       const spreadPx = 6 + fpsState.recoil * 0.55;
-      ctx.strokeStyle = aimOnEnemy ? '#ef4444' : 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = aimOnHead ? '#fbbf24' : (aimOnEnemy ? '#ef4444' : 'rgba(255, 255, 255, 0.92)');
+      ctx.lineWidth = aimOnHead ? 2.4 : 2;
       ctx.beginPath();
       ctx.moveTo(cx - spreadPx - 8, cy); ctx.lineTo(cx - spreadPx, cy);
       ctx.moveTo(cx + spreadPx, cy); ctx.lineTo(cx + spreadPx + 8, cy);
       ctx.moveTo(cx, cy - spreadPx - 8); ctx.lineTo(cx, cy - spreadPx);
       ctx.moveTo(cx, cy + spreadPx); ctx.lineTo(cx, cy + spreadPx + 8);
       ctx.stroke();
-      ctx.fillStyle = aimOnEnemy ? '#ef4444' : '#38bdf8';
-      ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = aimOnHead ? '#ff3b3b' : (aimOnEnemy ? '#ef4444' : '#38bdf8');
+      ctx.beginPath(); ctx.arc(cx, cy, aimOnHead ? 2.8 : 2, 0, Math.PI * 2); ctx.fill();
 
-      if (fpsState.hitMarker > 0) {
+      if (fpsState.headMarker > 0) {
+        ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, cy - 14); ctx.lineTo(cx - 5, cy - 5);
+        ctx.moveTo(cx + 14, cy - 14); ctx.lineTo(cx + 5, cy - 5);
+        ctx.moveTo(cx - 14, cy + 14); ctx.lineTo(cx - 5, cy + 5);
+        ctx.moveTo(cx + 14, cy + 14); ctx.lineTo(cx + 5, cy + 5);
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
+        ctx.fillText('💀 HEADSHOT', cx, cy + 28);
+      } else if (fpsState.hitMarker > 0) {
         ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.moveTo(cx - 10, cy - 10); ctx.lineTo(cx - 4, cy - 4);
@@ -13912,7 +14035,17 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       ctx.fillStyle = aimOnEnemy ? '#ef4444' : '#38bdf8';
       ctx.beginPath(); ctx.arc(cx, cy, 2, 0, Math.PI * 2); ctx.fill();
 
-      if (fpsState.hitMarker > 0) {
+      if (fpsState.headMarker > 0) {
+        ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, cy - 14); ctx.lineTo(cx - 5, cy - 5);
+        ctx.moveTo(cx + 14, cy - 14); ctx.lineTo(cx + 5, cy - 5);
+        ctx.moveTo(cx - 14, cy + 14); ctx.lineTo(cx - 5, cy + 5);
+        ctx.moveTo(cx + 14, cy + 14); ctx.lineTo(cx + 5, cy + 5);
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
+        ctx.fillText('💀 HEADSHOT', cx, cy + 28);
+      } else if (fpsState.hitMarker > 0) {
         ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.moveTo(cx - 10, cy - 10); ctx.lineTo(cx - 4, cy - 4);
@@ -15640,8 +15773,19 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     syncSelectionUI();
 
     function togglePause() {
-      if (gameState === 'playing') { releaseFpsPointerLock(); gameState = 'paused'; document.getElementById('pauseScreen').classList.remove('hidden'); }
-      else if (gameState === 'paused') { gameState = 'playing'; document.getElementById('pauseScreen').classList.add('hidden'); lastTime = performance.now(); }
+      if (gameState === 'playing') {
+        releaseFpsPointerLock();
+        mouse.down = false;
+        gameState = 'paused';
+        const note = document.getElementById('pauseMpLiveNote');
+        if (note) note.style.display = (gameMode === 'multiplayer' && mpState.inRoom) ? 'block' : 'none';
+        document.getElementById('pauseScreen').classList.remove('hidden');
+      } else if (gameState === 'paused') {
+        gameState = 'playing';
+        document.getElementById('pauseScreen').classList.add('hidden');
+        lastTime = performance.now();
+        lastSimTs = lastTime;
+      }
     }
 
     function returnToLobby() {
@@ -16435,9 +16579,52 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     };
     $id('profCloseBtn').onclick = () => { stopProfAnim(); $id('profileInspectModal').classList.add('hidden'); };
 
+    let bgSimWorker = null, lastSimTs = performance.now();
+
+    function stepBackgroundSim() {
+      if (gameMode !== 'multiplayer' || !mpState.inRoom) return;
+      if (gameState !== 'playing' && gameState !== 'paused') return;
+      const now = performance.now();
+      // Si la pestaña está en segundo plano o rAF se pausó, avanzamos el mundo y la red continuamente
+      if (!document.hidden && now - lastSimTs < 95) return;
+      let elapsed = (now - lastSimTs) / 1000;
+      if (elapsed <= 0.005) return;
+      lastSimTs = now;
+      lastTime = now;
+      elapsed = Math.min(0.35, elapsed);
+      while (elapsed > 0.001) {
+        const step = Math.min(0.05, elapsed);
+        update(step);
+        elapsed -= step;
+      }
+      roomTick();
+    }
+
+    function initBackgroundSimWorker() {
+      try {
+        const blob = new Blob(['setInterval(() => postMessage(1), 50);'], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        bgSimWorker = new Worker(url);
+        bgSimWorker.onmessage = stepBackgroundSim;
+      } catch (e) {
+        setInterval(stepBackgroundSim, 80);
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          mouse.down = false;
+          for (const k in keys) keys[k] = false;
+        } else {
+          const now = performance.now();
+          lastTime = now;
+          lastSimTs = now;
+        }
+      });
+    }
+
     function loop(ts) {
       const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
       lastTime = ts;
+      lastSimTs = ts;
       update(dt);
       render();
       if (gameState === 'lobby') renderLobbySquadPreview(ts);
@@ -16456,7 +16643,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       updateAuthUI();
       updateFullscreenButtons();
       initSupabase();
+      initBackgroundSimWorker();
       lastTime = performance.now();
+      lastSimTs = lastTime;
       requestAnimationFrame(loop);
     };
   </script>
