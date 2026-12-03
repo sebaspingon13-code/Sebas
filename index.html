@@ -896,6 +896,10 @@
     .touch-circle-btn.turret-accent { border-color: rgba(56, 189, 248, 0.85); background: rgba(14, 116, 144, 0.32); }
     .touch-circle-btn.barr-accent { border-color: rgba(217, 119, 6, 0.9); background: rgba(120, 53, 15, 0.38); }
     .touch-circle-btn.jump-accent { border-color: rgba(56, 189, 248, 0.9); background: rgba(14, 116, 144, 0.34); }
+    .touch-circle-btn.aim-accent { border-color: rgba(251, 191, 36, 0.88); background: rgba(180, 83, 9, 0.28); }
+    .touch-circle-btn.crouch-accent { border-color: rgba(74, 222, 128, 0.82); background: rgba(21, 128, 61, 0.26); }
+    .touch-circle-btn.toggled-on { background: rgba(250, 204, 21, 0.58) !important; border-color: #fef08a !important; box-shadow: 0 0 16px rgba(250, 204, 21, 0.65); color: #fff; }
+    .touch-circle-btn.crouch-accent.toggled-on { background: rgba(34, 197, 94, 0.56) !important; border-color: #bbf7d0 !important; box-shadow: 0 0 16px rgba(34, 197, 94, 0.6); }
     @media (max-width: 760px) {
       .shop-card { width: min(500px, 92vw); padding: 9px; max-height: 76vh; }
       .shop-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 5px; }
@@ -1150,8 +1154,8 @@
       <div class="controls-hint">
         <span class="key-cap">WASD</span> Mover · <span class="key-cap">1/2</span> Slots · <span class="key-cap">R</span> Recargar ·
         <span class="key-cap">E</span> Recoger / Curarte / Revivir (mantener) · <span class="key-cap">G</span> Tirar arma ·
-        <span class="key-cap">ESPACIO</span> Saltar · <span class="key-cap">V</span> Empujón · <span class="key-cap">H</span> Botiquín (2.5s) ·
-        <span class="key-cap">Q</span> Vacuna (1.5s) · <span class="key-cap">C</span> Barricada · <span class="key-cap">CLIC DER.</span> Curar compañero · <span class="key-cap">E/T</span> Tienda · <span class="key-cap">B</span> Inv · <span class="key-cap">M</span> Mapa · <span class="key-cap">U</span> Chat
+        <span class="key-cap">CLIC DER.</span> Apuntar · <span class="key-cap">X/CTRL</span> Agacharse · <span class="key-cap">ESPACIO</span> Saltar · <span class="key-cap">V</span> Empujón · <span class="key-cap">H</span> Curar (2.5s) ·
+        <span class="key-cap">Q</span> Vacuna · <span class="key-cap">C</span> Barricada · <span class="key-cap">E/T</span> Tienda · <span class="key-cap">B</span> Inv · <span class="key-cap">M</span> Mapa · <span class="key-cap">U</span> Chat
       </div>
 
       <div class="hud-panel weapon-hud">
@@ -1195,6 +1199,12 @@
     </button>
     <button class="touch-item touch-circle-btn jump-accent" id="btnJump" data-ctrl="btnJump" data-action="jump">
       <span class="t-ic">⬆️</span><span>SALTO</span>
+    </button>
+    <button class="touch-item touch-circle-btn aim-accent" id="btnAim" data-ctrl="btnAim" data-action="aim">
+      <span class="t-ic">🎯</span><span>APUNT</span>
+    </button>
+    <button class="touch-item touch-circle-btn crouch-accent" id="btnCrouch" data-ctrl="btnCrouch" data-action="crouch">
+      <span class="t-ic">🧎</span><span>AGACH</span>
     </button>
     <button class="touch-item touch-circle-btn" id="btnReload" data-ctrl="btnReload" data-action="reload">
       <span class="t-ic">🔄</span><span>REC</span>
@@ -1822,7 +1832,7 @@
 
     const fpsState = {
       pitch: 0, targetPitch: 0, pendingAng: 0, bob: 0, bobAmp: 0, idleT: 0, recoil: 0, boltKick: 0, pump: 0, equip: 0,
-      sprintBlend: 0, channelBlend: 0, swayX: 0, swayY: 0,
+      sprintBlend: 0, channelBlend: 0, adsBlend: 0, swayX: 0, swayY: 0,
       shoveAnim: 0, meleeDir: 1, spinAng: 0, spinVel: 0,
       hitMarker: 0, headMarker: 0, turnInput: 0, pitchInput: 0,
       dragId: null, dragX: 0, dragY: 0,
@@ -2836,6 +2846,7 @@
             rs.hp = st.hp; rs.maxHp = st.maxHp; rs.downed = st.downed; rs.dead = !!st.dead;
             rs.zElev = typeof st.ze === 'number' ? st.ze : (rs.zElev || 0);
             rs.jumpZ = typeof st.jz === 'number' ? st.jz : 0;
+            rs.crouching = !!st.cr;
             rs.weaponId = st.weaponId;
             if (typeof st.infection === 'number') rs.infection = st.infection;
             if (typeof st.infectionRate === 'number') rs.infectionRate = st.infectionRate;
@@ -5001,11 +5012,15 @@
           { x:1980, y:1000, w:110, h:28, zH:26, type:'barricade', color:'#52525b', top:'#71717a' },
         ];
       } else {
+        const tentH = mapId === 'fps' ? 74 : 36;
+        const tentZH = mapId === 'fps' ? 58 : 28;
+        const tentCol = mapId === 'fps' ? '#364d24' : '#78716c';
+        const tentTop = mapId === 'fps' ? '#4a6630' : '#a8a29e';
         obstacles = [
-          { x:860, y:660, w:130, h:36, zH:28, type:'bunker', color:'#78716c', top:'#a8a29e' },
-          { x:1410, y:660, w:130, h:36, zH:28, type:'bunker', color:'#78716c', top:'#a8a29e' },
-          { x:860, y:1120, w:130, h:36, zH:28, type:'bunker', color:'#78716c', top:'#a8a29e' },
-          { x:1410, y:1120, w:130, h:36, zH:28, type:'bunker', color:'#78716c', top:'#a8a29e' },
+          { x:860, y:650, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:1410, y:650, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:860, y:1110, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:1410, y:1110, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
           { x:460, y:820, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
           { x:1760, y:840, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
           { x:380, y:340, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
@@ -5017,7 +5032,7 @@
           { x:700, y:1500, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
           { x:1990, y:800, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
           { x:1100, y:1460, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
-          { x:440, y:1100, w:130, h:36, zH:28, type:'bunker', color:'#78716c', top:'#a8a29e' },
+          { x:440, y:1095, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
         ];
       }
       // Tienda Táctica fija en cada mapa
@@ -5332,6 +5347,7 @@
         slots: { 1: null, 2: makeWeaponObj('m9') },
         activeSlot: 2,
         medkits: 1, antivirals: 1, defibs: 0, wood: 0, barricades: 0, zElev: 0, jumpZ: 0, jumpVz: 0, onTower: false,
+        aiming: false, adsBlend: 0, crouching: false, crouchBlend: 0,
         fireCooldown: 0, shoveCooldown: 0, shoveAnim: 0,
         reloading: false, reloadTimer: 0, reloadTotal: 0,
         channel: null, // { type:'medkit'|'vaccine'|'revive'|'defib', target?, timer, total, label }
@@ -5618,6 +5634,7 @@
       if (player.activeSlot !== slotNum && isFpsMode()) fpsState.equip = 1.0;
       player.activeSlot = slotNum;
       player.reloading = false;
+      if (WEAPONS[getActiveWeapon().id].melee) player.aiming = false;
       updateHUD();
     }
 
@@ -5638,7 +5655,7 @@
       const w = getActiveWeapon(); const def = WEAPONS[w.id];
       if (def.melee || player.reloading || w.mag >= def.mag || w.reserve <= 0) return;
       const rTime = def.reload * (hasTrait('fastreload') ? 0.6 : 1);
-      player.reloading = true; player.reloadTotal = rTime; player.reloadTimer = rTime;
+      player.reloading = true; player.aiming = false; player.reloadTotal = rTime; player.reloadTimer = rTime;
       sfx.playReload(w.id);
     }
 
@@ -5648,10 +5665,11 @@
         const tu = player.mountedTurret;
         if (tu.ammo <= 0) { player.fireCooldown = 0.25; sfx.playDryClick(); showAlert('⚠ TORRETA SIN MUNICIÓN (SE RECARGA CADA RONDA)', 1.6); return; }
         tu.ammo--; tu.muzzle = 0.07; player.fireCooldown = 0.085; player.muzzleFlash = 0.06;
-        camera.shake = Math.min(12, camera.shake + 2.6);
+        const tAimMul = player.aiming ? 0.45 : 1.0;
+        camera.shake = Math.min(5.0, camera.shake + 1.15 * tAimMul);
         const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
         const eyeZNow = (player.downed ? 18 : 38) + (player.zElev || 0) + (player.jumpZ || 0);
-        if (isFpsMode()) fpsState.recoil = Math.min(18, fpsState.recoil + 7);
+        if (isFpsMode()) fpsState.recoil = Math.min(9, fpsState.recoil + 2.8 * tAimMul);
         sfx.playFire('turret', 1);
         const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.045, pierce:2, kb:125, len:30 };
         const sx0 = isFpsMode() ? player.x : tu.x, sy0 = isFpsMode() ? player.y : tu.y;
@@ -5694,9 +5712,12 @@
       }
 
       w.mag--; player.fireCooldown = def.rate; player.muzzleFlash = 0.06;
-      camera.shake = Math.min(14, camera.shake + def.recoil * 0.6);
+      const aimRecMul = player.aiming ? 0.42 : 1.0;
+      const crRecMul = player.crouching ? 0.72 : 1.0;
+      const totalRecMul = aimRecMul * crRecMul;
+      camera.shake = Math.min(5.2, camera.shake + def.recoil * 0.22 * totalRecMul);
       if (isFpsMode()) {
-        fpsState.recoil = Math.min(30, fpsState.recoil + Math.max(7, def.recoil * 2.2));
+        fpsState.recoil = Math.min(11.5, fpsState.recoil + Math.max(1.8, def.recoil * 0.72) * totalRecMul);
         fpsState.boltKick = 1.0;
         if (['spas12', 'ksg', 'm1014', 'mosin', 'awp'].includes(def.id)) fpsState.pump = 1.0;
         if (def.id === 'minigun') fpsState.spinVel = 24;
@@ -5711,7 +5732,7 @@
       // Semiautomáticas disparan seguido a su cadencia mientras se mantiene pulsado el botón de disparo
       player.semiLocked = false;
       const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
-      const eyeZNow = (player.downed ? 18 : 38) + (player.zElev || 0) + (player.jumpZ || 0);
+      const eyeZNow = (player.downed ? 18 : (38 - (player.crouchBlend || 0) * 16)) + (player.zElev || 0) + (player.jumpZ || 0);
       const pAimX = (!isFpsMode() && !isTouchDevice) ? mouse.worldX : null;
       const pAimY = (!isFpsMode() && !isTouchDevice) ? mouse.worldY : null;
       spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id, pPitch, eyeZNow - 2, pAimX, pAimY);
@@ -5732,9 +5753,15 @@
         shells.push({ x: ox + Math.cos(angle) * 10, y: oy + Math.sin(angle) * 10, vx: Math.cos(ea) * 80, vy: Math.sin(ea) * 80, z: 14, vz: 60, life: 1.4 });
       }
       const pellets = def.pellets || 1;
+      let effSpread = def.spread || 0;
+      if (isPlayer && player) {
+        const aimSpreadMul = player.aiming ? (use3D ? 0.26 : 0.34) : 1.0;
+        const crSpreadMul = player.crouching ? 0.72 : 1.0;
+        effSpread = effSpread * aimSpreadMul * crSpreadMul;
+      }
       for (let i = 0; i < pellets; i++) {
-        const a = angle + (Math.random() - 0.5) * def.spread;
-        const p = use3D ? Math.max(-1.35, Math.min(1.35, aimPitch + (Math.random() - 0.5) * def.spread * 0.85)) : 0;
+        const a = angle + (Math.random() - 0.5) * effSpread;
+        const p = use3D ? Math.max(-1.35, Math.min(1.35, aimPitch + (Math.random() - 0.5) * effSpread * 0.82)) : 0;
         const cp = Math.cos(p), sp = Math.sin(p);
         let dmgVal = isPlayer ? def.dmg : def.dmg * 0.65;
         let isCrit = false;
@@ -6020,8 +6047,25 @@
       }
     }
 
+    function togglePlayerCrouch(forceVal = null) {
+      if (!player || player.dead || player.downed || player.pinnedBy || player.mountedTurret) return;
+      const next = (forceVal === null) ? !player.crouching : !!forceVal;
+      if (next === player.crouching) return;
+      player.crouching = next;
+      try { sfx.playDryClick(); } catch (e) {}
+    }
+
+    function togglePlayerAim(forceVal = null) {
+      if (!player || player.dead || player.downed || player.pinnedBy) return;
+      const wDef = WEAPONS[getActiveWeapon().id];
+      if (wDef && wDef.melee && !player.mountedTurret) { player.aiming = false; return; }
+      const next = (forceVal === null) ? !player.aiming : !!forceVal;
+      player.aiming = next;
+    }
+
     function triggerPlayerJump() {
       if (!player || player.dead || player.downed || player.pinnedBy || player.mountedTurret) return;
+      if (player.crouching) player.crouching = false;
       if ((player.jumpZ || 0) > 1.5) return;
       player.jumpVz = 285;
       player.jumpZ = 1.6;
@@ -6441,8 +6485,25 @@
       }
       const activeDef = WEAPONS[getActiveWeapon().id];
       const pen = (activeDef.speedPen || 0) * (hasTrait('sprinter') ? 0.5 : 1);
-      const isSprinting = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchMoveSprint);
+      if (player.dead || player.downed || player.pinnedBy || player.mountedTurret) {
+        player.crouching = false;
+        if (player.dead || player.downed || player.pinnedBy) player.aiming = false;
+      }
+      if (activeDef.melee && !player.mountedTurret) player.aiming = false;
+      const rawSprint = !!(keys['ShiftLeft'] || keys['ShiftRight'] || touchMoveSprint);
+      if (rawSprint && (Math.abs(mx) > 0.1 || Math.abs(my) > 0.1)) {
+        if (player.crouching) player.crouching = false;
+        if (player.aiming && !isTouchDevice) player.aiming = false;
+      }
+      const isSprinting = rawSprint && !player.crouching && !player.aiming;
+      const crouchTarget = player.crouching ? 1 : 0;
+      player.crouchBlend = (player.crouchBlend || 0) + (crouchTarget - (player.crouchBlend || 0)) * Math.min(1, dt * 13);
+      const aimTarget = (player.aiming && !player.reloading && !player.channel && !player.downed && !player.dead) ? 1 : 0;
+      player.adsBlend = (player.adsBlend || 0) + (aimTarget - (player.adsBlend || 0)) * Math.min(1, dt * 15);
+      fpsState.adsBlend = player.adsBlend;
       let spd = (player.baseSpeed + (isSprinting ? player.sprintBonus : 0)) * (hasTrait('sprinter') ? 1.24 : 1) - pen;
+      if (player.crouchBlend > 0.05) spd *= (1 - player.crouchBlend * 0.42);
+      if (player.adsBlend > 0.05) spd *= (1 - player.adsBlend * 0.22);
       // Los ataques de zombis NO quitan velocidad al movernos
       if (player.frostTimer > 0) {
         player.frostTimer = Math.max(0, player.frostTimer - dt);
@@ -6496,7 +6557,7 @@
         fpsState.bobAmp += (targetBobAmp - fpsState.bobAmp) * Math.min(1, dt * 10);
         if (moveSpdNow > 25 && !player.dead && !player.downed) fpsState.bob += dt * (moveSpdNow * (isSprinting ? 0.056 : 0.044));
         else fpsState.bob += dt * 1.4;
-        if (fpsState.recoil > 0) fpsState.recoil = Math.max(0, fpsState.recoil - dt * 72);
+        if (fpsState.recoil > 0) fpsState.recoil = Math.max(0, fpsState.recoil * Math.exp(-15 * dt) - dt * 14);
         if (fpsState.boltKick > 0) fpsState.boltKick = Math.max(0, fpsState.boltKick - dt * 9.5);
         if (fpsState.pump > 0) fpsState.pump = Math.max(0, fpsState.pump - dt * 2.4);
         if (fpsState.equip > 0) fpsState.equip = Math.max(0, fpsState.equip - dt * 3.4);
@@ -6764,7 +6825,7 @@
           for (const ob of obstacles) {
             if (ptInRect(b.x, b.y, ob)) {
               if (fps3DPhys) {
-                const obTop = ob.type === 'bunker' ? 36 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
+                const obTop = ob.type === 'bunker' ? 58 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
                 if (b.z > obTop) continue; // La bala pasa por encima de obstáculos bajos si apuntas arriba
               }
               hitWall = true; break;
@@ -6923,7 +6984,7 @@
           const pState = {
             t: sendTs,
             x: r1(player.x), y: r1(player.y),
-            ze: r1(player.zElev || 0), jz: r1(player.jumpZ || 0),
+            ze: r1(player.zElev || 0), jz: r1(player.jumpZ || 0), cr: player.crouching ? 1 : 0,
             vx: r1(player.vx || 0), vy: r1(player.vy || 0),
             angle: r2(player.angle),
             hp: r1(player.hp), maxHp: player.maxHp, downed: player.downed, dead: !!player.dead,
@@ -10189,53 +10250,88 @@
         for (let y = 48; y < 180; y += 26) { c.fillRect(92, y, 72, 9); c.fillRect(122, y - 5, 12, 22); }
       }
 
-      // Costuras laterales y pliegues sutiles de tela
-      c.strokeStyle = 'rgba(0,0,0,0.26)'; c.lineWidth = 2.5;
-      c.beginPath(); c.moveTo(42, 0); c.lineTo(42, 240); c.moveTo(214, 0); c.lineTo(214, 240); c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1.5;
-      c.beginPath(); c.moveTo(45, 0); c.lineTo(45, 240); c.moveTo(211, 0); c.lineTo(211, 240); c.stroke();
+      // Sombreado anatómico de tela (pecho, costados y oclusión en cintura)
+      const chestHL = c.createRadialGradient(128, 72, 10, 128, 86, 118);
+      chestHL.addColorStop(0, 'rgba(255,255,255,0.14)');
+      chestHL.addColorStop(0.65, 'rgba(255,255,255,0.02)');
+      chestHL.addColorStop(1, 'rgba(0,0,0,0.24)');
+      c.fillStyle = chestHL; c.fillRect(0, 0, 256, 256);
 
-      // Pliegues realistas cerca de la cintura
-      c.strokeStyle = 'rgba(0,0,0,0.16)'; c.lineWidth = 2;
-      for (let f = 0; f < 4; f++) {
-        c.beginPath(); c.moveTo(64 + f * 32, 165); c.quadraticCurveTo(72 + f * 32, 192, 60 + f * 32, 218); c.stroke();
+      // Costuras princesa/laterales dobles y pespuntes
+      c.strokeStyle = 'rgba(0,0,0,0.32)'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(42, 0); c.lineTo(46, 240); c.moveTo(214, 0); c.lineTo(210, 240); c.stroke();
+      c.setLineDash([4, 4]);
+      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(46, 0); c.lineTo(50, 240); c.moveTo(210, 0); c.lineTo(206, 240); c.stroke();
+      c.setLineDash([]);
+
+      // Pliegues naturales de caída de tela sobre el torso y cintura
+      for (let f = 0; f < 5; f++) {
+        const fx = 56 + f * 34;
+        c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 2.4;
+        c.beginPath(); c.moveTo(fx, 154); c.quadraticCurveTo(fx + 8, 188, fx - 4, 224); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(fx + 2, 154); c.quadraticCurveTo(fx + 10, 188, fx - 2, 224); c.stroke();
       }
 
-      // Detalles en el frente (u = 0.25..0.75 en mapeo cilíndrico frontal centrado en x=128)
+      // Detalles finos de confección por tipo de traje
       const outfit = lk.outfit || 'jacket';
       if (outfit === 'jacket' || outfit === 'coat') {
-        // Camisa interior + cierre / solapas limpias
         c.fillStyle = shade(lk.accent || '#38bdf8', -6);
-        c.fillRect(104, 0, 48, 228);
-        c.fillStyle = 'rgba(0,0,0,0.28)';
-        c.fillRect(101, 0, 4, 228); c.fillRect(151, 0, 4, 228);
+        c.fillRect(108, 0, 40, 228);
+        // Sombra de bordes internos de chaqueta + dientes de cremallera / botones
+        c.fillStyle = 'rgba(0,0,0,0.34)';
+        c.fillRect(104, 0, 5, 228); c.fillRect(147, 0, 5, 228);
         c.fillStyle = '#0f172a'; c.fillRect(126, 0, 4, 228);
-        // Bolsillos con costuras
-        c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 2.2;
-        c.strokeRect(64, 146, 30, 34); c.strokeRect(162, 146, 30, 34);
+        c.fillStyle = '#94a3b8';
+        for (let zy = 14; zy < 216; zy += 12) c.fillRect(125, zy, 6, 3);
+        // Bolsillos de pecho y cadera con solapas sombreadas
+        for (const [px, py, pw, ph] of [[62, 68, 32, 30], [162, 68, 32, 30], [60, 148, 34, 38], [162, 148, 34, 38]]) {
+          c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(px, py, pw, ph);
+          c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(px - 1, py, pw + 2, 9);
+          c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.2; c.strokeRect(px, py, pw, ph);
+        }
       } else if (outfit === 'tactical' || outfit === 'armor') {
-        // Correas MOLLE horizontales en el torso
-        c.fillStyle = 'rgba(15,23,42,0.45)';
-        for (let y = 70; y < 190; y += 22) c.fillRect(62, y, 132, 8);
-        c.fillStyle = lk.accent || '#38bdf8'; c.fillRect(92, 46, 72, 12);
+        // Trama balística de kevlar + cintas MOLLE con costuras verticales
+        c.fillStyle = 'rgba(15,23,42,0.52)';
+        for (let y = 68; y < 192; y += 20) {
+          c.fillRect(58, y, 140, 9);
+          c.fillStyle = 'rgba(255,255,255,0.10)';
+          for (let sx = 68; sx < 194; sx += 18) c.fillRect(sx, y, 2, 9);
+          c.fillStyle = 'rgba(15,23,42,0.52)';
+        }
+        c.fillStyle = lk.accent || '#38bdf8'; c.fillRect(92, 42, 72, 14);
+        c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 2; c.strokeRect(92, 42, 72, 14);
       } else if (outfit === 'medic' || pat === 'medic') {
-        c.fillStyle = '#ffffff'; c.fillRect(104, 52, 48, 48);
-        c.fillStyle = '#dc2626'; c.fillRect(121, 58, 14, 36); c.fillRect(110, 69, 36, 14);
+        c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(125, 0, 6, 230);
+        c.fillStyle = '#ffffff'; c.fillRect(102, 48, 52, 52);
+        c.strokeStyle = 'rgba(15,23,42,0.28)'; c.lineWidth = 2; c.strokeRect(102, 48, 52, 52);
+        c.fillStyle = '#dc2626'; c.fillRect(121, 56, 14, 36); c.fillRect(110, 67, 36, 14);
       } else if (outfit === 'hazmat') {
-        c.fillStyle = '#111827'; c.fillRect(124, 0, 8, 232);
-        c.fillStyle = '#facc15'; c.fillRect(0, 120, 256, 14); c.fillRect(0, 198, 256, 14);
+        c.fillStyle = '#111827'; c.fillRect(122, 0, 12, 232);
+        c.fillStyle = '#475569'; c.fillRect(126, 0, 4, 232);
+        c.fillStyle = '#facc15'; c.fillRect(0, 118, 256, 14); c.fillRect(0, 194, 256, 14);
+        c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 132, 256, 3); c.fillRect(0, 208, 256, 3);
       } else if (outfit === 'cyber') {
-        c.strokeStyle = lk.accent || '#22d3ee'; c.lineWidth = 4;
-        c.strokeRect(72, 36, 112, 146);
+        c.strokeStyle = lk.accent || '#22d3ee'; c.lineWidth = 3.5;
+        c.strokeRect(70, 34, 116, 150);
+        c.beginPath(); c.moveTo(70, 92); c.lineTo(186, 92); c.moveTo(128, 34); c.lineTo(128, 184); c.stroke();
         c.fillStyle = lk.accent || '#22d3ee';
-        c.beginPath(); c.arc(128, 92, 16, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(128, 92, 15, 0, Math.PI * 2); c.fill();
       } else if (outfit === 'hoodie') {
-        c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(82, 152, 92, 46);
-        c.strokeStyle = lk.accent || '#e2e8f0'; c.lineWidth = 3.5;
-        c.beginPath(); c.moveTo(116, 10); c.lineTo(114, 72); c.moveTo(140, 10); c.lineTo(142, 72); c.stroke();
+        c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(78, 148, 100, 52);
+        c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.6; c.strokeRect(78, 148, 100, 52);
+        c.strokeStyle = lk.accent || '#e2e8f0'; c.lineWidth = 3.2;
+        c.beginPath(); c.moveTo(116, 8); c.lineTo(114, 74); c.moveTo(140, 8); c.lineTo(142, 74); c.stroke();
+      } else {
+        // Camiseta / básica con cuello acanalado y pliegue pectoral
+        c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 3;
+        c.beginPath(); c.arc(128, 0, 32, 0.15, Math.PI - 0.15); c.stroke();
       }
-      // Dobladillo inferior
-      c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 232, 256, 24);
+      // Dobladillo inferior acanalado con pespunte
+      c.fillStyle = 'rgba(0,0,0,0.34)'; c.fillRect(0, 228, 256, 28);
+      c.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let rx = 0; rx < 256; rx += 8) c.fillRect(rx, 232, 2, 22);
       const tex = applyTexQuality(new THREE.CanvasTexture(cv));
       fps3d.lookTexCache[sig] = tex;
       return tex;
@@ -11676,88 +11772,158 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       neck.position.set(0, 18.0 * bh, 0.25 * bd);
       upperG.add(neck);
 
-      // Cuello de camisa / chaqueta ajustado
-      const collar = mkCyl(2.55, 2.85, 1.55 * bh, outfit === 'hazmat' ? charMat('#facc15') : bodyDarkMat);
-      collar.position.set(0, 16.8 * bh, 0.2 * bd);
-      upperG.add(collar);
+      // Dobladillo inferior de la prenda ceñido sobre el cinturón (evita cortes duros en la cintura)
+      const waistHem = mkCyl(5.15 * bw, 5.45 * bw, 1.9 * bh, bodyDarkMat);
+      waistHem.scale.set(1, 1.9 * bh, 0.69 * (bd / bw));
+      waistHem.position.set(0, 1.55 * bh, 0.04 * bd);
+      upperG.add(waistHem);
 
-      // CAPAS DE ROPA 3D DETALLADAS SEGÚN EL OUTFIT
-      if (outfit === 'jacket' || outfit === 'coat') {
-        const coatLen = outfit === 'coat' ? 18.2 * bh : 13.8 * bh;
-        const coatY = outfit === 'coat' ? 6.6 * bh : 8.6 * bh;
-        // Paneles delanteros de chaqueta/gabardina abiertos mostrando camisa/corbata
+      // Cuello esculpido de camisa/chaqueta con doblez real
+      const collarRing = mkCyl(2.55, 2.98, 1.85 * bh, outfit === 'hazmat' ? charMat('#facc15', { shininess: 28 }) : bodyDarkMat);
+      collarRing.scale.set(1.06, 1.85 * bh, 0.94);
+      collarRing.position.set(0, 16.85 * bh, 0.16 * bd);
+      upperG.add(collarRing);
+      if (outfit !== 'tshirt' && outfit !== 'hazmat') {
         for (const sx of [-1, 1]) {
-          const panel = mkBox(3.4 * bw, coatLen, 1.45 * bd, bodyMat);
-          panel.position.set(sx * 3.15 * bw, coatY, 3.15 * bd);
-          panel.rotation.y = sx * 0.22;
-          upperG.add(panel);
-          // Solapa superior inclinada
-          const lapel = mkBox(1.85 * bw, 5.2 * bh, 0.75 * bd, bodyDarkMat);
-          lapel.position.set(sx * 1.95 * bw, 13.0 * bh, 3.85 * bd);
-          lapel.rotation.set(0, sx * 0.18, sx * -0.22);
-          upperG.add(lapel);
+          const cTip = mkBox(1.55 * bw, 1.65 * bh, 0.65 * bd, bodyMat);
+          cTip.position.set(sx * 1.65 * bw, 16.25 * bh, 2.35 * bd);
+          cTip.rotation.set(0.28, sx * 0.45, -sx * 0.32);
+          upperG.add(cTip);
         }
-        // Camisa interior + corbata/cremallera limpia en el centro
-        const innerShirt = mkBox(3.2 * bw, 12.6 * bh, 0.8 * bd, charMat(outfit === 'coat' ? '#e2e8f0' : shade(lk.accent || '#38bdf8', -12)));
-        innerShirt.position.set(0, 9.4 * bh, 3.55 * bd);
+      }
+
+      // CAPAS DE ROPA 3D ESCULPIDAS Y CONFECCIONADAS POR OUTFIT
+      if (outfit === 'jacket' || outfit === 'coat') {
+        const isCoat = outfit === 'coat';
+        const coatLen = isCoat ? 17.6 * bh : 13.6 * bh;
+        const coatY = isCoat ? 6.8 * bh : 8.7 * bh;
+        // Faldones frontales contorneados siguiendo la curvatura del pecho (con bolsillos y solapas)
+        for (const sx of [-1, 1]) {
+          const panel = mkCyl(2.35 * bw, 2.15 * bw, coatLen, bodyMat);
+          panel.scale.set(1, coatLen, 0.44 * (bd / bw));
+          panel.position.set(sx * 3.25 * bw, coatY, 2.95 * bd);
+          panel.rotation.y = sx * 0.28;
+          upperG.add(panel);
+          // Solapa doblada con volumen natural
+          const lapel = mkBox(1.95 * bw, 5.4 * bh, 0.72 * bd, bodyDarkMat);
+          lapel.position.set(sx * 1.95 * bw, 13.1 * bh, 3.85 * bd);
+          lapel.rotation.set(0.08, sx * 0.24, sx * -0.24);
+          upperG.add(lapel);
+          // Charretera en los hombros
+          const ep = mkBox(2.4 * bw, 0.65 * bh, 1.65 * bd, bodyDarkMat);
+          ep.position.set(sx * 4.55 * bw, 15.8 * bh, 0.1 * bd);
+          ep.rotation.z = -sx * 0.22;
+          upperG.add(ep);
+          // Bolsillo de pecho con solapa y botón metálico
+          const pkt = mkBox(2.2 * bw, 2.5 * bh, 0.65 * bd, bodyDarkMat);
+          pkt.position.set(sx * 3.1 * bw, 10.2 * bh, 4.05 * bd);
+          pkt.rotation.y = sx * 0.25;
+          upperG.add(pkt);
+          const btn = mkSph(0.32, metalMat);
+          btn.position.set(sx * 3.1 * bw, 10.9 * bh, 4.42 * bd);
+          upperG.add(btn);
+        }
+        // Camisa interior + cremallera/corbata central
+        const innerShirt = mkBox(2.9 * bw, 12.2 * bh, 0.72 * bd, charMat(isCoat ? '#e2e8f0' : shade(lk.accent || '#38bdf8', -10)));
+        innerShirt.position.set(0, 9.5 * bh, 3.62 * bd);
         upperG.add(innerShirt);
-        const tie = mkBox(1.1 * bw, 9.8 * bh, 0.55 * bd, accentMat);
-        tie.position.set(0, 9.2 * bh, 3.92 * bd);
-        upperG.add(tie);
-        if (outfit === 'coat') {
-          // Faldón trasero de la gabardina
-          const tail = mkBox(10.6 * bw, 8.2 * bh, 1.5 * bd, bodyDarkMat);
-          tail.position.set(0, -1.6 * bh, -3.1 * bd);
-          tail.rotation.x = 0.08;
-          upperG.add(tail);
+        const zip = mkBox(0.95 * bw, 9.8 * bh, 0.48 * bd, isCoat ? accentMat : metalMat);
+        zip.position.set(0, 9.3 * bh, 3.96 * bd);
+        upperG.add(zip);
+        if (isCoat) {
+          // Faldón envolvente de gabardina (trasero + costados suavizados)
+          const tailB = mkCyl(5.35 * bw, 6.15 * bw, 9.4 * bh, bodyDarkMat);
+          tailB.scale.set(1, 9.4 * bh, 0.66 * (bd / bw));
+          tailB.position.set(0, -2.0 * bh, -0.35 * bd);
+          upperG.add(tailB);
         }
       } else if (outfit === 'tactical' || outfit === 'armor') {
-        const vestMat = charMat(outfit === 'armor' ? '#1e293b' : '#262d24', { shininess: 22 });
-        const plateMat = charMat(outfit === 'armor' ? '#334155' : '#1b211a', { shininess: 26 });
-        // Chaleco portaplacas ceñido al pecho y espalda
-        const fPlate = mkBox(8.6 * bw, 10.6 * bh, 1.8 * bd, vestMat);
-        fPlate.position.set(0, 9.6 * bh, 3.65 * bd); upperG.add(fPlate);
-        const bPlate = mkBox(8.6 * bw, 10.8 * bh, 1.8 * bd, vestMat);
-        bPlate.position.set(0, 9.6 * bh, -3.55 * bd); upperG.add(bPlate);
-        // Correas sobre hombros
-        for (const sx of [-3.1, 3.1]) {
-          const strap = mkBox(1.8 * bw, 3.2 * bh, 7.6 * bd, plateMat);
+        const isArm = outfit === 'armor';
+        const vestMat = charMat(isArm ? '#1e293b' : '#2b3326', { shininess: isArm ? 28 : 16 });
+        const plateMat = charMat(isArm ? '#334155' : '#1f261c', { shininess: isArm ? 34 : 18 });
+        // Chaleco portaplacas ergonómico con chaflán superior y faja lateral (cummerbund)
+        const fPlate = mkBox(8.2 * bw, 10.2 * bh, 1.55 * bd, vestMat);
+        fPlate.position.set(0, 9.7 * bh, 3.58 * bd); upperG.add(fPlate);
+        const fUpper = mkBox(6.4 * bw, 3.4 * bh, 1.75 * bd, plateMat);
+        fUpper.position.set(0, 13.4 * bh, 3.68 * bd); fUpper.rotation.x = -0.14; upperG.add(fUpper);
+        const bPlate = mkBox(8.2 * bw, 10.6 * bh, 1.65 * bd, vestMat);
+        bPlate.position.set(0, 9.6 * bh, -3.5 * bd); upperG.add(bPlate);
+        // Faja lateral ceñida con hebillas
+        const cumb = mkCyl(5.65 * bw, 5.55 * bw, 4.4 * bh, plateMat);
+        cumb.scale.set(1, 4.4 * bh, 0.69 * (bd / bw));
+        cumb.position.set(0, 5.8 * bh, 0.05 * bd); upperG.add(cumb);
+        // Tirantes acolchados sobre hombros + radio táctica con antena
+        for (const sx of [-3.0, 3.0]) {
+          const strap = mkBox(1.85 * bw, 2.8 * bh, 7.5 * bd, plateMat);
           strap.position.set(sx * bw, 15.6 * bh, 0.05 * bd); upperG.add(strap);
         }
-        // 3 portacargadores frontales + parche táctico de acento
-        for (const px of [-2.6, 0, 2.6]) {
-          const mp = mkBox(2.0 * bw, 3.8 * bh, 1.25 * bd, plateMat);
+        const radio = mkBox(1.5 * bw, 3.2 * bh, 1.2 * bd, charMat('#111827'));
+        radio.position.set(-4.1 * bw, 12.0 * bh, 3.35 * bd); upperG.add(radio);
+        const ant = mkCyl(0.16, 0.22, 6.2 * bh, metalMat);
+        ant.position.set(-4.4 * bw, 16.0 * bh, 3.25 * bd); upperG.add(ant);
+        // 3 portacargadores frontales con tapas elásticas + parche táctico
+        for (const px of [-2.45, 0, 2.45]) {
+          const mp = mkBox(1.95 * bw, 3.8 * bh, 1.25 * bd, plateMat);
           mp.position.set(px * bw, 6.2 * bh, 4.65 * bd); upperG.add(mp);
+          const tab = mkBox(1.4 * bw, 0.65 * bh, 1.38 * bd, leatherMat);
+          tab.position.set(px * bw, 8.0 * bh, 4.68 * bd); upperG.add(tab);
         }
-        const patch = mkBox(4.2 * bw, 1.6 * bh, 0.55 * bd, accentMat);
-        patch.position.set(0, 12.6 * bh, 4.65 * bd); upperG.add(patch);
+        const patch = mkBox(4.0 * bw, 1.5 * bh, 0.5 * bd, accentMat);
+        patch.position.set(0, 12.8 * bh, 4.62 * bd); upperG.add(patch);
       } else if (outfit === 'hoodie') {
-        // Bolsillo canguro + capucha doblada en la nuca + cordones
-        const kang = mkBox(7.2 * bw, 4.2 * bh, 1.2 * bd, bodyDarkMat);
-        kang.position.set(0, 4.8 * bh, 3.6 * bd); upperG.add(kang);
-        const hoodRest = mkSph(3.2, bodyDarkMat);
-        hoodRest.scale.set(4.1 * bw, 2.2 * bh, 3.0 * bd);
-        hoodRest.position.set(0, 15.8 * bh, -2.5 * bd); upperG.add(hoodRest);
-        for (const dx of [-1.0, 1.0]) {
-          const cord = mkBox(0.38, 4.6 * bh, 0.35, accentMat);
+        // Bolsillo canguro redondeado + capucha drapeada en 2 pliegues + cordones con puntas metálicas
+        const kang = mkCyl(3.9 * bw, 4.2 * bw, 4.4 * bh, bodyDarkMat);
+        kang.scale.set(1, 4.4 * bh, 0.34 * (bd / bw));
+        kang.position.set(0, 4.9 * bh, 3.35 * bd); upperG.add(kang);
+        const hoodBase = mkSph(3.3, bodyDarkMat);
+        hoodBase.scale.set(4.3 * bw, 2.1 * bh, 3.2 * bd);
+        hoodBase.position.set(0, 15.8 * bh, -2.5 * bd); upperG.add(hoodBase);
+        const hoodFold = mkSph(2.5, bodyMat);
+        hoodFold.scale.set(3.4 * bw, 1.5 * bh, 2.2 * bd);
+        hoodFold.position.set(0, 16.5 * bh, -1.8 * bd); upperG.add(hoodFold);
+        for (const dx of [-1.05, 1.05]) {
+          const cord = mkCyl(0.24, 0.24, 4.8 * bh, accentMat);
           cord.position.set(dx * bw, 13.0 * bh, 4.05 * bd); upperG.add(cord);
+          const tip = mkCyl(0.32, 0.32, 0.8 * bh, metalMat);
+          tip.position.set(dx * bw, 10.4 * bh, 4.05 * bd); upperG.add(tip);
         }
       } else if (outfit === 'medic') {
-        const crossBg = mkBox(4.4 * bw, 4.4 * bh, 0.5 * bd, charMat('#ffffff'));
-        crossBg.position.set(0, 11.2 * bh, 4.15 * bd); upperG.add(crossBg);
-        const crV = mkBox(1.1 * bw, 3.2 * bh, 0.65 * bd, charMat('#dc2626')); crV.position.set(0, 11.2 * bh, 4.25 * bd); upperG.add(crV);
-        const crH = mkBox(3.2 * bw, 1.1 * bh, 0.65 * bd, charMat('#dc2626')); crH.position.set(0, 11.2 * bh, 4.25 * bd); upperG.add(crH);
-      } else if (outfit === 'cyber') {
-        const chestPl = mkBox(8.2 * bw, 8.8 * bh, 1.4 * bd, charMat('#0f172a', { shininess: 50 }));
-        chestPl.position.set(0, 10.6 * bh, 3.7 * bd); upperG.add(chestPl);
-        const core = mkSph(1.45, charMat(lk.accent || '#22d3ee', { basic: true }));
-        core.position.set(0, 11.4 * bh, 4.45 * bd); upperG.add(core);
-      } else if (outfit === 'ghillie') {
-        for (const [gx, gy, gz] of [[-4.4, 14.2, -1.2], [4.4, 14.2, -1.2], [0, 13.2, -3.8], [-2.5, 11.5, 3.6], [2.5, 11.5, 3.6]]) {
-          const lf = mkSph(2.6, charMat('#166534', { flat: true }));
-          lf.scale.set(2.8 * bw, 2.1 * bh, 2.2 * bd);
-          lf.position.set(gx * bw, gy * bh, gz * bd); upperG.add(lf);
+        // Bata médica con solapas, placa de cruz roja y estuche médico en el pecho
+        for (const sx of [-1, 1]) {
+          const lapel = mkBox(1.8 * bw, 5.2 * bh, 0.65 * bd, charMat('#e2e8f0'));
+          lapel.position.set(sx * 1.85 * bw, 13.2 * bh, 3.8 * bd);
+          lapel.rotation.set(0.08, sx * 0.2, -sx * 0.22); upperG.add(lapel);
         }
+        const crossBg = mkBox(4.6 * bw, 4.6 * bh, 0.55 * bd, charMat('#ffffff'));
+        crossBg.position.set(0, 10.8 * bh, 4.15 * bd); upperG.add(crossBg);
+        const crV = mkBox(1.15 * bw, 3.3 * bh, 0.68 * bd, charMat('#dc2626')); crV.position.set(0, 10.8 * bh, 4.24 * bd); upperG.add(crV);
+        const crH = mkBox(3.3 * bw, 1.15 * bh, 0.68 * bd, charMat('#dc2626')); crH.position.set(0, 10.8 * bh, 4.24 * bd); upperG.add(crH);
+      } else if (outfit === 'hazmat') {
+        // Solapa sellada frontal + bandas reflectantes de contención biológica
+        const flap = mkBox(1.9 * bw, 13.8 * bh, 0.85 * bd, charMat('#1f2937'));
+        flap.position.set(0, 9.2 * bh, 3.82 * bd); upperG.add(flap);
+        for (const hy of [6.4, 12.2]) {
+          const band = mkCyl(5.75 * bw, 5.75 * bw, 1.0 * bh, charMat('#facc15', { shininess: 40 }));
+          band.scale.set(1, 1.0 * bh, 0.69 * (bd / bw));
+          band.position.set(0, hy * bh, 0.08 * bd); upperG.add(band);
+        }
+      } else if (outfit === 'cyber') {
+        const chestPl = mkBox(8.2 * bw, 8.8 * bh, 1.45 * bd, charMat('#0f172a', { shininess: 55 }));
+        chestPl.position.set(0, 10.6 * bh, 3.68 * bd); upperG.add(chestPl);
+        for (const sx of [-2.8, 2.8]) {
+          const rib = mkBox(1.2 * bw, 7.6 * bh, 1.65 * bd, accentMat);
+          rib.position.set(sx * bw, 10.6 * bh, 3.72 * bd); upperG.add(rib);
+        }
+        const core = mkSph(1.45, charMat(lk.accent || '#22d3ee', { basic: true }));
+        core.position.set(0, 11.4 * bh, 4.48 * bd); upperG.add(core);
+      } else if (outfit === 'ghillie') {
+        const gCols = ['#166534', '#2d5222', '#3f6212', '#1e4620'];
+        const gPts = [[-4.4, 14.5, -1.0], [4.4, 14.5, -1.0], [0, 14.0, -3.8], [-2.8, 11.6, 3.6], [2.8, 11.6, 3.6], [-4.0, 9.2, -3.2], [4.0, 9.2, -3.2], [0, 7.8, -3.9]];
+        gPts.forEach(([gx, gy, gz], idx) => {
+          const lf = mkSph(2.5, charMat(gCols[idx % gCols.length], { flat: true }));
+          lf.scale.set(2.85 * bw, 2.15 * bh, 2.25 * bd);
+          lf.position.set(gx * bw, gy * bh, gz * bd); upperG.add(lf);
+        });
       }
 
       // EQUIPO EXTRA (ajustado exactamente a bw/bh/bd sin sobresalir ni flotar)
@@ -11832,9 +11998,20 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         fore.position.y = -foreArmLen * 0.5;
         elbow.add(fore);
 
-        // Puño de manga + mano enguantada
-        const cuff = mkCyl(1.38 * armW, 1.32 * armW, 1.1 * bh, gloveMat);
-        cuff.position.y = -foreArmLen + 0.5;
+        // Codera táctica + dobladillo/puño de manga + mano enguantada
+        if (['tactical', 'armor', 'cyber', 'hazmat'].includes(outfit)) {
+          const epad = mkSph(1.55 * armW, leatherMat);
+          epad.scale.set(1.35 * armW, 1.75 * bh, 1.25 * armW);
+          epad.position.set(0, -0.2, -1.1 * armW);
+          elbow.add(epad);
+        }
+        if (!isShortSleeve) {
+          const slCuff = mkCyl(1.48 * armW, 1.44 * armW, 1.45 * bh, bodyDarkMat);
+          slCuff.position.y = -foreArmLen + 1.45;
+          elbow.add(slCuff);
+        }
+        const cuff = mkCyl(1.36 * armW, 1.30 * armW, 1.1 * bh, gloveMat);
+        cuff.position.y = -foreArmLen + 0.45;
         elbow.add(cuff);
         const hand = mkSph(1.42 * armW, gloveMat);
         hand.scale.set(1.32 * armW, 1.55 * bh, 1.52 * armW);
@@ -11993,6 +12170,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const downed = !!(opts && opts.downed);
       const firing = !!(opts && opts.firing);
       const isLobby = !!(opts && opts.isLobby);
+      const crouch = (opts && opts.crouch) ? 1 : 0;
       const stanceIdx = (opts && typeof opts.stance === 'number') ? opts.stance : 0;
       const seed = (opts && opts.seed) || 0;
       const def = WEAPONS[u.weaponId] || WEAPONS.m9;
@@ -12063,18 +12241,22 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           u.wepHolder.rotation.set(0.24, -0.45, 0.06);
         }
       } else {
-        // ANIMACIÓN EN PARTIDA (IDLE / CAMINAR / CORRER / DISPARAR)
+        // ANIMACIÓN EN PARTIDA (IDLE / CAMINAR / CORRER / AGACHADO / DISPARAR)
         u.bodyG.rotation.set(0, 0, 0);
-        u.bodyG.position.y = moving ? Math.abs(sPh) * (1.1 + runBlend * 1.2) : breath;
-        u.upperG.rotation.set(0.05 + runBlend * 0.16, moving ? sPh * (0.07 + runBlend * 0.06) : -0.14, 0);
-        u.headG.rotation.set(-u.upperG.rotation.x * 0.55, -u.upperG.rotation.y * 0.75, 0);
+        const crDrop = crouch * 7.6 * bh;
+        u.bodyG.position.y = (moving ? Math.abs(sPh) * (0.9 + runBlend * 1.1) : breath) - crDrop;
+        u.upperG.rotation.set(0.05 + runBlend * 0.16 + crouch * 0.26, moving ? sPh * (0.07 + runBlend * 0.06) : -0.14, 0);
+        u.headG.rotation.set(-u.upperG.rotation.x * 0.65, -u.upperG.rotation.y * 0.75, 0);
 
-        const stride = walkBlend * (0.46 + runBlend * 0.36);
+        const stride = walkBlend * (crouch ? 0.34 : (0.46 + runBlend * 0.36));
         if (moving) {
-          u.legL.rotation.set(sPh * stride, 0, -0.03);
-          u.legR.rotation.set(-sPh * stride, 0, 0.03);
-          u.kneeL.rotation.set(Math.max(0.04, -cPh * (0.46 + runBlend * 0.48) + 0.08), 0, 0);
-          u.kneeR.rotation.set(Math.max(0.04, cPh * (0.46 + runBlend * 0.48) + 0.08), 0, 0);
+          u.legL.rotation.set(sPh * stride - crouch * 0.72, 0, -0.04);
+          u.legR.rotation.set(-sPh * stride - crouch * 0.72, 0, 0.04);
+          u.kneeL.rotation.set(Math.max(0.04, -cPh * (0.44 + runBlend * 0.44) + 0.08) + crouch * 1.18, 0, 0);
+          u.kneeR.rotation.set(Math.max(0.04, cPh * (0.44 + runBlend * 0.44) + 0.08) + crouch * 1.18, 0, 0);
+        } else if (crouch) {
+          u.legL.rotation.set(-0.88, 0.12, -0.08); u.kneeL.rotation.set(1.42, 0, 0);
+          u.legR.rotation.set(-0.56, -0.12, 0.08); u.kneeR.rotation.set(1.18, 0, 0);
         } else {
           u.legL.rotation.set(-0.08, 0.08, -0.05); u.kneeL.rotation.set(0.10, 0, 0);
           u.legR.rotation.set(0.08, -0.08, 0.05);  u.kneeR.rotation.set(0.06, 0, 0);
@@ -12139,39 +12321,121 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     }
 
     // CONSTRUCTORES 3D HIGH-POLY PARA ESTRUCTURAS Y OBJETOS DEL MAPA
+    // CARPA MILITAR DE CAMPAÑA 3D (lona verde oliva a 2 aguas, postes, cuerdas tensoras, entrada enrollada, farol y cajas)
     function build3DBunker(ob) {
       const g = new THREE.Group();
-      const w = ob.w, d = ob.h, h = 32;
-      const tex = create3DAtlasTexture('bunker');
-      const mat = new THREE.MeshLambertMaterial({ map: tex });
-      // Base escalonada de hormigón
-      const plinth = fps3dBox(w + 8, 5, d + 8, '#57534e'); plinth.position.set(0, 2.5, 0); g.add(plinth);
-      // Cuerpo principal con pilares laterales biselados
-      const main = new THREE.Mesh(fps3d.geo.box, mat);
-      main.scale.set(w, h, d); main.position.set(0, h * 0.5, 0); g.add(main);
-      for (const px of [-w * 0.48, 0, w * 0.48]) {
-        const pil = fps3dBox(9, h + 2, d + 4, '#6b655e'); pil.position.set(px, h * 0.5 + 1, 0); g.add(pil);
+      const w = ob.w, d = Math.max(66, ob.h);
+      const wallH = 26, ridgeH = 27;
+      const canvasCol = '#3b4f26', canvasDark = '#2b3b1b', canvasLight = '#4c6531', poleCol = '#334155', ropeCol = '#a89b7c';
+
+      // Suelo interior de lona/tarima militar oscura
+      const floor = fps3dBox(w - 2, 1.6, d - 2, '#242920');
+      floor.position.set(0, 0.8, 0); g.add(floor);
+
+      // Paredes laterales de lona militar (Norte/Sur) + faldones traseros
+      const backWall = fps3dBox(w - 4, wallH, 2.6, canvasDark);
+      backWall.position.set(0, wallH * 0.5, -d * 0.5 + 1.8); g.add(backWall);
+
+      // Frente con entrada abierta (2 cortinas de lona enrolladas + interior sombreado + cajas y farol)
+      const doorW = Math.min(44, w * 0.34);
+      const sidePanelW = (w - 4 - doorW) * 0.5;
+      for (const sx of [-1, 1]) {
+        const fw = fps3dBox(sidePanelW, wallH, 2.6, canvasCol);
+        fw.position.set(sx * (doorW * 0.5 + sidePanelW * 0.5), wallH * 0.5, d * 0.5 - 1.8); g.add(fw);
+        // Cortina enrollada al costado de la entrada
+        const roll = fps3dCyl(3.0, 3.0, wallH + 1, canvasLight);
+        roll.position.set(sx * (doorW * 0.5 + 1.2), wallH * 0.5, d * 0.5 + 0.5); g.add(roll);
+        // Paredes laterales cortas (Oeste y Este) con ventanilla de malla militar
+        const sw = fps3dBox(2.6, wallH, d - 4, canvasDark);
+        sw.position.set(sx * (w * 0.5 - 1.8), wallH * 0.5, 0); g.add(sw);
+        const winFrame = fps3dBox(3.4, 10, 18, '#1f2b14');
+        winFrame.position.set(sx * (w * 0.5 - 1.6), wallH * 0.58, 0); g.add(winFrame);
+        const winMesh = fps3dBox(3.8, 7.2, 14.5, '#111612');
+        winMesh.position.set(sx * (w * 0.5 - 1.6), wallH * 0.58, 0); g.add(winMesh);
       }
-      // Techo 3D sólido en 2 niveles biselados
-      const roof1 = fps3dBox(w + 10, 4.2, d + 10, '#8b847c'); roof1.position.set(0, h + 1.8, 0); g.add(roof1);
-      const roof2 = fps3dBox(w + 2, 2.8, d + 2, '#9e978e'); roof2.position.set(0, h + 4.8, 0); g.add(roof2);
-      // Ranura de tiro con marco metálico blindado
-      const slitFrame = fps3dBox(w * 0.72, 9.2, d + 2.2, '#27272a'); slitFrame.position.set(0, h * 0.66, 0); g.add(slitFrame);
-      const slit = fps3dBox(w * 0.66, 6.4, d + 2.8, '#07090d'); slit.position.set(0, h * 0.66, 0); g.add(slit);
-      // Doble fila de sacos de arena redondeados (cilindros horizontales) en ambos frentes
-      const bagsN = Math.max(4, Math.floor(w / 22));
-      for (let i = 0; i < bagsN; i++) {
-        const bx = -w * 0.5 + (i + 0.5) * (w / bagsN);
-        for (const sz of [-d * 0.5 - 4.2, d * 0.5 + 4.2]) {
-          const bag1 = fps3dCyl(4.2, 4.2, w / bagsN - 2.2, '#7c705e');
-          bag1.rotation.z = Math.PI / 2; bag1.scale.set(1, w / bagsN - 2.2, 0.85); bag1.position.set(bx, 3.8, sz); g.add(bag1);
-          if (i % 2 === 0) {
-            const bag2 = fps3dCyl(3.8, 3.8, w / bagsN - 3.2, '#8a7d6a');
-            bag2.rotation.z = Math.PI / 2; bag2.scale.set(1, w / bagsN - 3.2, 0.85); bag2.position.set(bx + 2, 9.5, sz * 0.94); g.add(bag2);
+
+      // Interior oscuro visible a través de la entrada + cajas militares + farol cálido colgando
+      const innerBack = fps3dBox(w - 10, wallH - 2, d - 12, '#141a12');
+      innerBack.position.set(0, wallH * 0.5, -3); g.add(innerBack);
+      const crate1 = fps3dBox(16, 11, 13, '#4a3a22'); crate1.position.set(-10, 6.5, d * 0.5 - 14); g.add(crate1);
+      const crate2 = fps3dBox(14, 9, 12, '#3d4f24'); crate2.position.set(11, 5.5, d * 0.5 - 16); g.add(crate2);
+      const lantern = fps3dSph(2.6, '#fde68a', { basic: true });
+      lantern.position.set(0, wallH + 4, d * 0.5 - 7); g.add(lantern);
+
+      // Techo militar a 2 aguas (dos paños inclinados de lona gruesa + cumbrera + costillas tensadas)
+      const halfSpan = d * 0.5 + 6;
+      const slopeLen = Math.hypot(halfSpan, ridgeH);
+      const slopeTilt = Math.atan2(ridgeH, halfSpan);
+      for (const sz of [-1, 1]) {
+        const panel = fps3dBox(w + 10, 2.4, slopeLen, sz > 0 ? canvasLight : canvasCol);
+        panel.position.set(0, wallH + ridgeH * 0.5 - 0.5, sz * halfSpan * 0.5);
+        panel.rotation.x = sz * slopeTilt;
+        g.add(panel);
+        // Nervaduras / refuerzos transversales sobre la lona del techo
+        for (const rx of [-w * 0.42, -w * 0.16, w * 0.16, w * 0.42]) {
+          const seam = fps3dBox(2.2, 3.0, slopeLen + 0.6, canvasDark);
+          seam.position.set(rx, wallH + ridgeH * 0.5 - 0.3, sz * halfSpan * 0.5);
+          seam.rotation.x = sz * slopeTilt;
+          g.add(seam);
+        }
+        // Emblema / franja táctica amarilla-oliva discreta en la lona
+        const stripe = fps3dBox(22, 2.8, 7, '#657a3c');
+        stripe.position.set(0, wallH + ridgeH * 0.58, sz * halfSpan * 0.44);
+        stripe.rotation.x = sz * slopeTilt;
+        g.add(stripe);
+      }
+
+      // Gabletes triangulares en los extremos Oeste y Este (tapan el techo a 2 aguas con forma real)
+      const gableShape = new THREE.Shape();
+      gableShape.moveTo(-d * 0.5, 0);
+      gableShape.lineTo(d * 0.5, 0);
+      gableShape.lineTo(0, ridgeH);
+      gableShape.closePath();
+      const gableGeo = new THREE.ShapeGeometry(gableShape);
+      const gableMat = fps3dMat(canvasDark, { side: THREE.DoubleSide });
+      for (const sx of [-1, 1]) {
+        const gb = new THREE.Mesh(gableGeo, gableMat);
+        gb.rotation.y = Math.PI / 2;
+        gb.position.set(sx * (w * 0.5 - 1.2), wallH, 0);
+        g.add(gb);
+      }
+
+      // Cumbrera superior metálica + 2 mástiles salientes en los extremos
+      const ridgeBeam = fps3dCyl(2.0, 2.0, w + 14, poleCol);
+      ridgeBeam.rotation.z = Math.PI / 2;
+      ridgeBeam.position.set(0, wallH + ridgeH + 0.5, 0); g.add(ridgeBeam);
+      for (const sx of [-w * 0.5 - 1, w * 0.5 + 1]) {
+        const mast = fps3dCyl(1.6, 1.8, wallH + ridgeH + 6, poleCol);
+        mast.position.set(sx, (wallH + ridgeH + 6) * 0.5, 0); g.add(mast);
+      }
+
+      // Postes perimetrales, cuerdas tensoras diagonales y estacas clavadas en el suelo
+      for (const px of [-w * 0.48, 0, w * 0.48]) {
+        for (const sz of [-1, 1]) {
+          const post = fps3dCyl(1.4, 1.5, wallH + 2, poleCol);
+          post.position.set(px, wallH * 0.5, sz * (d * 0.5 + 1.5)); g.add(post);
+          if (px !== 0) {
+            const ropeLen = Math.hypot(14, wallH - 2);
+            const rope = fps3dCyl(0.45, 0.45, ropeLen, ropeCol);
+            rope.position.set(px, (wallH - 2) * 0.5, sz * (d * 0.5 + 8.5));
+            rope.rotation.x = sz * Math.atan2(14, wallH - 2);
+            g.add(rope);
+            const stake = fps3dBox(2.2, 6, 2.2, '#78350f');
+            stake.position.set(px, 2.5, sz * (d * 0.5 + 15.5)); g.add(stake);
           }
         }
       }
-      g.position.set(ob.x + w * 0.5, 0, ob.y + d * 0.5);
+
+      // Sacos de arena protectores a los costados de la carpa (dejan libre el frente de la entrada)
+      for (const bx of [-w * 0.34, w * 0.34]) {
+        for (const sz of [-d * 0.5 - 4.5, d * 0.5 + 4.5]) {
+          const bag = fps3dCyl(3.8, 3.8, 22, '#7c705e');
+          bag.rotation.z = Math.PI / 2; bag.scale.set(1, 22, 0.82);
+          bag.position.set(bx, 3.4, sz); g.add(bag);
+        }
+      }
+
+      g.position.set(ob.x + w * 0.5, 0, ob.y + ob.h * 0.5);
       return g;
     }
 
@@ -12855,16 +13119,31 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       wm.rotation.y = Math.PI;
       g.add(wm);
 
-      const sleeveCol = lk.outfit === 'tshirt' ? (lk.head || '#fcd9b6') : (lk.body || '#1d4ed8');
-      const skinCol = lk.head || '#fcd9b6';
-      const handR = fps3dBox(3.0, 3.0, 3.4, skinCol); handR.position.set(0.5, -3.2, 2.2); g.add(handR);
-      const armR = fps3dBox(3.8, 3.8, 13.0, sleeveCol); armR.position.set(2.8, -6.2, 8.8); armR.rotation.set(0.32, -0.22, 0); g.add(armR);
-
+      const isShortSl = lk.outfit === 'tshirt';
+      const sleeveCol = isShortSl ? (lk.head || '#fcd9b6') : (lk.body || '#1d4ed8');
+      const sleeveDark = isShortSl ? shade(lk.head || '#fcd9b6', -14) : shade(lk.body || '#1d4ed8', -20);
+      const gloveCol = lk.outfit === 'hazmat' ? '#e5e7eb' : '#1c2026';
+      const makeVmArm = (hx, hy, hz, ax, ay, az, rx, ry) => {
+        const ag = new THREE.Group();
+        const glove = fps3dSph(1.75, gloveCol); glove.scale.set(1.55, 1.45, 1.9); glove.position.set(hx, hy, hz); ag.add(glove);
+        const thumb = fps3dCyl(0.45, 0.52, 1.8, gloveCol); thumb.position.set(hx + (hx >= 0 ? -0.9 : 0.9), hy + 0.55, hz - 0.5); thumb.rotation.set(1.1, 0, hx >= 0 ? 0.5 : -0.5); ag.add(thumb);
+        const fore = fps3dCyl(1.75, 2.15, 13.2, sleeveCol);
+        fore.rotation.set(Math.PI * 0.5 + rx, 0, -ry);
+        fore.position.set(ax, ay, az);
+        ag.add(fore);
+        if (!isShortSl) {
+          const cuff = fps3dCyl(1.88, 1.84, 2.0, sleeveDark);
+          cuff.rotation.set(Math.PI * 0.5 + rx, 0, -ry);
+          cuff.position.set(hx + (ax - hx) * 0.22, hy + (ay - hy) * 0.22, hz + (az - hz) * 0.22);
+          ag.add(cuff);
+        }
+        return ag;
+      };
+      g.add(makeVmArm(0.5, -3.1, 2.2, 2.8, -6.1, 8.8, 0.32, -0.22));
       const def = WEAPONS[wId] || WEAPONS.m9;
       if (!def.melee) {
         const isP = def.slot === 2;
-        const handL = fps3dBox(2.8, 2.8, 3.2, skinCol); handL.position.set(isP ? -1.4 : -1.0, isP ? -3.4 : -1.6, isP ? 1.8 : -7.5); g.add(handL);
-        const armL = fps3dBox(3.6, 3.6, 14.0, sleeveCol); armL.position.set(isP ? -5.8 : -6.2, -6.8, isP ? 7.8 : 1.0); armL.rotation.set(0.28, 0.55, 0); g.add(armL);
+        g.add(makeVmArm(isP ? -1.4 : -1.0, isP ? -3.3 : -1.6, isP ? 1.8 : -7.5, isP ? -5.8 : -6.2, -6.7, isP ? 7.8 : 1.0, 0.28, 0.55));
       }
 
       const muzZ = -(wm.userData.muzzleZ || 14);
@@ -12903,15 +13182,25 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const eyeX = eyeEnt ? eyeEnt.x : WORLD_W * 0.5;
       const eyeY = eyeEnt ? eyeEnt.y : WORLD_H * 0.5;
       const eyeAng = eyeEnt ? (eyeEnt.angle || 0) : 0;
-      const eyeZ = ((player && player.downed) ? 18 : 38) + (eyeEnt ? ((eyeEnt.zElev || 0) + (eyeEnt.jumpZ || 0)) : 0);
-      const bobY = Math.sin(fpsState.bob) * 1.8 * (fpsState.bobAmp || 0);
+      const crDropEye = (eyeEnt && eyeEnt === player) ? ((player.crouchBlend || 0) * 16) : ((eyeEnt && eyeEnt.crouching) ? 16 : 0);
+      const eyeZ = ((player && player.downed) ? 18 : (38 - crDropEye)) + (eyeEnt ? ((eyeEnt.zElev || 0) + (eyeEnt.jumpZ || 0)) : 0);
+      const adsB = fpsState.adsBlend || 0;
+      const bobY = Math.sin(fpsState.bob) * 1.6 * (fpsState.bobAmp || 0) * (1 - adsB * 0.72);
 
       const cam = fps3d.camera;
-      cam.position.set(eyeX, eyeZ + bobY + syShake * 0.2, eyeY);
+      const curWId = player ? getActiveWeapon().id : 'm9';
+      const baseFov = isMobilePerf ? 68 : 64;
+      const isSniperWep = ['mosin', 'svd', 'awp', 'barrett', 'vss', 'railgun'].includes(curWId);
+      const isShotgunWep = ['sawedoff', 'spas12', 'm1014', 'aa12', 'ksg'].includes(curWId);
+      const adsFov = isSniperWep ? 38 : (isShotgunWep ? 54 : 49);
+      const wantFov = baseFov + (adsFov - baseFov) * adsB;
+      if (Math.abs(cam.fov - wantFov) > 0.08) { cam.fov = wantFov; cam.updateProjectionMatrix(); }
+
+      cam.position.set(eyeX, eyeZ + bobY + syShake * 0.14 * (1 - adsB * 0.5), eyeY);
       const pitchRad = getFpsPitchRad();
-      cam.rotation.y = -Math.PI * 0.5 - eyeAng + sxShake * 0.002;
+      cam.rotation.y = -Math.PI * 0.5 - eyeAng + sxShake * 0.0014 * (1 - adsB * 0.55);
       cam.rotation.x = pitchRad;
-      cam.rotation.z = Math.cos(fpsState.bob * 0.5) * 0.012 * (fpsState.bobAmp || 0);
+      cam.rotation.z = Math.cos(fpsState.bob * 0.5) * 0.010 * (fpsState.bobAmp || 0) * (1 - adsB * 0.78);
 
       fps3d.skyGroup.position.set(eyeX, 0, eyeY);
       fps3d.moonMesh.rotation.y = now * 0.00004;
@@ -13028,7 +13317,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         mesh.rotation.y = Math.PI * 0.5 - (rs.angle || 0);
         const ph = phaseOf('r_' + rid, rs.x, rs.y);
         const rSpd = Math.hypot(rs.vx || 0, rs.vy || 0);
-        animate3DAlly(mesh, rSpd, tSec, ph, { downed: rs.downed || rs.dead, firing: !!rs.muzzle, seed: rIdx * 2.3 });
+        animate3DAlly(mesh, rSpd, tSec, ph, { downed: rs.downed || rs.dead, firing: !!rs.muzzle, crouch: !!rs.crouching, seed: rIdx * 2.3 });
       }
       for (const [k, m] of fps3d.maps.remotes) { if (!rSeen.has(k)) { dyn.remove(m); fps3d.maps.remotes.delete(k); } }
 
@@ -13240,15 +13529,21 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           const baseZ = wDef.slot === 2 ? -17.5 : -21.0;
           const baseX = wDef.slot === 2 ? 7.8 : 9.2;
           const baseY = wDef.slot === 2 ? -6.4 : -6.8;
+          const adsX = wDef.slot === 2 ? 0.0 : 0.0;
+          const adsY = wDef.slot === 2 ? -3.4 : -3.9;
+          const adsZ = wDef.slot === 2 ? -14.8 : -17.2;
+          const aB = wDef.melee ? 0 : adsB;
+          const stab = 1 - aB * 0.78;
+          const recStab = 1 - aB * 0.52;
           vr.position.set(
-            baseX + bobX + fpsState.swayX * 0.04 - spB * 3.8 + melX,
-            baseY + bobY2 + breathY + fpsState.swayY * 0.03 - eqD - relDip - spB * 1.8 - (fpsState.channelBlend || 0) * 9 + melY,
-            baseZ + rec * 0.26 + shvZ + melZ
+            baseX + (adsX - baseX) * aB + (bobX + fpsState.swayX * 0.035) * stab - spB * 3.8 * (1 - aB) + melX,
+            baseY + (adsY - baseY) * aB + (bobY2 + breathY + fpsState.swayY * 0.025) * stab - eqD - relDip - spB * 1.8 * (1 - aB) - (fpsState.channelBlend || 0) * 9 + melY,
+            baseZ + (adsZ - baseZ) * aB + rec * 0.14 * recStab + shvZ + melZ
           );
           vr.rotation.set(
-            rec * 0.022 - spB * 0.24 - relDip * 0.06 + melRx,
-            0.10 + spB * 0.68 - fpsState.swayX * 0.003 + melRy,
-            relRoll + spB * 0.28
+            rec * 0.010 * recStab - spB * 0.24 * (1 - aB) - relDip * 0.06 + melRx,
+            0.10 * (1 - aB) + spB * 0.68 * (1 - aB) - fpsState.swayX * 0.0025 * stab + melRy,
+            relRoll + spB * 0.28 * (1 - aB)
           );
           fps3d.vmMuzzleMesh.visible = !wDef.melee && !wDef.isFlame && player.muzzleFlash > 0;
           if (fps3d.vmMesh && wDef.id === 'minigun') {
@@ -13350,7 +13645,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         ctx.globalAlpha = 1;
       }
 
-      const spreadPx = 6 + fpsState.recoil * 0.55;
+      const spreadPx = Math.max(2.2, (6.0 - (fpsState.adsBlend || 0) * 3.2 - (player ? (player.crouchBlend || 0) * 1.2 : 0)) + fpsState.recoil * 0.28);
       ctx.strokeStyle = aimOnHead ? '#fbbf24' : (aimOnEnemy ? '#ef4444' : 'rgba(255, 255, 255, 0.92)');
       ctx.lineWidth = aimOnHead ? 2.4 : 2;
       ctx.beginPath();
@@ -14023,7 +14318,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
       // 6. Mira central 1ª Persona + Hitmarker + Aviso de Pointer Lock en PC
       const cx = cw * 0.5, cy = ch * 0.5;
-      const spreadPx = 6 + fpsState.recoil * 0.55;
+      const spreadPx = Math.max(2.2, (6.0 - (fpsState.adsBlend || 0) * 3.2 - (player ? (player.crouchBlend || 0) * 1.2 : 0)) + fpsState.recoil * 0.28);
       ctx.strokeStyle = aimOnEnemy ? '#ef4444' : 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -14674,20 +14969,22 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         c.beginPath(); c.arc(x - 6, y - 4, 5, 0, TAU); c.fill(); c.globalAlpha = 1;
       } else {
         const ph = o.phase || 0;
-        const bob = Math.abs(Math.sin(ph)) * 1.9 + Math.sin(t * 2.2 + x) * 0.35;
-        const sw = Math.sin(ph) * 4.8;
+        const cr = o.crouch ? (typeof o.crouch === 'number' ? o.crouch : 1) : 0;
+        const bob = (Math.abs(Math.sin(ph)) * 1.9 + Math.sin(t * 2.2 + x) * 0.35) * (1 - cr * 0.45);
+        const sw = Math.sin(ph) * (4.8 * (1 - cr * 0.35));
         const def = WEAPONS[wid];
         const isTwoHand = def && (def.slot === 1 || idIsLong(wid));
 
-        // Pies y botas animados orientados con el cuerpo
+        // Pies y botas animados orientados con el cuerpo (se acercan al agacharse)
         c.save(); c.translate(x, y + 2); c.rotate(ang);
         c.fillStyle = look.pants || '#1e293b'; c.strokeStyle = outline; c.lineWidth = 1.2;
-        c.beginPath(); c.ellipse(sw, -4.8, 4.6, 3.2, 0, 0, TAU); c.fill(); c.stroke();
-        c.beginPath(); c.ellipse(-sw, 4.8, 4.6, 3.2, 0, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(sw + cr * 2.2, -4.8 + cr * 0.6, 4.6, 3.2, 0, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(-sw - cr * 1.4, 4.8 - cr * 0.6, 4.6, 3.2, 0, 0, TAU); c.fill(); c.stroke();
         c.restore();
 
-        // Cuerpo orientado hacia ang
-        c.save(); c.translate(x, y - 13 - bob); c.rotate(ang);
+        // Cuerpo orientado hacia ang (más bajo y compacto al agacharse)
+        c.save(); c.translate(x, y - 13 + cr * 4.5 - bob); c.rotate(ang);
+        if (cr > 0.02) c.scale(1 - cr * 0.08, 1 - cr * 0.08);
 
         // Capa / Poncho / Mochila / Medpack / Jetpack detrás del torso
         if (gear === 'cape') {
@@ -14709,11 +15006,18 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           c.fillStyle = '#38bdf8'; c.fillRect(-16.5, -6.5, 2, 3); c.fillRect(-16.5, 3.5, 2, 3);
         }
 
-        // Torso / Hombros según tipo de traje (outfit)
+        // Torso / Hombros modelados con sombreado 3D y cuello de camisa/chaqueta
         const shRadius = outfit === 'armor' || outfit === 'ghillie' ? 13.8 : (outfit === 'coat' || outfit === 'hazmat' ? 13.2 : 12.6);
         const torDepth = outfit === 'armor' ? 9.8 : (outfit === 'coat' ? 10.2 : 8.8);
-        c.fillStyle = look.body; c.strokeStyle = outline; c.lineWidth = 1.6;
+        const tGrd = c.createRadialGradient(-2, -3, 1.5, 0, 0, shRadius * 1.05);
+        tGrd.addColorStop(0, shade(look.body || '#1d4ed8', 24));
+        tGrd.addColorStop(0.62, look.body || '#1d4ed8');
+        tGrd.addColorStop(1, shade(look.body || '#1d4ed8', -30));
+        c.fillStyle = tGrd; c.strokeStyle = outline; c.lineWidth = 1.6;
         c.beginPath(); c.ellipse(0, 0, torDepth, shRadius, 0, 0, TAU); c.fill(); c.stroke();
+        // Cuello/solapa alrededor de la cabeza y costuras de hombros
+        c.strokeStyle = shade(look.body || '#1d4ed8', -36); c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(-2, -shRadius + 2); c.lineTo(2, -5.5); c.moveTo(-2, shRadius - 2); c.lineTo(2, 5.5); c.stroke();
 
         // Patrón de ropa recortado al torso
         if (look.pattern && look.pattern !== 'none') {
@@ -15021,7 +15325,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     function drawRemotePlayer(rs) {
       const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
       drawHuman(ctx, rs.x, rs.y - (rs.zElev || 0) * 0.42, rs.angle || 0, rs.look, rs.weaponId || 'knife',
-        { phase: ph, jumpZ: rs.jumpZ || 0, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
+        { phase: ph, jumpZ: rs.jumpZ || 0, crouch: rs.crouching ? 1 : 0, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
       if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '☠ MUERTO · ⚡ DESFIB' : '☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
       else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '✚ ABATIDO' : '✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
@@ -15036,9 +15340,33 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         ctx.strokeStyle = `rgba(226,232,240,${player.meleeAnim * 3.5})`; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 42, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
       }
+      // Línea táctica fina de puntería en 2.5D cuando el jugador está apuntando (ADS)
+      if (!player.dead && !player.downed && (player.adsBlend || 0) > 0.08 && !def.melee) {
+        const pyA = player.y - (player.zElev || 0) * 0.42 - (player.jumpZ || 0) * 0.65 - 12 + (player.crouchBlend || 0) * 4;
+        const aimLen = 290;
+        const spreadAng = (def.spread || 0.04) * 0.34 * (player.crouching ? 0.72 : 1) * 0.5;
+        ctx.save();
+        ctx.globalAlpha = 0.42 * player.adsBlend;
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.4; ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(player.x + Math.cos(player.angle) * 24, pyA + Math.sin(player.angle) * 24);
+        ctx.lineTo(player.x + Math.cos(player.angle) * aimLen, pyA + Math.sin(player.angle) * aimLen);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.22 * player.adsBlend;
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1;
+        for (const sg of [-1, 1]) {
+          const sa = player.angle + sg * spreadAng;
+          ctx.beginPath();
+          ctx.moveTo(player.x + Math.cos(sa) * 24, pyA + Math.sin(sa) * 24);
+          ctx.lineTo(player.x + Math.cos(sa) * (aimLen * 0.8), pyA + Math.sin(sa) * (aimLen * 0.8));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       const hurt = player.hurtTimer > 0 && !player.dead;
       drawHuman(ctx, player.x, player.y - (player.zElev || 0) * 0.42, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
-        { phase: phaseOf('me', player.x, player.y), jumpZ: player.jumpZ || 0, downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
+        { phase: phaseOf('me', player.x, player.y), jumpZ: player.jumpZ || 0, crouch: player.crouchBlend || 0, downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
       if (player.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
         ctx.fillText('☠ ESPERANDO ⚡ DESFIBRILADOR', player.x, player.y - 38);
@@ -15137,6 +15465,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         if (e.code === 'KeyF') toggleFlashlight();
         if (e.code === 'KeyZ') cycleZoomLevel();
         if (e.code === 'Space') { e.preventDefault(); triggerPlayerJump(); }
+        if (e.code === 'KeyX' || e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault(); if (!e.repeat) togglePlayerCrouch(); }
         if (e.code === 'KeyV') { e.preventDefault(); if (player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle); }
         if (e.code === 'KeyH' || e.code === 'Digit3') healKey();
         if (e.code === 'KeyQ' || e.code === 'Digit4') startChannel('vaccine');
@@ -15158,7 +15487,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     canvas.addEventListener('mousemove', (e) => {
       if (isFpsMode() && gameState === 'playing' && !overlayOpen() && document.pointerLockElement === canvas) {
         if (player && !player.dead && !player.pinnedBy) {
-          applyFpsLookDelta((e.movementX || 0) * 0.0024, -(e.movementY || 0) * 1.05);
+          const adsSens = 1 - (fpsState.adsBlend || 0) * 0.34;
+          applyFpsLookDelta((e.movementX || 0) * 0.0024 * adsSens, -(e.movementY || 0) * 1.05 * adsSens);
         }
         return;
       }
@@ -15173,6 +15503,18 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       if (e.button === 0 && !isTouchDevice) {
         if (buildUI.ghostKind) { confirmBarricadePlacement(); return; }
         mouse.down = true; if (hoveredBot) selectedBot = hoveredBot;
+      } else if (e.button === 2 && !isTouchDevice) {
+        e.preventDefault();
+        if (buildUI.ghostKind) { cancelBarricadePreview(); return; }
+        if (!overlayOpen() && player) {
+          // Si haces clic derecho directo sobre un compañero herido cercano en 2.5D, lo curas; si no, apuntas (ADS)
+          let healedDirectly = false;
+          if (!isFpsMode() && player.medkits > 0) {
+            const ally = bots.find(b => !b.downed && b.hp < b.maxHp && Math.hypot(b.x - mouse.worldX, b.y - mouse.worldY) < 40 && Math.hypot(b.x - player.x, b.y - player.y) < 120);
+            if (ally) { healTeammateAt(mouse.worldX, mouse.worldY); healedDirectly = true; }
+          }
+          if (!healedDirectly) togglePlayerAim(true);
+        }
       }
     });
     // Deslizar el dedo sobre el canvas en 1ª Persona para girar la cámara (en 2.5D el joystick derecho apunta y dispara)
@@ -15184,17 +15526,18 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       if (fpsState.dragId !== e.pointerId || !isFpsMode() || gameState !== 'playing' || !player || player.dead) return;
       const dx = e.clientX - fpsState.dragX, dy = e.clientY - fpsState.dragY;
       fpsState.dragX = e.clientX; fpsState.dragY = e.clientY;
-      applyFpsLookDelta(dx * 0.0044, -dy * 1.18);
+      const adsSens = 1 - (fpsState.adsBlend || 0) * 0.34;
+      applyFpsLookDelta(dx * 0.0044 * adsSens, -dy * 1.18 * adsSens);
     });
     const endFpsDrag = (e) => { if (fpsState.dragId === e.pointerId) fpsState.dragId = null; };
     canvas.addEventListener('pointerup', endFpsDrag);
     canvas.addEventListener('pointercancel', endFpsDrag);
-    canvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      if (gameState === 'playing' && buildUI.ghostKind) { cancelBarricadePreview(); return; }
-      if (gameState === 'playing' && !overlayOpen()) healTeammateAt(mouse.worldX, mouse.worldY);
+    canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) { mouse.down = false; if (player) player.semiLocked = false; }
+      if (e.button === 2 && !isTouchDevice && player) { player.aiming = false; }
     });
-    window.addEventListener('mouseup', (e) => { if (e.button === 0) { mouse.down = false; if (player) player.semiLocked = false; } });
+    window.addEventListener('blur', () => { mouse.down = false; if (player && !isTouchDevice) player.aiming = false; });
 
 
     // Detecta dispositivos táctiles sin alterar los controles de PC.
@@ -15269,6 +15612,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         btnReload:   { x: W - 64,  y: H - 208, scale: 0.90, opacity: 0.85 },
         btnShove:    { x: W - 122, y: H - 208, scale: 0.90, opacity: 0.85 },
         btnJump:     { x: W - 64,  y: H - 266, scale: 0.96, opacity: 0.90 },
+        btnAim:      { x: W - 122, y: H - 266, scale: 0.96, opacity: 0.92 },
+        btnCrouch:   { x: W - 180, y: H - 266, scale: 0.94, opacity: 0.90 },
         btnFlash:    { x: W - 180, y: H - 208, scale: 0.90, opacity: 0.85 },
         btnInteract: { x: W - 168, y: H - 142, scale: 0.95, opacity: 0.92 },
         btnRevive:   { x: W - 168, y: H - 266, scale: 0.95, opacity: 0.95 },
@@ -15288,6 +15633,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         btnReload:   { x: Math.round(W - 66),        y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnShove:    { x: Math.round(W - 124),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnJump:     { x: Math.round(W - 182),       y: Math.round(H - 252), scale: 0.96, opacity: 0.90 },
+        btnAim:      { x: Math.round(W - 66),        y: Math.round(H - 252), scale: 0.96, opacity: 0.92 },
+        btnCrouch:   { x: Math.round(W - 124),       y: Math.round(H - 252), scale: 0.94, opacity: 0.90 },
         btnFlash:    { x: Math.round(W - 182),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnInteract: { x: Math.round(W - 178),       y: Math.round(H - 132), scale: 1,    opacity: 0.92 },
         btnRevive:   { x: Math.round(W - 238),       y: Math.round(H - 132), scale: 1,    opacity: 0.95 },
@@ -15485,6 +15832,19 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const canJump = !player.downed && !player.dead && !player.pinnedBy && !player.mountedTurret;
         btnJump.style.display = canJump ? 'flex' : 'none';
       }
+      const btnAim = document.getElementById('btnAim');
+      if (btnAim) {
+        const wDefNow = WEAPONS[getActiveWeapon().id];
+        const canAim = !player.downed && !player.dead && !player.pinnedBy && (!wDefNow.melee || !!player.mountedTurret);
+        btnAim.style.display = canAim ? 'flex' : 'none';
+        btnAim.classList.toggle('toggled-on', !!player.aiming);
+      }
+      const btnCrouch = document.getElementById('btnCrouch');
+      if (btnCrouch) {
+        const canCrouch = !player.downed && !player.dead && !player.pinnedBy && !player.mountedTurret;
+        btnCrouch.style.display = canCrouch ? 'flex' : 'none';
+        btnCrouch.classList.toggle('toggled-on', !!player.crouching);
+      }
 
       // ¿Hay un bot vivo cerca?
       const nearBot = bots.some(b => !b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 230);
@@ -15586,6 +15946,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           if (player && player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle);
         } else if (act === 'jump') {
           triggerPlayerJump();
+        } else if (act === 'aim') {
+          togglePlayerAim();
+        } else if (act === 'crouch') {
+          togglePlayerCrouch();
         } else if (act === 'reload') {
           startReload();
         } else if (act === 'inv') {
