@@ -895,6 +895,7 @@
     .touch-circle-btn.shop-accent { border-color: rgba(250, 204, 21, 0.85); background: rgba(180, 83, 9, 0.32); }
     .touch-circle-btn.turret-accent { border-color: rgba(56, 189, 248, 0.85); background: rgba(14, 116, 144, 0.32); }
     .touch-circle-btn.barr-accent { border-color: rgba(217, 119, 6, 0.9); background: rgba(120, 53, 15, 0.38); }
+    .touch-circle-btn.jump-accent { border-color: rgba(56, 189, 248, 0.9); background: rgba(14, 116, 144, 0.34); }
     @media (max-width: 760px) {
       .shop-card { width: min(500px, 92vw); padding: 9px; max-height: 76vh; }
       .shop-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 5px; }
@@ -1149,7 +1150,7 @@
       <div class="controls-hint">
         <span class="key-cap">WASD</span> Mover · <span class="key-cap">1/2</span> Slots · <span class="key-cap">R</span> Recargar ·
         <span class="key-cap">E</span> Recoger / Curarte / Revivir (mantener) · <span class="key-cap">G</span> Tirar arma ·
-        <span class="key-cap">SPACE</span> Empujón · <span class="key-cap">H</span> Botiquín (2.5s) ·
+        <span class="key-cap">ESPACIO</span> Saltar · <span class="key-cap">V</span> Empujón · <span class="key-cap">H</span> Botiquín (2.5s) ·
         <span class="key-cap">Q</span> Vacuna (1.5s) · <span class="key-cap">C</span> Barricada · <span class="key-cap">CLIC DER.</span> Curar compañero · <span class="key-cap">E/T</span> Tienda · <span class="key-cap">B</span> Inv · <span class="key-cap">M</span> Mapa · <span class="key-cap">U</span> Chat
       </div>
 
@@ -1191,6 +1192,9 @@
     <!-- Botones fijos configurables -->
     <button class="touch-item touch-circle-btn" id="btnShove" data-ctrl="btnShove" data-action="shove">
       <span class="t-ic">💥</span><span>EMPUJ</span>
+    </button>
+    <button class="touch-item touch-circle-btn jump-accent" id="btnJump" data-ctrl="btnJump" data-action="jump">
+      <span class="t-ic">⬆️</span><span>SALTO</span>
     </button>
     <button class="touch-item touch-circle-btn" id="btnReload" data-ctrl="btnReload" data-action="reload">
       <span class="t-ic">🔄</span><span>REC</span>
@@ -2829,6 +2833,8 @@
           } else {
             pushSnapshot(rs, st.x, st.y, st.vx || 0, st.vy || 0, st.angle || 0, st.t);
             rs.hp = st.hp; rs.maxHp = st.maxHp; rs.downed = st.downed; rs.dead = !!st.dead;
+            rs.zElev = typeof st.ze === 'number' ? st.ze : (rs.zElev || 0);
+            rs.jumpZ = typeof st.jz === 'number' ? st.jz : 0;
             rs.weaponId = st.weaponId;
             if (typeof st.infection === 'number') rs.infection = st.infection;
             if (typeof st.infectionRate === 'number') rs.infectionRate = st.infectionRate;
@@ -3722,6 +3728,8 @@
       playHit() { this.noise(0.05, 950, 'lowpass', 0.09); }
       playBite() { this.noise(0.13, 1100, 'bandpass', 0.22); this.tone(180, 65, 0.14, 'sawtooth', 0.18); }
       playHeartbeat() { this.tone(70, 42, 0.12, 'sine', 0.2); setTimeout(() => this.tone(62, 38, 0.1, 'sine', 0.15), 155); }
+      playJump() { this.tone(170, 310, 0.11, 'sine', 0.15); this.noise(0.06, 700, 'bandpass', 0.08); }
+      playLand() { this.tone(110, 45, 0.09, 'sine', 0.16); this.noise(0.07, 420, 'lowpass', 0.12); }
     }
     const sfx = new SoundEngine();
 
@@ -5313,7 +5321,7 @@
         baseSpeed: 232, sprintBonus: 62,
         slots: { 1: null, 2: makeWeaponObj('m9') },
         activeSlot: 2,
-        medkits: 1, antivirals: 1, defibs: 0, wood: 0, barricades: 0, zElev: 0, onTower: false,
+        medkits: 1, antivirals: 1, defibs: 0, wood: 0, barricades: 0, zElev: 0, jumpZ: 0, jumpVz: 0, onTower: false,
         fireCooldown: 0, shoveCooldown: 0, shoveAnim: 0,
         reloading: false, reloadTimer: 0, reloadTotal: 0,
         channel: null, // { type:'medkit'|'vaccine'|'revive'|'defib', target?, timer, total, label }
@@ -5632,7 +5640,7 @@
         tu.ammo--; tu.muzzle = 0.07; player.fireCooldown = 0.085; player.muzzleFlash = 0.06;
         camera.shake = Math.min(12, camera.shake + 2.6);
         const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
-        const eyeZNow = player.downed ? 18 : 38;
+        const eyeZNow = (player.downed ? 18 : 38) + (player.zElev || 0) + (player.jumpZ || 0);
         if (isFpsMode()) fpsState.recoil = Math.min(18, fpsState.recoil + 7);
         sfx.playFire('turret', 1);
         const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.045, pierce:2, kb:125, len:30 };
@@ -5691,7 +5699,7 @@
       // Semiautomáticas disparan seguido a su cadencia mientras se mantiene pulsado el botón de disparo
       player.semiLocked = false;
       const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
-      const eyeZNow = player.downed ? 18 : 38;
+      const eyeZNow = (player.downed ? 18 : 38) + (player.zElev || 0) + (player.jumpZ || 0);
       spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id, pPitch, eyeZNow - 2);
       if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, weaponId: def.id });
       if (w.mag === 0 && w.reserve > 0) startReload();
@@ -5975,6 +5983,36 @@
       const along = Math.max(-half, Math.min(half, dx * ca + dy * sa));
       const cx = br.x + ca * along, cy = br.y + sa * along;
       return Math.hypot(px - cx, py - cy);
+    }
+
+    function resolveCircleBarricade(ent, br) {
+      // Al saltar lo suficientemente alto se puede brincar por encima de la barricada
+      const barClearH = br.kind === 'heavy' ? 36 : 26;
+      if ((ent.jumpZ || 0) >= barClearH) return;
+      const half = (br.len || 112) * 0.5;
+      const ca = Math.cos(br.angle || 0), sa = Math.sin(br.angle || 0);
+      const dx = ent.x - br.x, dy = ent.y - br.y;
+      const along = Math.max(-half, Math.min(half, dx * ca + dy * sa));
+      const cx = br.x + ca * along, cy = br.y + sa * along;
+      const px = ent.x - cx, py = ent.y - cy;
+      const minDist = (ent.radius || 16) + (br.kind === 'heavy' ? 12 : 10);
+      const d2 = px * px + py * py;
+      if (d2 < minDist * minDist) {
+        let nx, ny, d = Math.sqrt(d2);
+        if (d > 0.001) { nx = px / d; ny = py / d; }
+        else { nx = -sa; ny = ca; d = 0; }
+        ent.x += nx * (minDist - d);
+        ent.y += ny * (minDist - d);
+      }
+    }
+
+    function triggerPlayerJump() {
+      if (!player || player.dead || player.downed || player.pinnedBy || player.mountedTurret) return;
+      if ((player.jumpZ || 0) > 1.5) return;
+      player.jumpVz = 285;
+      player.jumpZ = 1.6;
+      if (isFpsMode()) fpsState.bobAmp = 0;
+      sfx.playJump();
     }
 
     function equipWeaponToSlot(newWep) {
@@ -6366,11 +6404,25 @@
 
       const prevPx = player.x, prevPy = player.y;
       if (!player.dead) {
+        if ((player.jumpZ || 0) > 0 || (player.jumpVz || 0) > 0) {
+          player.jumpZ = (player.jumpZ || 0) + (player.jumpVz || 0) * dt;
+          player.jumpVz = (player.jumpVz || 0) - 800 * dt;
+          if (player.jumpZ <= 0) {
+            player.jumpZ = 0;
+            if (player.jumpVz < -110) {
+              sfx.playLand();
+              if (isFpsMode()) fpsState.swayY = Math.min(28, fpsState.swayY + 12);
+            }
+            player.jumpVz = 0;
+          }
+        }
         player.x += mx * spd * dt; player.y += my * spd * dt;
         for (const ob of obstacles) resolveCircleRect(player, ob);
+        for (const br of barricades) resolveCircleBarricade(player, br);
         constrainTowerMovement(player, prevPx, prevPy);
         keepInBounds(player);
       } else {
+        player.jumpZ = 0; player.jumpVz = 0;
         computeEntityElevation(player);
       }
       const invDt = dt > 0.001 ? 1 / dt : 60;
@@ -6790,6 +6842,7 @@
           const pState = {
             t: sendTs,
             x: r1(player.x), y: r1(player.y),
+            ze: r1(player.zElev || 0), jz: r1(player.jumpZ || 0),
             vx: r1(player.vx || 0), vy: r1(player.vy || 0),
             angle: r2(player.angle),
             hp: r1(player.hp), maxHp: player.maxHp, downed: player.downed, dead: !!player.dead,
@@ -7013,6 +7066,7 @@
         const prevBx = b.x, prevBy = b.y;
         b.x += vx * dt; b.y += vy * dt;
         for (const ob of obstacles) resolveCircleRect(b, ob);
+        for (const br of barricades) resolveCircleBarricade(b, br);
         constrainTowerMovement(b, prevBx, prevBy);
         keepInBounds(b);
         const invBDt = dt > 0.001 ? 1 / dt : 60;
@@ -7165,10 +7219,10 @@
               if (hit.isRemote) {
                 z.pinnedRemoteId = hit.id; z.targetRef = null; hit.pinnedBy = z.id;
                 sendMpMessage({ type: 'p_pin', to: hit.id, pinned: true, hunterId: z.id });
-                pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [SPACE]`);
+                pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [V]`);
               } else {
                 z.targetRef = hit; z.pinnedRemoteId = null; hit.pinnedBy = z; hit.channel = null;
-                if (hit !== player) pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [SPACE]`);
+                if (hit !== player) pushFeed(`⚠ ¡${hit.name} atrapado por un Acechador! Empújalo [V]`);
               }
               continue;
             }
@@ -8151,6 +8205,7 @@
           case 7: drawPlayer(); break;
         }
       }
+      if (watchtower) drawWatchtowerRoof25D(ctx, watchtower);
 
       // Balas simples: pelotas pequeñas y nítidas (sin brillos ni estelas exageradas)
       ctx.lineWidth = 1;
@@ -12257,37 +12312,155 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const g = new THREE.Group();
       const dr = wt.deckRect, rr = wt.rampRect;
       const deckZ = wt.deckZ || 68;
+      const eaveY = deckZ + 62;
+      const roofH = 56;
+      const roofSpan = dr.w + 30;
+      const roofHalf = roofSpan * 0.5;
+      const darkWood = '#3b1c0a', midWood = '#6e3814', lightWood = '#9a5226', trimMetal = '#334155', roofCol = '#472814';
+
+      // 1. Bases de concreto + 4 pilares de madera que suben hasta los aleros del techo
       for (const p of wt.pillars) {
         const cx = p.x + p.w * 0.5, cz = p.y + p.h * 0.5;
-        const post = fps3dBox(p.w, deckZ + 38, p.h, '#451a03');
-        post.position.set(cx, (deckZ + 38) * 0.5, cz); g.add(post);
+        const foot = fps3dBox(p.w + 6, 8, p.h + 6, '#57534e');
+        foot.position.set(cx, 4, cz); g.add(foot);
+        const post = fps3dBox(p.w - 1, eaveY + 2, p.h - 1, darkWood);
+        post.position.set(cx, (eaveY + 2) * 0.5, cz); g.add(post);
       }
-      const deck = fps3dBox(dr.w, 6, dr.h, '#78350f');
-      deck.position.set(wt.x, deckZ - 3, wt.y); g.add(deck);
-      for (let pz = dr.y + 12; pz < dr.y + dr.h - 6; pz += 14) {
-        const plank = fps3dBox(dr.w - 4, 1.2, 11, '#92400e');
-        plank.position.set(wt.x, deckZ + 0.5, pz); g.add(plank);
-      }
-      const railH = 22;
-      const rNorth = fps3dBox(dr.w, railH, 5, '#5c2d16'); rNorth.position.set(wt.x, deckZ + railH * 0.5, dr.y + 2.5); g.add(rNorth);
-      const rWest  = fps3dBox(5, railH, dr.h, '#5c2d16'); rWest.position.set(dr.x + 2.5, deckZ + railH * 0.5, wt.y); g.add(rWest);
-      const rEast  = fps3dBox(5, railH, dr.h, '#5c2d16'); rEast.position.set(dr.x + dr.w - 2.5, deckZ + railH * 0.5, wt.y); g.add(rEast);
-      const gapL = rr.x - dr.x, gapR = (dr.x + dr.w) - (rr.x + rr.w);
-      if (gapL > 0) { const sL = fps3dBox(gapL, railH, 5, '#5c2d16'); sL.position.set(dr.x + gapL * 0.5, deckZ + railH * 0.5, dr.y + dr.h - 2.5); g.add(sL); }
-      if (gapR > 0) { const sR = fps3dBox(gapR, railH, 5, '#5c2d16'); sR.position.set(rr.x + rr.w + gapR * 0.5, deckZ + railH * 0.5, dr.y + dr.h - 2.5); g.add(sR); }
-      const roof = new THREE.Mesh(fps3d.geo.cone, fps3dMat('#3f230d'));
-      roof.scale.set(dr.w * 0.82, 26, dr.h * 0.82); roof.position.set(wt.x, deckZ + 50, wt.y); roof.rotation.y = Math.PI / 4; g.add(roof);
 
+      // 2. Crucetas diagonales (X-bracing) debajo de la plataforma en lados Norte, Oeste y Este
+      const braceSpan = dr.w - 16;
+      const braceLen = Math.hypot(braceSpan, deckZ - 10);
+      const braceAng = Math.atan2(deckZ - 10, braceSpan);
+      const addXBrace = (bx, by, bz, axis) => {
+        for (const sgn of [-1, 1]) {
+          const b = axis === 'x'
+            ? fps3dBox(braceLen, 4.5, 4.5, midWood)
+            : fps3dBox(4.5, 4.5, braceLen, midWood);
+          b.position.set(bx, by, bz);
+          if (axis === 'x') b.rotation.z = sgn * braceAng;
+          else b.rotation.x = sgn * braceAng;
+          g.add(b);
+        }
+      };
+      addXBrace(wt.x, deckZ * 0.5, dr.y + 8, 'x');
+      addXBrace(dr.x + 8, deckZ * 0.5, wt.y, 'z');
+      addXBrace(dr.x + dr.w - 8, deckZ * 0.5, wt.y, 'z');
+
+      // Vigas transversales de soporte bajo la plataforma
+      for (const joistZ of [dr.y + 10, wt.y, dr.y + dr.h - 10]) {
+        const j = fps3dBox(dr.w + 4, 6, 6, darkWood); j.position.set(wt.x, deckZ - 6, joistZ); g.add(j);
+      }
+      for (const joistX of [dr.x + 10, dr.x + dr.w - 10]) {
+        const j = fps3dBox(6, 6, dr.h + 4, darkWood); j.position.set(joistX, deckZ - 6, wt.y); g.add(j);
+      }
+
+      // 3. Plataforma elevada con tablones detallados y moldura exterior
+      const deck = fps3dBox(dr.w + 4, 5, dr.h + 4, midWood);
+      deck.position.set(wt.x, deckZ - 2.5, wt.y); g.add(deck);
+      for (let pz = dr.y + 9; pz < dr.y + dr.h - 4; pz += 13) {
+        const plank = fps3dBox(dr.w - 2, 1.4, 10.5, lightWood);
+        plank.position.set(wt.x, deckZ + 0.6, pz); g.add(plank);
+      }
+
+      // 4. Barandas tácticas abiertas (pasamanos + traviesa media + balaustres para disparar con vista despejada)
+      const addRailingSegment = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        if (len < 6) return;
+        const cx = (x1 + x2) * 0.5, cz = (z1 + z2) * 0.5;
+        const ang = Math.atan2(z2 - z1, x2 - x1);
+        const rg = new THREE.Group();
+        rg.position.set(cx, deckZ, cz);
+        rg.rotation.y = -ang;
+        const topRail = fps3dBox(len, 3.6, 5.2, lightWood); topRail.position.y = 22; rg.add(topRail);
+        const midRail = fps3dBox(len, 2.8, 3.6, midWood); midRail.position.y = 12; rg.add(midRail);
+        const kick    = fps3dBox(len, 5.0, 3.4, darkWood); kick.position.y = 2.5; rg.add(kick);
+        const count = Math.max(2, Math.floor(len / 22));
+        for (let i = 1; i < count; i++) {
+          const bx = -len * 0.5 + (len * i) / count;
+          const bal = fps3dBox(3.4, 21, 3.4, darkWood); bal.position.set(bx, 11, 0); rg.add(bal);
+        }
+        g.add(rg);
+      };
+      addRailingSegment(dr.x + 8, dr.y + 6, dr.x + dr.w - 8, dr.y + 6);
+      addRailingSegment(dr.x + 6, dr.y + 8, dr.x + 6, dr.y + dr.h - 8);
+      addRailingSegment(dr.x + dr.w - 6, dr.y + 8, dr.x + dr.w - 6, dr.y + dr.h - 8);
+      addRailingSegment(dr.x + 8, dr.y + dr.h - 6, rr.x, dr.y + dr.h - 6);
+      addRailingSegment(rr.x + rr.w, dr.y + dr.h - 6, dr.x + dr.w - 8, dr.y + dr.h - 6);
+
+      // 5. Techo a 4 aguas (piramidal pronunciado, con vigas, alero, limatesas metálicas y linterna/baliza superior)
+      // Vigas perimetrales superiores conectando los 4 pilares
+      const topBeamN = fps3dBox(dr.w + 8, 5, 6, darkWood); topBeamN.position.set(wt.x, eaveY - 2, dr.y + 8); g.add(topBeamN);
+      const topBeamS = fps3dBox(dr.w + 8, 5, 6, darkWood); topBeamS.position.set(wt.x, eaveY - 2, dr.y + dr.h - 8); g.add(topBeamS);
+      const topBeamW = fps3dBox(6, 5, dr.h + 8, darkWood); topBeamW.position.set(dr.x + 8, eaveY - 2, wt.y); g.add(topBeamW);
+      const topBeamE = fps3dBox(6, 5, dr.h + 8, darkWood); topBeamE.position.set(dr.x + dr.w - 8, eaveY - 2, wt.y); g.add(topBeamE);
+
+      // Faldón de alero (fascia) rodeando la base del techo
+      const fascia = fps3dBox(roofSpan + 2, 5.5, roofSpan + 2, darkWood);
+      fascia.position.set(wt.x, eaveY + 1, wt.y); g.add(fascia);
+
+      // Pirámide real de 4 caras inclinadas (techo pronunciado, nada plano)
+      const pyrGeo = new THREE.ConeGeometry(roofSpan / Math.SQRT2, roofH, 4);
+      const roofMain = new THREE.Mesh(pyrGeo, fps3dMat(roofCol, { flat: true }));
+      roofMain.position.set(wt.x, eaveY + 3 + roofH * 0.5, wt.y);
+      roofMain.rotation.y = Math.PI / 4;
+      g.add(roofMain);
+
+      // Teja / sobre-techo escalonado superior (estilo atalaya militar de 2 niveles)
+      const capGeo = new THREE.ConeGeometry((roofSpan * 0.48) / Math.SQRT2, roofH * 0.44, 4);
+      const roofCap = new THREE.Mesh(capGeo, fps3dMat('#2f190c', { flat: true }));
+      roofCap.position.set(wt.x, eaveY + 3 + roofH * 0.80, wt.y);
+      roofCap.rotation.y = Math.PI / 4;
+      g.add(roofCap);
+
+      // 4 limatesas (costillas diagonales en las 4 esquinas del techo)
+      const diagRun = Math.hypot(roofHalf, roofHalf);
+      const hipLen = Math.hypot(diagRun, roofH);
+      const hipTilt = Math.atan2(diagRun, roofH);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const ribG = new THREE.Group();
+        ribG.position.set(wt.x, eaveY + 3 + roofH, wt.y);
+        ribG.rotation.y = Math.atan2(sx, sz);
+        const rib = fps3dBox(4.2, hipLen, 4.2, trimMetal);
+        rib.position.set(0, -roofH * 0.5, diagRun * 0.5);
+        rib.rotation.x = -hipTilt;
+        ribG.add(rib);
+        g.add(ribG);
+      }
+
+      // Remate de cumbrera + baliza luminosa cálida en la punta
+      const spire = fps3dCyl(2.2, 3.6, 12, trimMetal);
+      spire.position.set(wt.x, eaveY + roofH + 7, wt.y); g.add(spire);
+      const beacon = fps3dSph(3.6, '#fde047', { basic: true });
+      beacon.position.set(wt.x, eaveY + roofH + 14, wt.y); g.add(beacon);
+
+      // 6. Rampa inclinada subible con largueros laterales, 10 peldaños y pasamanos a ambos lados
       const rampSlopeLen = Math.hypot(rr.h, deckZ);
       const rampPitch = Math.atan2(deckZ, rr.h);
-      const rampMesh = fps3dBox(rr.w, 5, rampSlopeLen, '#78350f');
+      const rampMesh = fps3dBox(rr.w, 5, rampSlopeLen, midWood);
       rampMesh.position.set(wt.x, deckZ * 0.5 - 2, rr.y + rr.h * 0.5);
       rampMesh.rotation.x = rampPitch;
       g.add(rampMesh);
-      const steps = 9;
+      for (const sx of [-rr.w * 0.5 + 2, rr.w * 0.5 - 2]) {
+        const stringer = fps3dBox(4.2, 8.5, rampSlopeLen, darkWood);
+        stringer.position.set(wt.x + sx, deckZ * 0.5 - 1, rr.y + rr.h * 0.5);
+        stringer.rotation.x = rampPitch;
+        g.add(stringer);
+        // Pasamanos inclinado
+        const hRail = fps3dBox(3.4, 3.4, rampSlopeLen, lightWood);
+        hRail.position.set(wt.x + sx, deckZ * 0.5 + 19, rr.y + rr.h * 0.5);
+        hRail.rotation.x = rampPitch;
+        g.add(hRail);
+        // Postes verticales del pasamanos de la rampa
+        for (const t of [0.18, 0.52, 0.86]) {
+          const rPost = fps3dBox(3.4, 21, 3.4, darkWood);
+          rPost.position.set(wt.x + sx, t * deckZ + 9.5, rr.y + rr.h * (1 - t));
+          g.add(rPost);
+        }
+      }
+      const steps = 10;
       for (let i = 1; i < steps; i++) {
         const t = i / steps;
-        const step = fps3dBox(rr.w - 4, 2.2, 5, '#b46532');
+        const step = fps3dBox(rr.w - 6, 2.2, 5.5, lightWood);
         step.position.set(wt.x, t * deckZ + 0.8, rr.y + rr.h * (1 - t));
         g.add(step);
       }
@@ -12625,7 +12798,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const eyeX = eyeEnt ? eyeEnt.x : WORLD_W * 0.5;
       const eyeY = eyeEnt ? eyeEnt.y : WORLD_H * 0.5;
       const eyeAng = eyeEnt ? (eyeEnt.angle || 0) : 0;
-      const eyeZ = ((player && player.downed) ? 18 : 38) + (eyeEnt ? (eyeEnt.zElev || 0) : 0);
+      const eyeZ = ((player && player.downed) ? 18 : 38) + (eyeEnt ? ((eyeEnt.zElev || 0) + (eyeEnt.jumpZ || 0)) : 0);
       const bobY = Math.sin(fpsState.bob) * 1.8 * (fpsState.bobAmp || 0);
 
       const cam = fps3d.camera;
@@ -12746,7 +12919,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           const nw = build3DWeaponMesh(rw, false); nw.scale.set(0.84, 0.84, 0.84);
           mesh.userData.wepHolder.add(nw); mesh.userData.wepMesh = nw; mesh.userData.weaponId = rw;
         }
-        mesh.position.set(rs.x, 0, rs.y);
+        mesh.position.set(rs.x, (rs.zElev || 0) + (rs.jumpZ || 0), rs.y);
         mesh.rotation.y = Math.PI * 0.5 - (rs.angle || 0);
         const ph = phaseOf('r_' + rid, rs.x, rs.y);
         const rSpd = Math.hypot(rs.vx || 0, rs.vy || 0);
@@ -13846,28 +14019,36 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     function drawWatchtowerBase25D(c, wt) {
       const dr = wt.deckRect, rr = wt.rampRect;
       c.save();
-      c.fillStyle = 'rgba(0, 0, 0, 0.36)';
-      c.fillRect(dr.x + 14, dr.y + 14, dr.w, dr.h);
-      c.fillRect(rr.x + 10, rr.y + 8, rr.w, rr.h);
+      // Sombra proyectada profunda de torre y rampa
+      c.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      c.fillRect(dr.x + 18, dr.y + 18, dr.w + 4, dr.h + 4);
+      c.fillRect(rr.x + 12, rr.y + 10, rr.w, rr.h);
 
+      // Rampa de madera con peldaños y barandas laterales
       const rGrd = c.createLinearGradient(0, rr.y, 0, rr.y + rr.h);
-      rGrd.addColorStop(0, '#78350f');
+      rGrd.addColorStop(0, '#85421a');
       rGrd.addColorStop(1, '#451a03');
       c.fillStyle = rGrd; c.strokeStyle = '#090d12'; c.lineWidth = 1.6;
       c.fillRect(rr.x, rr.y, rr.w, rr.h); c.strokeRect(rr.x, rr.y, rr.w, rr.h);
-      c.strokeStyle = '#92400e'; c.lineWidth = 2;
-      for (let ry = rr.y + 12; ry < rr.y + rr.h - 6; ry += 14) {
-        c.beginPath(); c.moveTo(rr.x + 4, ry); c.lineTo(rr.x + rr.w - 4, ry); c.stroke();
+      c.strokeStyle = '#b46532'; c.lineWidth = 2;
+      for (let ry = rr.y + 11; ry < rr.y + rr.h - 6; ry += 13) {
+        c.beginPath(); c.moveTo(rr.x + 6, ry); c.lineTo(rr.x + rr.w - 6, ry); c.stroke();
       }
+      // Pasamanos laterales de la rampa
+      c.fillStyle = '#9a5226'; c.strokeStyle = '#090d12'; c.lineWidth = 1.2;
+      c.fillRect(rr.x - 2, rr.y, 5, rr.h); c.strokeRect(rr.x - 2, rr.y, 5, rr.h);
+      c.fillRect(rr.x + rr.w - 3, rr.y, 5, rr.h); c.strokeRect(rr.x + rr.w - 3, rr.y, 5, rr.h);
 
-      c.fillStyle = '#6b3410'; c.strokeStyle = '#090d12'; c.lineWidth = 2;
+      // Plataforma elevada con tablones de madera
+      c.fillStyle = '#713812'; c.strokeStyle = '#090d12'; c.lineWidth = 2;
       c.fillRect(dr.x, dr.y, dr.w, dr.h); c.strokeRect(dr.x, dr.y, dr.w, dr.h);
       c.strokeStyle = '#451a03'; c.lineWidth = 1.2;
-      for (let py = dr.y + 14; py < dr.y + dr.h; py += 14) {
+      for (let py = dr.y + 13; py < dr.y + dr.h; py += 13) {
         c.beginPath(); c.moveTo(dr.x + 3, py); c.lineTo(dr.x + dr.w - 3, py); c.stroke();
       }
 
-      c.fillStyle = '#92400e'; c.strokeStyle = '#090d12'; c.lineWidth = 1.5;
+      // Barandas con postes visibles
+      c.fillStyle = '#9a5226'; c.strokeStyle = '#090d12'; c.lineWidth = 1.4;
       c.fillRect(dr.x, dr.y, dr.w, 8); c.strokeRect(dr.x, dr.y, dr.w, 8);
       c.fillRect(dr.x, dr.y, 8, dr.h); c.strokeRect(dr.x, dr.y, 8, dr.h);
       c.fillRect(dr.x + dr.w - 8, dr.y, 8, dr.h); c.strokeRect(dr.x + dr.w - 8, dr.y, 8, dr.h);
@@ -13879,8 +14060,38 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         c.fillStyle = '#3b1806'; c.strokeStyle = '#090d12'; c.lineWidth = 1.5;
         c.fillRect(p.x, p.y, p.w, p.h); c.strokeRect(p.x, p.y, p.w, p.h);
       }
-      c.fillStyle = '#fde68a'; c.font = 'bold 10px Chakra Petch'; c.textAlign = 'center';
-      c.fillText('🗼 TORRE DE VIGILANCIA', wt.x, dr.y - 6);
+      c.restore();
+    }
+
+    function drawWatchtowerRoof25D(c, wt) {
+      const dr = wt.deckRect;
+      const ov = 14;
+      const x0 = dr.x - ov, y0 = dr.y - ov - 26;
+      const x1 = dr.x + dr.w + ov, y1 = dr.y + dr.h + ov - 26;
+      const px = wt.x, py = wt.y - 54; // Punta elevada del techo a 4 aguas
+      const playerNear = player && player.x > dr.x - 42 && player.x < dr.x + dr.w + 42 && player.y > dr.y - 36 && player.y < dr.y + dr.h + 90;
+      const alpha = (player && (player.zElev || 0) > 10) ? 0.16 : (playerNear ? 0.42 : 0.88);
+      c.save();
+      c.globalAlpha = alpha;
+      c.strokeStyle = '#090d12'; c.lineWidth = 1.6; c.lineJoin = 'round';
+      // 4 faldones sombreados (Norte, Oeste, Este, Sur) para dar volumen piramidal claro
+      const faces = [
+        [[x0, y0], [x1, y0], [px, py], '#6c3b1e'],
+        [[x0, y0], [x0, y1], [px, py], '#582f17'],
+        [[x1, y0], [x1, y1], [px, py], '#462310'],
+        [[x0, y1], [x1, y1], [px, py], '#361a0b']
+      ];
+      for (const [a, b, tip, col] of faces) {
+        c.fillStyle = col;
+        c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(tip[0], tip[1]); c.closePath();
+        c.fill(); c.stroke();
+      }
+      // Capitel / baliza luminosa en la punta
+      c.fillStyle = '#334155'; c.beginPath(); c.arc(px, py, 6.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#fde047'; c.beginPath(); c.arc(px, py - 1, 3.2, 0, Math.PI * 2); c.fill();
+      c.globalAlpha = Math.max(0.65, alpha);
+      c.fillStyle = '#fde68a'; c.font = 'bold 10.5px Chakra Petch'; c.textAlign = 'center';
+      c.fillText('🗼 TORRE DE VIGILANCIA', px, y0 - 6);
       c.restore();
     }
 
@@ -14311,7 +14522,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const hc = look.hatColor || '#dc2626';
       const hairC = look.hairColor || '#3f2a14';
 
-      c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(x, y + 6, 15.5, 8, 0, 0, TAU); c.fill();
+      const jz = o.jumpZ || 0;
+      const shSc = Math.max(0.55, 1 - jz * 0.0085);
+      c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(x, y + 6, 15.5 * shSc, 8 * shSc, 0, 0, TAU); c.fill();
+      y -= jz * 0.65;
 
       if (o.dead) {
         c.fillStyle = '#334155'; c.strokeStyle = outline; c.lineWidth = 1.6;
@@ -14673,8 +14887,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
     function drawRemotePlayer(rs) {
       const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
-      drawHuman(ctx, rs.x, rs.y, rs.angle || 0, rs.look, rs.weaponId || 'knife',
-        { phase: ph, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
+      drawHuman(ctx, rs.x, rs.y - (rs.zElev || 0) * 0.42, rs.angle || 0, rs.look, rs.weaponId || 'knife',
+        { phase: ph, jumpZ: rs.jumpZ || 0, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
       if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '☠ MUERTO · ⚡ DESFIB' : '☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
       else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '✚ ABATIDO' : '✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
@@ -14691,7 +14905,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       const hurt = player.hurtTimer > 0 && !player.dead;
       drawHuman(ctx, player.x, player.y - (player.zElev || 0) * 0.42, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
-        { phase: phaseOf('me', player.x, player.y), downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
+        { phase: phaseOf('me', player.x, player.y), jumpZ: player.jumpZ || 0, downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
       if (player.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
         ctx.fillText('☠ ESPERANDO ⚡ DESFIBRILADOR', player.x, player.y - 38);
@@ -14729,7 +14943,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     // ===== ALERTA DE ATRAPADO (Acechador/saltador) =====
     function onPlayerPinnedAlert() {
       if (player.dead) return;
-      showAlert('🚨 ¡TE ATRAPÓ UN SALTADOR! ¡PIDE AYUDA! Empuja [SPACE]', 2.6);
+      showAlert('🚨 ¡TE ATRAPÓ UN SALTADOR! ¡PIDE AYUDA! Empuja [V]', 2.6);
       player.helpUntil = Date.now() + 8000;
       if (gameMode === 'multiplayer') sendMpMessage({ type: 'help_call', tag: userProfile.tag });
     }
@@ -14775,7 +14989,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         else if (e.code === 'KeyM') { mapUI.open ? closeMap() : openMap(); }
         else if (e.code === 'KeyC') { buildUI.open ? closeBuildMenu() : openBuildMenu(); }
         else if (e.code === 'KeyT' || (e.code === 'KeyE' && shopUI.open)) { shopUI.open ? closeShop() : openShop(); }
-        else if (e.code === 'Escape') { closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview(); closeBuildMenu(); }
+        else if (e.code === 'Escape') { closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview(); }
         return;
       }
       if (gameState === 'playing') {
@@ -14789,7 +15003,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         if (e.code === 'KeyG') dropCurrentWeapon();
         if (e.code === 'KeyF') toggleFlashlight();
         if (e.code === 'KeyZ') cycleZoomLevel();
-        if (e.code === 'Space' || e.code === 'KeyV') { e.preventDefault(); if (player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle); }
+        if (e.code === 'Space') { e.preventDefault(); triggerPlayerJump(); }
+        if (e.code === 'KeyV') { e.preventDefault(); if (player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle); }
         if (e.code === 'KeyH' || e.code === 'Digit3') healKey();
         if (e.code === 'KeyQ' || e.code === 'Digit4') startChannel('vaccine');
         if (e.code === 'KeyC') placeBarricade();
@@ -14920,6 +15135,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         btnFire:     { x: W - 98,  y: H - 134, scale: 1.02, opacity: 0.90 },
         btnReload:   { x: W - 64,  y: H - 208, scale: 0.90, opacity: 0.85 },
         btnShove:    { x: W - 122, y: H - 208, scale: 0.90, opacity: 0.85 },
+        btnJump:     { x: W - 64,  y: H - 266, scale: 0.96, opacity: 0.90 },
         btnFlash:    { x: W - 180, y: H - 208, scale: 0.90, opacity: 0.85 },
         btnInteract: { x: W - 168, y: H - 142, scale: 0.95, opacity: 0.92 },
         btnRevive:   { x: W - 168, y: H - 266, scale: 0.95, opacity: 0.95 },
@@ -14938,6 +15154,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         btnFire:     { x: Math.round(W - 104),       y: Math.round(H - 114), scale: 1.05, opacity: 0.90 },
         btnReload:   { x: Math.round(W - 66),        y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnShove:    { x: Math.round(W - 124),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
+        btnJump:     { x: Math.round(W - 182),       y: Math.round(H - 252), scale: 0.96, opacity: 0.90 },
         btnFlash:    { x: Math.round(W - 182),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnInteract: { x: Math.round(W - 178),       y: Math.round(H - 132), scale: 1,    opacity: 0.92 },
         btnRevive:   { x: Math.round(W - 238),       y: Math.round(H - 132), scale: 1,    opacity: 0.95 },
@@ -15130,6 +15347,11 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const bLbl = document.getElementById('btnBarricadeLbl');
         if (bLbl) bLbl.textContent = `🪵 ${player.wood || 0}`;
       }
+      const btnJump = document.getElementById('btnJump');
+      if (btnJump) {
+        const canJump = !player.downed && !player.dead && !player.pinnedBy && !player.mountedTurret;
+        btnJump.style.display = canJump ? 'flex' : 'none';
+      }
 
       // ¿Hay un bot vivo cerca?
       const nearBot = bots.some(b => !b.downed && Math.hypot(b.x - player.x, b.y - player.y) < 230);
@@ -15229,6 +15451,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           if (isFpsMode()) { fireDragId = e.pointerId; fireLastX = e.clientX; fireLastY = e.clientY; }
         } else if (act === 'shove') {
           if (player && player.shoveCooldown <= 0 && !player.downed && !player.pinnedBy) performShove(player, player.angle);
+        } else if (act === 'jump') {
+          triggerPlayerJump();
         } else if (act === 'reload') {
           startReload();
         } else if (act === 'inv') {
