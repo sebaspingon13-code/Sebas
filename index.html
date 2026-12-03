@@ -508,6 +508,15 @@
     .inv-bag-item.incompat { opacity: 0.52; }
     .inv-bag-item b { font-family: 'Chakra Petch', sans-serif; font-size: 11px; color: #f8fafc; }
     .inv-bag-item small { font-size: 9.5px; color: #94a3b8; line-height: 1.25; }
+    .att-thumb-cv {
+      width: 100%; height: 54px; display: block; border-radius: 6px;
+      background: radial-gradient(circle at 50% 45%, rgba(30,41,59,0.75), rgba(8,12,20,0.95));
+      border: 1px solid rgba(255,255,255,0.09); margin: 2px 0;
+    }
+    .att-slot-cv {
+      width: 100%; height: 34px; display: block; border-radius: 5px;
+      background: rgba(6,10,18,0.75); border: 1px solid rgba(56,189,248,0.22); margin: 2px 0;
+    }
     .inv-bag-btn {
       margin-top: auto; padding: 4px 6px; border-radius: 5px; font-family: 'Chakra Petch', sans-serif;
       font-size: 10px; font-weight: 700; cursor: pointer; border: 1px solid #4ade80;
@@ -2634,7 +2643,11 @@
         ad: airDrops.map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), altitude: r1(d.altitude), landed: d.landed, weapon: d.weapon, bonus: d.bonus, suppliesTaken: d.suppliesTaken, pulse: r2(d.pulse || 0) })),
         pk: pickups.map(p => ({ id: p.id, x: r1(p.x), y: r1(p.y), type: p.type, life: r1(p.life) })),
         bar: barricades.map(br => ({ id: br.id, kind: br.kind || 'spiked', x: r1(br.x), y: r1(br.y), angle: r2(br.angle), hp: r1(br.hp), maxHp: br.maxHp, len: br.len })),
-        tw: watchtower ? { x: watchtower.x, y: watchtower.y, w: watchtower.w, h: watchtower.h, rampSide: watchtower.rampSide, rampLen: watchtower.rampLen, deckZ: watchtower.deckZ } : null
+        tw: watchtower ? { x: watchtower.x, y: watchtower.y, w: watchtower.w, h: watchtower.h, rampSide: watchtower.rampSide, rampLen: watchtower.rampLen, deckZ: watchtower.deckZ } : null,
+        tu: turrets.map(t => ({
+          id: t.id || 'tur_0', x: r1(t.x), y: r1(t.y), angle: r2(t.angle || 0),
+          ammo: r1(t.ammo), maxAmmo: t.maxAmmo || 280, muzzle: t.muzzle > 0 ? 0.05 : 0, userId: t.userId || null
+        }))
       };
     }
 
@@ -2846,6 +2859,7 @@
       if (mpState.isHost && replaceBot && (gameState === 'playing' || gameState === 'paused')) {
         replaceDisconnectedPlayerWithBot(id, reasonText);
       }
+      for (const tu of turrets) if (tu.userId === id) tu.userId = null;
       mpState.players = mpState.players.filter(p => p.id !== id);
       delete mpState.remoteStates[id];
       delete mpState.votes[id];
@@ -2912,7 +2926,7 @@
             } else if (!alreadyIn) {
               pushFeed(`👥 ¡${msg.player.tag} se unió a la partida!`);
             }
-            sendMpMessage({ type: 'start_game', to: msg.player.id, map: selectedMap, difficulty, fillBots: mpState.fillBots, wave, inProgress: true, takeover });
+            sendMpMessage({ type: 'start_game', to: msg.player.id, map: selectedMap, difficulty, fillBots: mpState.fillBots, wave, inProgress: true, takeover, turrets: turrets.map(t => ({ id: t.id, x: r1(t.x), y: r1(t.y), angle: r2(t.angle || 0), ammo: t.ammo, maxAmmo: t.maxAmmo })) });
           }
           break;
         }
@@ -2961,6 +2975,9 @@
           if (gameState === 'playing' && msg.inProgress) break;
           selectedMap = msg.map; difficulty = msg.difficulty || 'normal'; mpState.fillBots = msg.fillBots;
           syncSelectionUI(); generateMap(selectedMap); startGameSession(msg.takeover || null);
+          if (Array.isArray(msg.turrets) && msg.turrets.length) {
+            turrets = msg.turrets.map(t => ({ id: t.id || 'tur_0', x: t.x, y: t.y, angle: t.angle || 0, ammo: t.ammo ?? 280, maxAmmo: t.maxAmmo ?? 280, fireCd: 0, muzzle: 0, userId: null }));
+          }
           if (msg.takeover) {
             if (msg.wave) wave = msg.wave;
             showAlert(`🤖 TOMASTE EL CUERPO DE ${msg.takeover.botName} (RONDA ${wave})`, 3.6);
@@ -2975,6 +2992,7 @@
             rs = Object.assign({}, st, {
               id: msg.senderId, isRemote: true, radius: 17,
               name: st.tag || 'ALIADO', pinnedBy: null,
+              wMods: st.wMods || null, tuId: st.tuId || null,
               muzzleT: st.muzzle ? 0.08 : 0, lastSeen: Date.now()
             });
             mpState.remoteStates[msg.senderId] = rs;
@@ -2986,6 +3004,8 @@
             rs.jumpZ = typeof st.jz === 'number' ? st.jz : 0;
             rs.crouching = !!st.cr;
             rs.weaponId = st.weaponId;
+            rs.wMods = st.wMods || null;
+            rs.tuId = st.tuId || null;
             if (typeof st.infection === 'number') rs.infection = st.infection;
             if (typeof st.infectionRate === 'number') rs.infectionRate = st.infectionRate;
             if (typeof st.bleedTimer === 'number') rs.bleedTimer = st.bleedTimer;
@@ -2995,8 +3015,17 @@
             if (st.look) rs.look = st.look;
             rs.flash = st.flash;
             if (st.muzzle) { rs.muzzle = true; rs.muzzleT = 0.08; }
-            if (st.downed) rs.pinnedBy = null;
+            if (st.downed) { rs.pinnedBy = null; rs.tuId = null; }
             rs.lastSeen = Date.now();
+          }
+          for (const tu of turrets) {
+            if (st.tuId && tu.id === st.tuId && !st.downed && !st.dead) {
+              tu.userId = msg.senderId;
+              tu.angle = st.angle || 0;
+              if (st.muzzle) tu.muzzle = Math.max(tu.muzzle || 0, 0.07);
+            } else if (tu.userId === msg.senderId) {
+              tu.userId = null;
+            }
           }
           break;
         }
@@ -3133,6 +3162,31 @@
           if (msg.tw && (!watchtower || watchtower.x !== msg.tw.x || watchtower.y !== msg.tw.y)) {
             setWatchtowerData(msg.tw);
           }
+          if (Array.isArray(msg.tu)) {
+            const oldTuMap = new Map(turrets.map(t => [t.id, t]));
+            const nextTurrets = [];
+            for (const nt of msg.tu) {
+              let tObj = oldTuMap.get(nt.id);
+              const iUse = !!(player && player.mountedTurret && player.mountedTurret.id === nt.id);
+              if (!tObj) {
+                tObj = { id: nt.id, x: nt.x, y: nt.y, angle: nt.angle || 0, ammo: nt.ammo, maxAmmo: nt.maxAmmo || 280, fireCd: 0, muzzle: nt.muzzle || 0, userId: nt.userId || null };
+              } else {
+                tObj.x = nt.x; tObj.y = nt.y;
+                tObj.maxAmmo = nt.maxAmmo || 280;
+                if (!iUse) {
+                  tObj.ammo = nt.ammo;
+                  tObj.userId = nt.userId || null;
+                  if (!tObj.userId || !mpState.remoteStates[tObj.userId]) tObj.angle = nt.angle || 0;
+                  if (nt.muzzle > tObj.muzzle) tObj.muzzle = nt.muzzle;
+                } else {
+                  tObj.userId = userProfile.id;
+                  player.mountedTurret = tObj;
+                }
+              }
+              nextTurrets.push(tObj);
+            }
+            turrets = nextTurrets;
+          }
           break;
         }
         /* acciones que el host valida y aplica sobre los bots y el mundo */
@@ -3152,6 +3206,33 @@
         case 'drop_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.weapon = null; } break;
         case 'supply_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.suppliesTaken = true; } break;
         case 'pk_take': if (host) { const i = pickups.findIndex(p => p.id === msg.id); if (i > -1) pickups.splice(i, 1); } break;
+        case 'turret_mount': {
+          const tu = turrets.find(t => t.id === msg.turretId);
+          if (tu && (!tu.userId || tu.userId === msg.senderId)) {
+            tu.userId = msg.senderId;
+            const rs = mpState.remoteStates[msg.senderId];
+            if (rs) rs.tuId = tu.id;
+            if (host) { const wp = packWorld(); wp.ts = Math.round(performance.now()); sendMpMessage(wp); }
+          }
+          break;
+        }
+        case 'turret_dismount': {
+          for (const tu of turrets) if (tu.userId === msg.senderId || (msg.turretId && tu.id === msg.turretId && tu.userId === msg.senderId)) tu.userId = null;
+          const rs = mpState.remoteStates[msg.senderId];
+          if (rs) rs.tuId = null;
+          if (host) { const wp = packWorld(); wp.ts = Math.round(performance.now()); sendMpMessage(wp); }
+          break;
+        }
+        case 'turret_fire': {
+          const tu = turrets.find(t => t.id === msg.turretId);
+          if (tu) {
+            tu.angle = msg.angle || tu.angle;
+            tu.muzzle = 0.06;
+            if (typeof msg.ammo === 'number') tu.ammo = Math.max(0, msg.ammo);
+            else if (host && tu.ammo > 0) tu.ammo--;
+          }
+          break;
+        }
         case 'barricade_place': if (host && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
           const bDef = BARRICADE_TYPES[msg.kind] || BARRICADE_TYPES.spiked;
           barricades.push({ id: msg.id || uid(), kind: bDef.id, x: msg.x, y: msg.y, angle: msg.angle || 0, hp: bDef.hp, maxHp: bDef.hp, len: bDef.len, ownerId: msg.senderId });
@@ -3329,7 +3410,7 @@
       const now = Date.now();
       mpState.lastPlayerSeen = {};
       for (const p of mpState.players) mpState.lastPlayerSeen[p.id] = now;
-      sendMpMessage({ type: 'start_game', map: selectedMap, difficulty, fillBots: mpState.fillBots });
+      sendMpMessage({ type: 'start_game', map: selectedMap, difficulty, fillBots: mpState.fillBots, turrets: turrets.map(t => ({ id: t.id, x: r1(t.x), y: r1(t.y), angle: r2(t.angle || 0), ammo: t.ammo, maxAmmo: t.maxAmmo })) });
       if (isSupabaseOnline) supabaseClient.rpc('actualizar_estado_sala', { p_codigo: mpState.roomCode, p_host_id: userProfile.id, p_estado: 'jugando' }).then(() => {}, () => {});
     }
     function leaveRoomLocal(msg) {
@@ -4121,64 +4202,70 @@
     ];
     const ATTACHMENTS = {
       optic_reflex: {
-        id: 'optic_reflex', slotType: 'optic', ic: '🎯', name: 'Mira Reflex 1.6x', price: 260,
-        zoom: 1.6, fov: 41, spreadAdsMul: 0.80, dmgMul: 1.0,
+        id: 'optic_reflex', slotType: 'optic', ic: '🎯', name: 'Mira Reflex 1.5x', price: 240,
+        zoom: 1.5, spreadAdsMul: 0.82, dmgMul: 1.0,
         compatTxt: 'Pistolas, Subfusiles, Escopetas, Rifles, Ametralladoras y Francotiradores',
-        desc: 'Mira abierta con punto verde 3D. Aumento 1.6x al apuntar y -20% dispersión.'
+        desc: 'Mira abierta de punto verde esmeralda. Zoom real 1.5x y -18% dispersión.'
       },
       optic_holo: {
-        id: 'optic_holo', slotType: 'optic', ic: '⭕', name: 'Mira Holográfica 2.3x', price: 380,
-        zoom: 2.3, fov: 29, spreadAdsMul: 0.70, dmgMul: 1.05,
+        id: 'optic_holo', slotType: 'optic', ic: '⭕', name: 'Mira Holográfica 2x', price: 360,
+        zoom: 2.0, spreadAdsMul: 0.72, dmgMul: 1.04,
         compatTxt: 'Subfusiles, Escopetas tácticas, Rifles, Ametralladoras y Francotiradores',
-        desc: 'Visor holográfico 3D de aumento 2.3x con anillo táctico iluminado y +5% daño.'
+        desc: 'Visor holográfico EOTech con anillo táctico rojo. Zoom real 2x y +4% daño.'
       },
       optic_acog: {
-        id: 'optic_acog', slotType: 'optic', ic: '🔭', name: 'Mira ACOG 4x', price: 540,
-        zoom: 4.0, fov: 17, spreadAdsMul: 0.55, dmgMul: 1.10,
-        compatTxt: 'Subfusiles tácticos, Rifles, Ametralladoras, Francotiradores y Láser',
-        desc: 'Óptica táctica 3D de aumento 4x con retícula iluminada y +10% daño de precisión.'
+        id: 'optic_acog', slotType: 'optic', ic: '🔭', name: 'Mira ACOG 4x', price: 520,
+        zoom: 4.0, spreadAdsMul: 0.56, dmgMul: 1.09,
+        compatTxt: 'Subfusiles tácticos, Rifles, Ametralladoras, Francotiradores y Energía',
+        desc: 'Prisma táctico 4x con fibra óptica y chevrón balístico BDC. Zoom real 4x y +9% daño.'
       },
-      optic_sniper: {
-        id: 'optic_sniper', slotType: 'optic', ic: '🎯', name: 'Telescópica 8x', price: 760,
-        zoom: 8.0, fov: 9, spreadAdsMul: 0.35, dmgMul: 1.18,
-        compatTxt: 'Rifles, Francotiradores, Ametralladoras y Armas de Energía',
-        desc: 'Mira telescópica 3D de largo alcance (8x) con retícula mil-dot y +18% daño.'
+      optic_6x: {
+        id: 'optic_6x', slotType: 'optic', ic: '🎯', name: 'Mira Táctica 6x', price: 680,
+        zoom: 6.0, spreadAdsMul: 0.44, dmgMul: 1.14,
+        compatTxt: 'Rifles, Ametralladoras, Francotiradores y Armas de Energía',
+        desc: 'Mira LPVO de largo alcance con zoom real 6x, retícula táctica iluminada y +14% daño.'
+      },
+      optic_8x: {
+        id: 'optic_8x', slotType: 'optic', ic: '🎯', name: 'Telescópica 8x (Máx)', price: 880,
+        zoom: 8.0, spreadAdsMul: 0.30, dmgMul: 1.20,
+        compatTxt: 'Rifles de Batalla, Francotiradores y Cañón de Riel / Plasma',
+        desc: 'Óptica máxima del juego (8x reales) con retícula Mil-Dot de francotirador y +20% daño.'
       },
       muzzle_silencer: {
         id: 'muzzle_silencer', slotType: 'muzzle', ic: '🔇', name: 'Silenciador Táctico', price: 340,
         recoilMul: 0.65, dmgMul: 1.04, silenced: true,
         compatTxt: 'Pistolas, Subfusiles, Rifles y Francotiradores balísticos',
-        desc: 'Silencia el disparo, elimina el fogonazo y reduce un 35% el retroceso.'
+        desc: 'Supresor estriado: silencia el disparo, quita fogonazo y reduce 35% el retroceso.'
       },
       muzzle_comp: {
         id: 'muzzle_comp', slotType: 'muzzle', ic: '💨', name: 'Compensador Pesado', price: 420,
-        recoilMul: 0.58, dmgMul: 1.12,
+        recoilMul: 0.56, dmgMul: 1.12,
         compatTxt: 'Pistolas, Subfusiles, Escopetas, Rifles, Ametralladoras y Francotiradores',
-        desc: 'Freno de boca 3D que reduce un 42% el retroceso y otorga +12% de daño.'
+        desc: 'Freno de boca mecanizado de triple puerto: -44% retroceso y +12% daño.'
       },
       mag_ext: {
         id: 'mag_ext', slotType: 'mag', ic: '📦', name: 'Cargador Extendido', price: 440,
         magMul: 1.50, reloadMul: 1.05,
         compatTxt: 'Armas de fuego con cargador (no lanzadores de 1 tiro ni recortada)',
-        desc: 'Aumenta un +50% la capacidad del cargador para ráfagas mucho más largas.'
+        desc: 'Cargador con ventana de munición: +50% capacidad del cargador.'
       },
       mag_quick: {
         id: 'mag_quick', slotType: 'mag', ic: '⚡', name: 'Cargador Rápido', price: 360,
         magMul: 1.20, reloadMul: 0.65,
         compatTxt: 'Todas las armas de fuego con cargador',
-        desc: 'Reduce un 35% el tiempo de recarga y añade +20% de capacidad.'
+        desc: 'Con tirador táctico MagPull: -35% tiempo de recarga y +20% capacidad.'
       },
       grip_laser: {
-        id: 'grip_laser', slotType: 'grip', ic: '🟢', name: 'Láser Táctico Verde', price: 320,
-        spreadHipMul: 0.60, spreadAdsMul: 0.88,
+        id: 'grip_laser', slotType: 'grip', ic: '🟢', name: 'Láser Táctico PEQ-15', price: 320,
+        spreadHipMul: 0.58, spreadAdsMul: 0.88,
         compatTxt: 'Todas las armas de fuego',
-        desc: 'Proyecta un haz láser verde 3D y mejora un 40% la precisión sin apuntar.'
+        desc: 'Módulo láser verde 3D montado en riel: +42% precisión desde la cadera.'
       },
       grip_vert: {
         id: 'grip_vert', slotType: 'grip', ic: '✊', name: 'Empuñadura Vertical', price: 380,
-        recoilMul: 0.68, adsSpeedMul: 1.38,
+        recoilMul: 0.66, adsSpeedMul: 1.40,
         compatTxt: 'Subfusiles, Escopetas, Rifles, Ametralladoras y Francotiradores',
-        desc: 'Empuñadura 3D bajo el guardamanos: -32% retroceso y apuntado 38% más rápido.'
+        desc: 'Agarre acanalado táctico: -34% retroceso y apuntado 40% más rápido.'
       }
     };
 
@@ -4207,7 +4294,8 @@
         case 'optic_reflex': return ['pistol', 'smg', 'shotgun', 'ar', 'lmg', 'sniper', 'energy'].includes(cls) || weaponId === 'm79';
         case 'optic_holo':   return ['smg', 'shotgun', 'ar', 'lmg', 'sniper', 'energy'].includes(cls) && weaponId !== 'sawedoff';
         case 'optic_acog':   return (['smg', 'ar', 'lmg', 'sniper', 'energy'].includes(cls)) && weaponId !== 'uzi' && weaponId !== 'taser';
-        case 'optic_sniper': return ['ar', 'lmg', 'sniper'].includes(cls) || weaponId === 'railgun' || weaponId === 'plasma';
+        case 'optic_6x':     return ['ar', 'lmg', 'sniper'].includes(cls) || weaponId === 'railgun' || weaponId === 'plasma';
+        case 'optic_8x':     return ['sniper'].includes(cls) || ['scarh', 'an94', 'aug', 'm16a4', 'ak47', 'galil', 'railgun', 'plasma'].includes(weaponId);
         case 'muzzle_silencer': return ['pistol', 'smg', 'ar', 'sniper'].includes(cls) && weaponId !== 'magnum';
         case 'muzzle_comp':  return ['pistol', 'smg', 'shotgun', 'ar', 'lmg', 'sniper'].includes(cls);
         case 'mag_ext':      return !['launcher', 'flame'].includes(cls) && !['sawedoff', 'magnum'].includes(weaponId);
@@ -4218,26 +4306,22 @@
       }
     }
 
+    // Fórmula óptica trigonométrica real: garantiza que 1.5x, 2x, 4x, 6x y 8x amplíen exactamente X veces en 1ª persona
+    function calcRealZoomFov(baseFov, zoom) {
+      const z = Math.max(1, Math.min(8, zoom || 1));
+      const halfRad = (baseFov * Math.PI) / 360;
+      return (2 * Math.atan(Math.tan(halfRad) / z) * 180) / Math.PI;
+    }
+
+    // TODAS las armas por defecto vienen SIN mira óptica (solo miras de hierro); las miras se compran y equipan aparte
     function getWeaponOpticInfo(wObj) {
-      const wId = typeof wObj === 'string' ? wObj : (wObj ? wObj.id : 'm9');
       const mods = (wObj && typeof wObj === 'object' && wObj.mods) ? wObj.mods : {};
-      if (mods.optic && ATTACHMENTS[mods.optic]) {
-        const a = ATTACHMENTS[mods.optic];
-        return { kind: a.id, zoom: a.zoom, fov: a.fov, label: a.name, custom: true };
+      const optId = mods.optic === 'optic_sniper' ? 'optic_8x' : mods.optic;
+      if (optId && ATTACHMENTS[optId]) {
+        const a = ATTACHMENTS[optId];
+        return { kind: a.id, zoom: Math.min(8, a.zoom), label: a.name, custom: true };
       }
-      if (['mosin', 'svd', 'awp', 'barrett', 'vss'].includes(wId)) {
-        return { kind: 'sniper_native', zoom: 5.5, fov: 13.5, label: 'Óptica 5.5x', custom: false };
-      }
-      if (wId === 'aug') {
-        return { kind: 'optic_acog', zoom: 3.5, fov: 20, label: 'ACOG 3.5x', custom: false };
-      }
-      if (['m4a1', 'railgun', 'plasma'].includes(wId)) {
-        return { kind: 'optic_reflex', zoom: 1.6, fov: 41, label: 'Reflex 1.6x', custom: false };
-      }
-      if (['sawedoff', 'spas12', 'm1014', 'aa12', 'ksg'].includes(wId)) {
-        return { kind: 'iron', zoom: 1.18, fov: 55, label: 'Mira Abierta', custom: false };
-      }
-      return { kind: 'iron', zoom: 1.28, fov: 50, label: 'Mira Hierro', custom: false };
+      return { kind: 'iron', zoom: 1.16, label: 'Mira Hierro', custom: false };
     }
 
     function getWeaponEffectiveStats(wObj) {
@@ -4266,6 +4350,138 @@
         reload: def.reload * reloadMul,
         optic: getWeaponOpticInfo(wObj)
       };
+    }
+
+    // Dibuja un icono técnico 2D de alta calidad para cada accesorio en Tienda e Inventario
+    function drawAttachmentIcon(cv, attId) {
+      if (!cv) return;
+      const c = cv.getContext('2d');
+      const W = cv.width, H = cv.height;
+      c.clearRect(0, 0, W, H);
+      c.save();
+      c.translate(W * 0.5, H * 0.54);
+      const sc = Math.min(W / 160, H / 58);
+      c.scale(sc, sc);
+      c.strokeStyle = '#090d12'; c.lineWidth = 1.3; c.lineJoin = 'round'; c.lineCap = 'round';
+
+      const mBox = (x, y, w, h, col) => {
+        const g = c.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, shade(col, 28)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -28));
+        c.fillStyle = g; c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h);
+      };
+      const badge = (txt, col = '#38bdf8') => {
+        c.fillStyle = 'rgba(15,23,42,0.88)'; c.fillRect(38, -22, 34, 15);
+        c.strokeStyle = col; c.lineWidth = 1.1; c.strokeRect(38, -22, 34, 15);
+        c.fillStyle = col; c.font = 'bold 10px Chakra Petch'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(txt, 55, -14);
+        c.strokeStyle = '#090d12'; c.lineWidth = 1.3;
+      };
+
+      if (attId === 'optic_reflex') {
+        mBox(-28, 7, 56, 7, '#1e293b');
+        for (let rx = -22; rx <= 22; rx += 9) { c.fillStyle = '#0f172a'; c.fillRect(rx, 11, 4, 3); }
+        mBox(-22, 1, 44, 6, '#334155');
+        c.fillStyle = '#1f2937';
+        c.beginPath(); c.moveTo(-18, 1); c.lineTo(-15, -17); c.quadraticCurveTo(0, -23, 15, -17); c.lineTo(18, 1);
+        c.lineTo(12, 1); c.lineTo(10, -13); c.quadraticCurveTo(0, -17, -10, -13); c.lineTo(-12, 1); c.closePath();
+        c.fill(); c.stroke();
+        const lg = c.createLinearGradient(-10, -15, 10, 0);
+        lg.addColorStop(0, 'rgba(56,189,248,0.28)'); lg.addColorStop(1, 'rgba(74,222,128,0.14)');
+        c.fillStyle = lg; c.fillRect(-10, -14, 20, 14);
+        c.fillStyle = '#4ade80'; c.beginPath(); c.arc(0, -7, 2.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(74,222,128,0.35)'; c.beginPath(); c.arc(0, -7, 5.2, 0, Math.PI * 2); c.fill();
+        badge('1.5x', '#4ade80');
+      } else if (attId === 'optic_holo') {
+        mBox(-32, 8, 64, 7, '#181b20');
+        mBox(-26, -15, 52, 23, '#272c35');
+        mBox(-20, -18, 40, 4, '#3f4754');
+        c.fillStyle = '#0b1320'; c.fillRect(-15, -11, 30, 15); c.strokeRect(-15, -11, 30, 15);
+        c.strokeStyle = '#ef4444'; c.lineWidth = 1.3;
+        c.beginPath(); c.arc(0, -3.5, 5.0, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#fca5a5'; c.beginPath(); c.arc(0, -3.5, 1.4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#64748b'; c.fillRect(-23, -5, 4, 4); c.fillRect(19, -5, 4, 4);
+        badge('2x', '#f87171');
+      } else if (attId === 'optic_acog') {
+        mBox(-24, 9, 48, 6, '#181b20');
+        mBox(-16, 2, 10, 8, '#334155'); mBox(8, 2, 10, 8, '#334155');
+        mBox(-34, -10, 56, 14, '#242a34');
+        c.fillStyle = '#1b2028';
+        c.beginPath(); c.moveTo(22, -10); c.lineTo(38, -14); c.lineTo(38, 8); c.lineTo(22, 4); c.closePath(); c.fill(); c.stroke();
+        mBox(-44, -12, 11, 18, '#181c24');
+        mBox(-14, -15, 28, 4.5, '#ef4444');
+        c.fillStyle = '#38bdf8'; c.fillRect(36, -12, 3, 18);
+        mBox(-4, -13, 8, 5, '#475569');
+        badge('4x', '#4ade80');
+      } else if (attId === 'optic_6x') {
+        mBox(-32, 10, 64, 5, '#181b20');
+        mBox(-22, -12, 8, 22, '#334155'); mBox(12, -12, 8, 22, '#334155');
+        mBox(-46, -8, 90, 12, '#1e242e');
+        mBox(-54, -11, 14, 18, '#262d3a');
+        mBox(34, -11, 20, 18, '#262d3a');
+        mBox(-6, -16, 10, 8, '#475569');
+        mBox(-34, -15, 4, 8, '#fbbf24');
+        c.fillStyle = '#38bdf8'; c.fillRect(52, -9, 3, 14);
+        badge('6x', '#fbbf24');
+      } else if (attId === 'optic_8x') {
+        mBox(-36, 11, 72, 5, '#111827');
+        mBox(-24, -12, 9, 23, '#334155'); mBox(14, -12, 9, 23, '#334155');
+        mBox(-54, -7, 94, 11, '#181e27');
+        mBox(-62, -11, 14, 18, '#1f2937');
+        c.fillStyle = '#1f2937';
+        c.beginPath(); c.moveTo(30, -8); c.lineTo(44, -14); c.lineTo(62, -14); c.lineTo(62, 11); c.lineTo(44, 11); c.lineTo(30, 5); c.closePath();
+        c.fill(); c.stroke();
+        mBox(-8, -17, 12, 10, '#475569');
+        c.fillStyle = '#64748b'; c.beginPath(); c.arc(-2, -1.5, 5.2, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#60a5fa'; c.fillRect(60, -12, 3, 21);
+        badge('8x', '#f43f5e');
+      } else if (attId === 'muzzle_silencer') {
+        mBox(-52, -5, 16, 10, '#475569');
+        mBox(-36, -10, 88, 20, '#1f242c');
+        for (let sx = -26; sx <= 40; sx += 11) { c.fillStyle = '#0f172a'; c.fillRect(sx, -9, 3, 18); }
+        mBox(52, -9, 6, 18, '#334155');
+        badge('SIL', '#a78bfa');
+      } else if (attId === 'muzzle_comp') {
+        mBox(-46, -6, 18, 12, '#475569');
+        mBox(-28, -11, 66, 22, '#2b323e');
+        for (let px = -20; px <= 16; px += 18) {
+          c.fillStyle = '#070a10'; c.fillRect(px, -7, 11, 14); c.strokeRect(px, -7, 11, 14);
+        }
+        mBox(38, -9, 7, 18, '#475569');
+        badge('-44%', '#fb923c');
+      } else if (attId === 'mag_ext') {
+        c.save(); c.rotate(-0.18);
+        mBox(-15, -22, 28, 44, '#272c35');
+        c.fillStyle = '#090d12'; c.fillRect(-5, -13, 8, 24);
+        for (let by = -11; by <= 7; by += 5) { c.fillStyle = '#eab308'; c.fillRect(-4, by, 6, 3.2); }
+        mBox(-17, 18, 32, 6, '#475569');
+        c.restore();
+        badge('+50%', '#38bdf8');
+      } else if (attId === 'mag_quick') {
+        c.save(); c.rotate(-0.14);
+        mBox(-14, -20, 26, 34, '#272c35');
+        mBox(-16, 10, 30, 8, '#0284c7');
+        c.strokeStyle = '#38bdf8'; c.lineWidth = 3;
+        c.beginPath(); c.arc(-1, 20, 7, 0, Math.PI); c.stroke();
+        c.restore();
+        badge('-35%', '#38bdf8');
+      } else if (attId === 'grip_laser') {
+        mBox(-36, -10, 56, 20, '#272b33');
+        mBox(-32, -14, 24, 5, '#475569');
+        mBox(20, -7, 8, 14, '#111827');
+        c.fillStyle = '#4ade80'; c.beginPath(); c.arc(28, 0, 3.5, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(74,222,128,0.85)'; c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(31, 0); c.lineTo(74, 0); c.stroke();
+        c.strokeStyle = 'rgba(74,222,128,0.28)'; c.lineWidth = 6;
+        c.beginPath(); c.moveTo(31, 0); c.lineTo(74, 0); c.stroke();
+        badge('LASER', '#4ade80');
+      } else if (attId === 'grip_vert') {
+        mBox(-22, -20, 44, 8, '#334155');
+        mBox(-10, -12, 20, 34, '#1f242c');
+        for (let gy = -8; gy <= 14; gy += 5.5) { c.fillStyle = '#0f172a'; c.fillRect(-10, gy, 20, 2.2); }
+        mBox(-11, 20, 22, 5, '#475569');
+        badge('GRIP', '#fbbf24');
+      }
+      c.restore();
     }
 
     function makeWeaponObj(id) {
@@ -4297,11 +4513,52 @@
       weaponSpriteCache[id] = sp;
       return sp;
     }
-    function drawWeaponModel(c, id, cx, cy, scale = 1) {
+    function drawWeaponModel(c, id, cx, cy, scale = 1, mods = null) {
       const sp = getWeaponSprite(id);
       const dw = (WEP_SPR_W / WEP_SPR_SCALE) * scale;
       const dh = (WEP_SPR_H / WEP_SPR_SCALE) * scale;
       c.drawImage(sp, cx - dw * 0.5, cy - dh * 0.5, dw, dh);
+      if (mods && typeof mods === 'object') {
+        const def = WEAPONS[id];
+        if (!def || def.melee) return;
+        const isP = def.slot === 2;
+        c.save(); c.translate(cx, cy); c.scale(scale, scale);
+        c.strokeStyle = '#090d12'; c.lineWidth = 0.85;
+        if (mods.optic) {
+          const oy = isP ? -7.2 : -6.2;
+          const ox = isP ? -5 : -8;
+          if (mods.optic === 'optic_reflex') {
+            c.fillStyle = '#1e293b'; c.fillRect(ox, oy - 3.5, 9, 3.5); c.strokeRect(ox, oy - 3.5, 9, 3.5);
+            c.fillStyle = '#4ade80'; c.fillRect(ox + 6, oy - 5.2, 2, 2);
+          } else if (mods.optic === 'optic_holo') {
+            c.fillStyle = '#272c35'; c.fillRect(ox - 1, oy - 5.5, 11, 5.5); c.strokeRect(ox - 1, oy - 5.5, 11, 5.5);
+            c.fillStyle = '#ef4444'; c.fillRect(ox + 3, oy - 3.5, 3, 2);
+          } else if (mods.optic === 'optic_acog') {
+            c.fillStyle = '#1f2937'; c.fillRect(ox - 2, oy - 6, 15, 5.2); c.strokeRect(ox - 2, oy - 6, 15, 5.2);
+            c.fillStyle = '#ef4444'; c.fillRect(ox + 2, oy - 7.3, 7, 1.4);
+          } else if (mods.optic === 'optic_6x' || mods.optic === 'optic_8x' || mods.optic === 'optic_sniper') {
+            const len = mods.optic === 'optic_6x' ? 21 : 26;
+            c.fillStyle = '#111827'; c.fillRect(ox - 5, oy - 6.8, len, 4.8); c.strokeRect(ox - 5, oy - 6.8, len, 4.8);
+            c.fillStyle = '#334155'; c.fillRect(ox, oy - 2.2, 2.5, 2.2); c.fillRect(ox + 10, oy - 2.2, 2.5, 2.2);
+            c.fillStyle = '#38bdf8'; c.fillRect(ox - 5 + len - 1.5, oy - 6.4, 1.5, 4);
+          }
+        }
+        if (mods.muzzle === 'muzzle_silencer') {
+          const mx = isP ? 16 : 31;
+          c.fillStyle = '#181c22'; c.fillRect(mx, isP ? -4.2 : -3.4, 13, 3.6); c.strokeRect(mx, isP ? -4.2 : -3.4, 13, 3.6);
+        } else if (mods.muzzle === 'muzzle_comp') {
+          const mx = isP ? 15 : 31;
+          c.fillStyle = '#334155'; c.fillRect(mx, isP ? -4.4 : -3.6, 7, 4.0); c.strokeRect(mx, isP ? -4.4 : -3.6, 7, 4.0);
+        }
+        if (mods.grip === 'grip_vert' && !isP) {
+          c.fillStyle = '#181b20'; c.fillRect(10, 3.5, 3.8, 8.2); c.strokeRect(10, 3.5, 3.8, 8.2);
+        }
+        if (mods.grip === 'grip_laser') {
+          c.fillStyle = '#111827'; c.fillRect(isP ? 4 : 12, isP ? 1.5 : -2.2, 6, 2.6);
+          c.fillStyle = '#4ade80'; c.fillRect(isP ? 10 : 18, isP ? 2.2 : -1.5, 8, 1.2);
+        }
+        c.restore();
+      }
     }
 
     function getWeaponTopSprite(id) {
@@ -5024,7 +5281,7 @@
         case 'aug':
           poly([[-33, -4.0], [14, -4.5], [14, 5.0], [-31, 7.6]], '#3f6212');
           hl(-31, -3.2, 43, 2.0);
-          box(-11, -10.5, 19, 4.4, '#1f2937');
+          rail(-11, -6.0, 20, 1.5);
           grip(2, 5.0, 4.8, 9.5, 2.0, '#27272a');
           box(-21, 5.0, 5.6, 11.2, '#78716c');
           box(14, -2.2, 16.5, 3.2, '#525252');
@@ -5050,7 +5307,7 @@
           poly([[-39, -3.0], [-18, -3.8], [-17, 4.5], [-37, 7.2]], '#92400e');
           box(-33, 0.2, 9.5, 3.0, '#0b0f17', 0.65);
           box(-18, -4.2, 23, 7.6, '#27272a'); hl(-17, -3.6, 21, 1.8);
-          box(-11, -10.5, 16, 4.0, '#1f2937');
+          rail(-12, -5.6, 16, 1.4);
           box(-2, 3.4, 6.8, 9.6, '#3f3f46');
           box(5, -3.4, 14, 6.2, '#92400e');
           box(19, -2.0, 20, 2.8, '#3f3f46');
@@ -5058,8 +5315,7 @@
         case 'awp':
           poly([[-39, -3.2], [-18, -4.0], [12, -3.8], [12, 4.0], [-18, 4.5], [-37, 7.6]], '#365314');
           box(-31, 0.4, 8.5, 3.0, '#0b0f17', 0.65);
-          box(-12, -11.5, 20, 4.6, '#18181b'); hl(-11, -10.8, 18, 1.4);
-          box(-7, -6.9, 3, 2.5, '#475569'); box(2, -6.9, 3, 2.5, '#475569');
+          rail(-13, -5.4, 22, 1.5);
           box(12, -2.4, 24.5, 3.4, '#334155');
           box(34.5, -3.4, 5.2, 5.4, '#1f2937');
           break;
@@ -5068,8 +5324,7 @@
           grip(-16, 3.8, 5.2, 9.5, 2.2, '#111827'); tguard(-10.8, 3.8, 7.2, 3.5);
           box(-2, 3.8, 8.5, 9.8, '#1f2937');
           box(-22, -4.8, 30, 8.6, '#3f3f46'); hl(-21, -4.1, 28, 2.0);
-          box(-12, -11.5, 20, 4.8, '#0f172a');
-          box(-8, -6.8, 3, 2.2, '#475569', 0.7); box(2, -6.8, 3, 2.2, '#475569', 0.7);
+          rail(-14, -6.2, 22, 1.5);
           box(8, -2.4, 27, 3.6, '#525252');
           poly([[35, -4.6], [42.5, -2.6], [42.5, 2.6], [35, 4.6]], '#334155');
           break;
@@ -5080,7 +5335,6 @@
           grip(-14.5, 4.4, 5.2, 9.8, 2.2, '#181a1e'); tguard(-9.3, 4.4, 7.0, 3.6);
           box(-19, -5.6, 31, 10.0, '#334155', 0.95); hl(-18, -4.8, 29, 1.8);
           rail(-16, -7.2, 22, 1.6);
-          reflexSight(-11, -7.2);
           // Caja de munición verde oliva + cinta dorada 5.56
           box(-5.5, 4.4, 15.0, 12.0, '#4d5d2b', 0.95);
           for (let by = 7.4; by <= 13.5; by += 2.6) box(-4.0, by, 12.0, 1.2, '#36431d', 0.4);
@@ -5182,7 +5436,6 @@
           box(-16.5, -4.4, 21.5, 7.8, '#334155', 0.95); hl(-15.8, -3.8, 20.0, 1.6);
           box(-7.5, -3.4, 5.2, 2.2, '#64748b', 0.6); pin(-11.5, 1.2, 0.7, '#94a3b8');
           rail(-15.0, -5.8, 31.0, 1.5);
-          reflexSight(-12.5, -5.8);
           box(5.0, -4.0, 13.5, 6.8, '#262930', 0.95);
           serrate(6.2, -2.6, 11.0, 3.8, 6, '#0f172a');
           box(18.5, -2.8, 18.5, 4.4, '#1e2024', 0.95); hl(19.2, -2.1, 17.2, 1.2);
@@ -5200,7 +5453,7 @@
           break;
         case 'vss':
           poly([[-38, -3.0], [-18, -3.8], [-17, 4.5], [-36, 7.2]], '#78350f');
-          box(-18, -4.2, 20, 7.6, '#27272a'); box(-12, -10.2, 15, 4.0, '#1f2937');
+          box(-18, -4.2, 20, 7.6, '#27272a'); rail(-13, -5.6, 15, 1.4);
           box(-2, 3.4, 6.5, 11.5, '#3f3f46');
           box(2, -3.6, 33, 5.6, '#1e293b'); hl(3, -2.8, 31, 1.6);
           break;
@@ -5233,8 +5486,8 @@
           // Silenciador cilíndrico roscado
           box(7.8, -4.8, 2.2, 3.6, '#334155', 0.7);
           box(10.0, -5.6, 19.5, 5.0, '#27292e', 0.95); hl(10.5, -4.8, 18.5, 1.3);
-          // Puente Picatinny superior + mira reflex red-dot
-          reflexSight(-13.5, -6.2);
+          // Mira de hierro trasera y frontal
+          box(-19.5, -7.6, 2.2, 1.4, '#1e293b', 0.6); box(5.5, -7.6, 2.0, 1.4, '#4ade80', 0.5);
           break;
         case 'b93r':
           grip(-14, 1.5, 6.2, 11.5, 2.6, '#1e293b');
@@ -6079,7 +6332,10 @@
         const tAimX = (!isFpsMode() && !isTouchDevice) ? mouse.worldX : null;
         const tAimY = (!isFpsMode() && !isTouchDevice) ? mouse.worldY : null;
         spawnProjectiles(sx0, sy0, player.angle, tDef, true, userProfile.id, pPitch, eyeZNow - 2, tAimX, tAimY);
-        if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: sx0, y: sy0, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, ax: tAimX !== null ? r1(tAimX) : null, ay: tAimY !== null ? r1(tAimY) : null, weaponId: 'm60' });
+        if (gameMode === 'multiplayer') {
+          sendMpMessage({ type: 'fire', x: sx0, y: sy0, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, ax: tAimX !== null ? r1(tAimX) : null, ay: tAimY !== null ? r1(tAimY) : null, weaponId: 'm60' });
+          sendMpMessage({ type: 'turret_fire', turretId: tu.id, angle: r2(player.angle), ammo: tu.ammo });
+        }
         return;
       }
       if (player.channel) player.channel = null; // Shooting cancels channeling
@@ -6496,21 +6752,37 @@
       }
     }
 
+    function mountTurret(tu) {
+      if (!tu || !player || player.downed || player.dead || player.pinnedBy) return false;
+      if (tu.userId && tu.userId !== userProfile.id) {
+        const occ = mpState.remoteStates[tu.userId];
+        showAlert(`⚠ TORRETA EN USO POR ${occ ? occ.tag : 'UN ALIADO'}`, 2.0);
+        return false;
+      }
+      player.mountedTurret = tu;
+      tu.userId = userProfile.id;
+      tu.angle = player.angle;
+      player.x = tu.x - Math.cos(player.angle) * 20;
+      player.y = tu.y - Math.sin(player.angle) * 20;
+      player.reloading = false; player.channel = null;
+      if (gameMode === 'multiplayer') sendMpMessage({ type: 'turret_mount', turretId: tu.id });
+      sfx.playPickup();
+      pushFeed(isTouchDevice ? '🔫 ¡Montaste la Torreta Pesada!' : '🔫 ¡Montaste la Torreta Pesada! [E] para bajar');
+      return true;
+    }
+    function dismountTurret(silent = false) {
+      if (!player || !player.mountedTurret) return;
+      const tu = player.mountedTurret;
+      if (tu.userId === userProfile.id) tu.userId = null;
+      player.mountedTurret = null;
+      if (gameMode === 'multiplayer') sendMpMessage({ type: 'turret_dismount', turretId: tu.id });
+      if (!silent) pushFeed('⬇ Bajaste de la torreta pesada');
+    }
+
     function interactTapE() {
       if (player.downed || player.pinnedBy) return;
-      if (player.mountedTurret) {
-        player.mountedTurret = null;
-        pushFeed('⬇ Bajaste de la torreta pesada');
-        return;
-      }
-      if (nearTurret && !nearbySwapTarget) {
-        player.mountedTurret = nearTurret;
-        player.x = nearTurret.x; player.y = nearTurret.y + 8;
-        player.reloading = false; player.channel = null;
-        sfx.playPickup();
-        pushFeed(isTouchDevice ? '🔫 ¡Montaste la Torreta Pesada!' : '🔫 ¡Montaste la Torreta Pesada! [E] para bajar');
-        return;
-      }
+      if (player.mountedTurret) { dismountTurret(false); return; }
+      if (nearTurret && !nearbySwapTarget) { mountTurret(nearTurret); return; }
       if (nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0 && !nearbySwapTarget) {
         generator.activeTimer = 16; generator.cooldown = 36;
         sess.genActivations = (sess.genActivations || 0) + 1;
@@ -6618,7 +6890,7 @@
     function pushCorpse(o) {
       const maxC = isMobilePerf ? 40 : 90;
       if (corpses.length >= maxC) corpses.shift();
-      corpses.push(Object.assign({ x: 0, y: 0, angle: 0, fallDir: 0, fall: 0, fallT: 0.32, vx: 0, vy: 0, life: 24, lost: 0, headGone: false, radius: 16, kind: 'zombie', color: '#7f1d1d', skin: '#94a3b8', ref: null }, o));
+      corpses.push(Object.assign({ x: 0, y: 0, z: 0, vz: 0, angle: 0, fallDir: 0, fall: 0, fallV: 2.2, fallT: 0.36, vx: 0, vy: 0, life: 24, lost: 0, headGone: false, radius: 16, kind: 'zombie', color: '#7f1d1d', skin: '#94a3b8', ref: null, landed: false }, o));
     }
 
     function corpseFromZombie(z) {
@@ -6627,12 +6899,15 @@
       let dx, dy;
       if (sp > 1) { dx = kx / sp; dy = ky / sp; }
       else { const a = (z.angle || 0) + Math.PI; dx = Math.cos(a); dy = Math.sin(a); }
+      const slideSpd = Math.min(220, Math.max(36, sp * 0.6));
+      const startZ = (z.zElev || 0) + (z.type === 'hunter' && z.state === 'pounce' ? 18 : 2);
+      const popVz = sp > 160 ? Math.min(185, sp * 0.45) : (sp > 70 ? 55 : 18);
       pushCorpse({
-        kind: 'zombie', x: z.x, y: z.y, radius: z.radius || 16,
+        kind: 'zombie', x: z.x, y: z.y, z: startZ, vz: popVz, radius: z.radius || 16,
         color: z.color || '#7f1d1d', skin: z.skin || '#94a3b8',
         lost: z.lost || 0, headGone: !!z.headGone, maxHp: z.maxHp, limbHp: {},
         fallDir: (dx * Math.cos(z.angle || 0) + dy * Math.sin(z.angle || 0)) >= 0 ? (z.angle || 0) : (z.angle || 0) + Math.PI,
-        vx: dx * 60, vy: dy * 60
+        vx: dx * slideSpd, vy: dy * slideSpd, fallV: 2.4 + Math.min(4.0, sp * 0.012)
       });
     }
 
@@ -6720,9 +6995,27 @@
       for (let i = corpses.length - 1; i >= 0; i--) {
         const cp = corpses[i];
         if (cp.ref && !cp.ref.dead) { corpses.splice(i, 1); continue; } // revivido: ya no es cadáver
-        if (cp.fall < 1) cp.fall = Math.min(1, cp.fall + dt / cp.fallT);
-        const sl = Math.max(0, 1 - 4.5 * dt);
-        cp.x += cp.vx * dt; cp.y += cp.vy * dt; cp.vx *= sl; cp.vy *= sl;
+        if (cp.fall < 1) {
+          cp.fallV = (cp.fallV || 2.5) + 12.5 * dt;
+          cp.fall = Math.min(1, cp.fall + cp.fallV * dt * 0.42);
+        }
+        // Gravedad vertical real + rebote amortiguado + colisión con obstáculos y bordes
+        const flZ = getWorldFloorY(cp.x, cp.y, cp.z || 0);
+        cp.vz = (cp.vz || 0) - 980 * dt;
+        cp.z = (cp.z || 0) + cp.vz * dt;
+        cp.x += cp.vx * dt; cp.y += cp.vy * dt;
+        resolveCorpseWorldCollisions(cp, Math.max(10, (cp.radius || 16) * 0.8));
+        if (cp.z <= flZ) {
+          cp.z = flZ;
+          if (!cp.landed) {
+            cp.landed = true;
+            if (cp.kind === 'zombie') spawnBlood(cp.x, cp.y, 4, '#7f1d1d');
+          }
+          if (cp.vz < -85) { cp.vz = -cp.vz * 0.24; cp.vx *= 0.65; cp.vy *= 0.65; }
+          else { cp.vz = 0; const sl = Math.exp(-8.5 * dt); cp.vx *= sl; cp.vy *= sl; }
+        } else {
+          const air = Math.exp(-1.5 * dt); cp.vx *= air; cp.vy *= air;
+        }
         cp.life -= dt;
         if (cp.life <= 0) corpses.splice(i, 1);
       }
@@ -6759,9 +7052,11 @@
       };
       c.save();
       c.globalAlpha = fadeA;
-      c.fillStyle = 'rgba(0,0,0,0.35)';
-      c.beginPath(); c.ellipse(cp.x, cp.y + 2, 20 * sc, 9 * sc, cp.fallDir, 0, TAU); c.fill();
-      c.translate(cp.x, cp.y); c.rotate(cp.fallDir);
+      const cpZ = cp.z || 0;
+      const shS = Math.max(0.45, 1 - cpZ * 0.008);
+      c.fillStyle = `rgba(0,0,0,${(0.38 * shS).toFixed(2)})`;
+      c.beginPath(); c.ellipse(cp.x, cp.y + 2, 20 * sc * shS, 9 * sc * shS, cp.fallDir, 0, TAU); c.fill();
+      c.translate(cp.x, cp.y - cpZ * 0.65); c.rotate(cp.fallDir);
       c.scale(0.45 + 0.55 * f, 1); // se estira hasta tenderse al caer
       c.lineCap = 'round';
       // Piernas
@@ -7041,10 +7336,13 @@
       // Player Movement (locked on mounted turret or permanently dead)
       let mx = 0, my = 0;
       if (player.mountedTurret) {
-        if (player.downed || player.dead || player.pinnedBy) player.mountedTurret = null;
+        if (player.downed || player.dead || player.pinnedBy) dismountTurret(true);
         else {
-          player.x = player.mountedTurret.x; player.y = player.mountedTurret.y + 8;
-          player.mountedTurret.angle = player.angle;
+          const tu = player.mountedTurret;
+          tu.userId = userProfile.id;
+          tu.angle = player.angle;
+          player.x = tu.x - Math.cos(player.angle) * 20;
+          player.y = tu.y - Math.sin(player.angle) * 20;
         }
       }
       // Suavizado del rango de visión (zoom negativo X1-X5)
@@ -7533,7 +7831,14 @@
             }
             else if (part === 'armL' || part === 'armR' || part === 'legL' || part === 'legR') corpseLimbHit(rec, b.x, b.y, b.dmg * (shotgun ? 3 : 1), part);
             else if (shotgun) shatterCorpse3D(rec, v, b.ownerId);   // escopeta al pecho o cabeza: destrucción total
-            else spawnBlood(b.x, b.y, 3, '#991b1b');     // resto de armas: solo sangre
+            else {
+              spawnBlood(b.x, b.y, 3, '#991b1b');
+              const bSp = Math.hypot(b.vx, b.vy) || 1;
+              rec.vx = (rec.vx || 0) + (b.vx / bSp) * 28;
+              rec.vz = (rec.vz || 0) + (b.vy / bSp) * 28;
+              rec.vy = Math.max(rec.vy || 0, 22);
+              rec.landed = false;
+            }
             break;
           }
           if (corpseHitDist(v, b.x, b.y) > 6 + 8 * v.sc) continue;
@@ -7639,7 +7944,9 @@
             infection: r1(player.infection || 0),
             bleedTimer: r1(player.bleedTimer || 30),
             weaponId: getActiveWeapon().id,
+            wMods: getActiveWeapon().mods || null,
             activeSlot: player.activeSlot,
+            tuId: player.mountedTurret ? (player.mountedTurret.id || 'tur_0') : null,
             muzzle: player.muzzleFlash > 0, flash: flashlightOn
           };
           const slotSig = (player.slots[1] ? `${player.slots[1].id}:${player.slots[1].mag}:${player.slots[1].reserve}` : '-') + '|' +
@@ -8279,10 +8586,11 @@
       const modCountHud = Object.keys(wStHud.mods || {}).length;
       setTextCached('wname', HUD_EL.hudWeaponName, def.name + (modCountHud ? ` [${modCountHud}🔧]` : ''));
       setTextCached('wcat', HUD_EL.hudWeaponCat, `Slot ${def.slot} · ${def.cat}` + (!def.melee && wStHud.optic.zoom > 1.35 ? ` · 🔍${wStHud.optic.zoom}x` : ''));
-      if (lastHudWeaponId !== w.id) {
-        lastHudWeaponId = w.id;
+      const hudWepSig = w.id + '|' + JSON.stringify(w.mods || {});
+      if (lastHudWeaponId !== hudWepSig) {
+        lastHudWeaponId = hudWepSig;
         hwCtx.clearRect(0, 0, hudWeaponCanvas.width, hudWeaponCanvas.height);
-        drawWeaponModel(hwCtx, w.id, 60, 30, 1.3);
+        drawWeaponModel(hwCtx, w.id, 60, 30, 1.3, w.mods);
       }
       const ammoKey = def.melee ? '∞' : `${w.mag}/${w.reserve}`;
       if (hudCache.ammo !== ammoKey) {
@@ -8421,12 +8729,14 @@
             ? (compatNow ? `<span style="color:#4ade80;">✔ Compatible con ${WEAPONS[actW.id].name}</span>` : `<span style="color:#f87171;">✖ No compatible con ${WEAPONS[actW.id].name}</span>`)
             : '';
           return `<div class="shop-item ${inBag > 0 ? 'owned' : ''}">
-            <div class="shop-item-top"><span class="shop-item-name">${a.ic} ${a.name}</span><span class="shop-item-cat">${slotLbl}</span></div>
-            <div class="shop-item-stats" style="margin:3px 0 4px;">${a.desc}</div>
+            <div class="shop-item-top"><span class="shop-item-name">${a.name}</span><span class="shop-item-cat">${slotLbl}</span></div>
+            <canvas class="att-thumb-cv" data-attid="${a.id}" width="170" height="58"></canvas>
+            <div class="shop-item-stats" style="margin:2px 0 3px;">${a.desc}</div>
             <div class="shop-item-cat" style="margin-bottom:4px;">${compatBadge}<br>Compatible: ${a.compatTxt}${inBag > 0 ? `<br><b style="color:#4ade80;">En mochila: x${inBag} (equipa en Inventario [B])</b>` : ''}</div>
             <button class="shop-buy-btn" ${coins < a.price ? 'disabled' : ''} onclick="buyShopAttachment('${a.id}')">COMPRAR ($${a.price})</button>
           </div>`;
         }).join('');
+        grid.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
       } else if (shopUI.tab === 'traits') {
         const count = (player.traits || []).length;
         grid.innerHTML = TRAITS.map(tr => {
@@ -8560,7 +8870,7 @@
       el.innerHTML = `<div class="bi-num">[${n}] ${slotLabel(n)}</div><canvas width="300" height="110"></canvas><div class="bi-w">${w ? WEAPONS[w.id].name : 'Vacío'}</div><div class="bi-ammo">${ammoStr}</div>${modHtml}`;
       el.classList.toggle('empty', !w);
       el.classList.toggle('mod-sel', isMe && invUI.modSlot === n && !!w);
-      if (w) drawWeaponModel(el.querySelector('canvas').getContext('2d'), w.id, 150, 55, 2.4);
+      if (w) drawWeaponModel(el.querySelector('canvas').getContext('2d'), w.id, 150, 55, 2.4, w.mods);
     }
     window.selectInvModSlot = function (n) {
       if (!player || !player.slots[n]) return;
@@ -8644,25 +8954,29 @@
         const att = eqId ? ATTACHMENTS[eqId] : null;
         return `<div class="inv-mod-slot ${att ? 'filled' : ''}">
           <small>${sl.label}</small>
-          <b>${att ? `${att.ic} ${att.name}` : 'Sin accesorio'}</b>
+          ${att ? `<canvas class="att-slot-cv" data-attid="${att.id}" width="130" height="42"></canvas>` : ''}
+          <b>${att ? att.name : 'Sin accesorio'}</b>
           ${att ? `<button type="button" class="inv-mod-rm" onclick="removeAttachmentFromSelectedWeapon('${sl.key}')">✕ QUITAR</button>` : '<span style="font-size:9px;color:#64748b;">Vacío</span>'}
         </div>`;
       }).join('');
+      slotsEl.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
 
       const bag = player.attachments || [];
       if (!bag.length) {
-        bagEl.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;padding:6px 2px;">No tienes accesorios en la mochila. Compra miras, silenciadores, cargadores o láseres en la <b>🛒 Tienda → 🔧 ACCESORIOS</b>.</div>';
+        bagEl.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;padding:6px 2px;">No tienes accesorios en la mochila. Compra miras (1.5x a 8x), silenciadores, cargadores o láseres en la <b>🛒 Tienda → 🔧 ACCESORIOS</b>.</div>';
       } else {
         bagEl.innerHTML = bag.map((attId, idx) => {
           const a = ATTACHMENTS[attId];
           if (!a) return '';
           const compat = isAttachmentCompatible(attId, selW.id);
           return `<div class="inv-bag-item ${compat ? 'compat' : 'incompat'}">
-            <b>${a.ic} ${a.name}</b>
+            <b>${a.name}</b>
+            <canvas class="att-slot-cv" data-attid="${a.id}" width="140" height="44"></canvas>
             <small>${a.desc}</small>
             <button type="button" class="inv-bag-btn" ${compat ? '' : 'disabled'} onclick="equipAttachmentToSelectedWeapon(${idx})">${compat ? `✔ EQUIPAR EN ${def.name.split(' ')[0].toUpperCase()}` : '✖ INCOMPATIBLE'}</button>
           </div>`;
         }).join('');
+        bagEl.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
       }
     }
     function renderInventory() {
@@ -9083,7 +9397,8 @@
         if (tu.muzzle > 0) drawTacticalMuzzleFlash(ctx, 40, 0, 1.22);
         ctx.restore();
         ctx.font = 'bold 10px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`🔫 TORRETA (${tu.ammo})`, tu.x, tu.y - 36);
+        const tuOcc = tu.userId === userProfile.id ? userProfile.tag : (tu.userId && mpState.remoteStates[tu.userId] ? mpState.remoteStates[tu.userId].tag : '');
+        ctx.fillText(tuOcc ? `🔫 TORRETA (${tu.ammo}) · ${tuOcc}` : `🔫 TORRETA (${tu.ammo})`, tu.x, tu.y - 36);
       }
 
       // Boss Telegraphed Impact Zones
@@ -11211,83 +11526,103 @@
         let eyeZ = mountZ - 2.0;
 
         if (kind === 'optic_reflex') {
-          const base = wBox(1.9, 0.52, 3.6, '#181b20'); base.position.set(0, 0.25, 0); og.add(base);
-          const lPost = wBox(0.24, 1.85, 0.55, '#1e293b'); lPost.position.set(-1.05, 1.35, 0.5); og.add(lPost);
-          const rPost = wBox(0.24, 1.85, 0.55, '#1e293b'); rPost.position.set(1.05, 1.35, 0.5); og.add(rPost);
-          const topArc = wBox(2.34, 0.24, 0.55, '#1e293b'); topArc.position.set(0, 2.28, 0.5); og.add(topArc);
-          const glass = wBox(1.86, 1.72, 0.08, '#38bdf8', { basic: true, transparent: true, opacity: 0.12 });
-          glass.position.set(0, 1.38, 0.5); og.add(glass);
-          const dot = fps3dSph(0.11, '#4ade80', { basic: true }); dot.position.set(0, 1.38, 0.52); og.add(dot);
-          const hTickL = wBox(0.32, 0.045, 0.05, '#4ade80', { basic: true }); hTickL.position.set(-0.34, 1.38, 0.52); og.add(hTickL);
-          const hTickR = wBox(0.32, 0.045, 0.05, '#4ade80', { basic: true }); hTickR.position.set(0.34, 1.38, 0.52); og.add(hTickR);
-          sightCenterY = mountY + 1.38;
-          eyeZ = mountZ - 3.6;
-        } else if (kind === 'optic_holo') {
-          const base = wBox(2.2, 0.65, 4.4, '#181b20'); base.position.set(0, 0.3, 0); og.add(base);
-          const hoodL = wBox(0.26, 2.15, 2.8, '#262b33'); hoodL.position.set(-1.18, 1.55, 0.15); og.add(hoodL);
-          const hoodR = wBox(0.26, 2.15, 2.8, '#262b33'); hoodR.position.set(1.18, 1.55, 0.15); og.add(hoodR);
-          const hoodT = wBox(2.62, 0.28, 2.8, '#262b33'); hoodT.position.set(0, 2.6, 0.15); og.add(hoodT);
-          const glass = wBox(2.1, 1.9, 0.08, '#38bdf8', { basic: true, transparent: true, opacity: 0.10 });
-          glass.position.set(0, 1.56, 0.4); og.add(glass);
-          const ring = wTorus(0.42, 0.036, '#ef4444', { basic: true }); ring.position.set(0, 1.56, 0.42); og.add(ring);
-          const dot = fps3dSph(0.08, '#fca5a5', { basic: true }); dot.position.set(0, 1.56, 0.42); og.add(dot);
-          for (const [tx, ty] of [[-0.58, 0], [0.58, 0], [0, 0.58], [0, -0.58]]) {
-            const tk = wBox(tx ? 0.16 : 0.04, ty ? 0.16 : 0.04, 0.05, '#ef4444', { basic: true });
-            tk.position.set(tx, 1.56 + ty, 0.42); og.add(tk);
+          const base = wBox(2.0, 0.56, 4.0, '#181c22', { shininess: 60 }); base.position.set(0, 0.28, 0); og.add(base);
+          for (const bz of [-1.2, 1.2]) {
+            const bolt = wCyl(0.22, 0.22, 2.25, '#64748b'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 0.3, bz); og.add(bolt);
           }
-          sightCenterY = mountY + 1.56;
+          const cradle = wBox(2.25, 0.38, 1.2, '#272e3a'); cradle.position.set(0, 0.65, 0.55); og.add(cradle);
+          const lPost = wBox(0.22, 1.95, 0.62, '#1f2630', { shininess: 68 }); lPost.position.set(-1.12, 1.55, 0.55); og.add(lPost);
+          const rPost = wBox(0.22, 1.95, 0.62, '#1f2630', { shininess: 68 }); rPost.position.set(1.12, 1.55, 0.55); og.add(rPost);
+          const topBar = wBox(2.46, 0.22, 0.62, '#1f2630', { shininess: 68 }); topBar.position.set(0, 2.52, 0.55); og.add(topBar);
+          const hoodL = wBox(0.14, 1.4, 1.4, '#334155'); hoodL.position.set(-1.24, 1.45, 0.25); og.add(hoodL);
+          const hoodR = wBox(0.14, 1.4, 1.4, '#334155'); hoodR.position.set(1.24, 1.45, 0.25); og.add(hoodR);
+          const glass = wBox(2.02, 1.72, 0.06, '#38bdf8', { basic: true, transparent: true, opacity: 0.11 });
+          glass.position.set(0, 1.58, 0.55); og.add(glass);
+          const dot = fps3dSph(0.085, '#4ade80', { basic: true }); dot.position.set(0, 1.58, 0.57); og.add(dot);
+          sightCenterY = mountY + 1.58;
+          eyeZ = mountZ - 3.8;
+        } else if (kind === 'optic_holo') {
+          const base = wBox(2.35, 0.72, 5.0, '#181b20', { shininess: 55 }); base.position.set(0, 0.36, 0.2); og.add(base);
+          const batBox = wBox(2.3, 1.15, 2.2, '#242933'); batBox.position.set(0, 1.0, 2.2); og.add(batBox);
+          const hoodL = wBox(0.26, 2.35, 3.2, '#1e242c', { shininess: 64 }); hoodL.position.set(-1.24, 1.75, 0.0); og.add(hoodL);
+          const hoodR = wBox(0.26, 2.35, 3.2, '#1e242c', { shininess: 64 }); hoodR.position.set(1.24, 1.75, 0.0); og.add(hoodR);
+          const hoodT = wBox(2.74, 0.26, 3.2, '#1e242c', { shininess: 64 }); hoodT.position.set(0, 2.9, 0.0); og.add(hoodT);
+          for (const sx of [-1.42, 1.42]) {
+            const btn = wBox(0.14, 0.52, 0.55, '#64748b'); btn.position.set(sx, 1.1, -0.8); og.add(btn);
+          }
+          const glass = wBox(2.2, 2.0, 0.06, '#38bdf8', { basic: true, transparent: true, opacity: 0.09 });
+          glass.position.set(0, 1.76, 0.3); og.add(glass);
+          const ring = wTorus(0.42, 0.028, '#ef4444', { basic: true }); ring.position.set(0, 1.76, 0.32); og.add(ring);
+          const dot = fps3dSph(0.065, '#fca5a5', { basic: true }); dot.position.set(0, 1.76, 0.32); og.add(dot);
+          sightCenterY = mountY + 1.76;
           eyeZ = mountZ - 4.0;
         } else if (kind === 'optic_acog') {
-          const mount = wBox(1.5, 0.9, 4.6, '#181b20'); mount.position.set(0, 0.45, 0); og.add(mount);
-          const body = wCyl(1.42, 1.25, 6.8, '#1f242c', { openEnded: true, side: THREE.DoubleSide, shininess: 48 });
-          body.rotation.x = Math.PI / 2; body.position.set(0, 2.05, 0.4); og.add(body);
-          const bellF = wCyl(1.68, 1.42, 2.2, '#181c22', { openEnded: true, side: THREE.DoubleSide });
-          bellF.rotation.x = Math.PI / 2; bellF.position.set(0, 2.05, 4.8); og.add(bellF);
-          const rearRing = wTorus(1.26, 0.16, '#111827'); rearRing.position.set(0, 2.05, -3.0); og.add(rearRing);
-          const frontRing = wTorus(1.66, 0.14, '#111827'); frontRing.position.set(0, 2.05, 5.85); og.add(frontRing);
-          const fiber = wCyl(0.14, 0.14, 3.6, '#ef4444', { basic: true }); fiber.rotation.x = Math.PI / 2; fiber.position.set(0, 3.55, 0.8); og.add(fiber);
-          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.22, 24), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.09, side: THREE.DoubleSide }));
-          glass.position.set(0, 2.05, 1.4); og.add(glass);
-          const retH = wBox(2.25, 0.026, 0.03, '#0f172a', { basic: true }); retH.position.set(0, 2.05, 1.45); og.add(retH);
-          const retV = wBox(0.026, 1.15, 0.03, '#0f172a', { basic: true }); retV.position.set(0, 1.48, 1.45); og.add(retV);
-          const chevL = wBox(0.32, 0.042, 0.04, '#4ade80', { basic: true }); chevL.position.set(-0.11, 1.98, 1.48); chevL.rotation.z = 0.72; og.add(chevL);
-          const chevR = wBox(0.32, 0.042, 0.04, '#4ade80', { basic: true }); chevR.position.set(0.11, 1.98, 1.48); chevR.rotation.z = -0.72; og.add(chevR);
-          for (const dy of [-0.26, -0.52, -0.78]) {
-            const st = wBox(0.28, 0.028, 0.03, '#4ade80', { basic: true }); st.position.set(0, 2.05 + dy, 1.47); og.add(st);
+          const mount = wBox(1.65, 0.95, 5.2, '#181b20'); mount.position.set(0, 0.48, 0.2); og.add(mount);
+          for (const mz of [-1.4, 1.6]) {
+            const nut = wCyl(0.32, 0.32, 2.1, '#64748b'); nut.rotation.z = Math.PI / 2; nut.position.set(0, 0.5, mz); og.add(nut);
           }
-          sightCenterY = mountY + 2.05;
+          const body = wCyl(1.42, 1.24, 7.0, '#1e242d', { openEnded: true, side: THREE.DoubleSide, shininess: 56 });
+          body.rotation.x = Math.PI / 2; body.position.set(0, 2.12, 0.5); og.add(body);
+          const bellF = wCyl(1.74, 1.42, 2.6, '#181c24', { openEnded: true, side: THREE.DoubleSide, shininess: 64 });
+          bellF.rotation.x = Math.PI / 2; bellF.position.set(0, 2.12, 5.2); og.add(bellF);
+          const rearRing = wTorus(1.26, 0.16, '#111827'); rearRing.position.set(0, 2.12, -3.0); og.add(rearRing);
+          const frontRing = wTorus(1.74, 0.15, '#111827'); frontRing.position.set(0, 2.12, 6.45); og.add(frontRing);
+          const fiber = wCyl(0.14, 0.14, 4.2, '#ef4444', { basic: true }); fiber.rotation.x = Math.PI / 2; fiber.position.set(0, 3.68, 1.0); og.add(fiber);
+          for (const fz of [-0.9, 2.9]) { const fc = wBox(0.45, 0.42, 0.35, '#334155'); fc.position.set(0, 3.55, fz); og.add(fc); }
+          const capT = wCyl(0.38, 0.38, 0.75, '#475569'); capT.position.set(0, 3.62, -1.6); og.add(capT);
+          const capS = wCyl(0.36, 0.36, 0.7, '#475569'); capS.rotation.z = Math.PI / 2; capS.position.set(1.52, 2.12, -1.4); og.add(capS);
+          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.22, 28), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.08, side: THREE.DoubleSide }));
+          glass.position.set(0, 2.12, 1.5); og.add(glass);
+          sightCenterY = mountY + 2.12;
           eyeZ = mountZ - 3.3;
-        } else if (kind === 'optic_sniper' || kind === 'sniper_native') {
-          const is8x = kind === 'optic_sniper';
-          for (const rz of [-2.4, 2.6]) {
-            const leg = wBox(0.9, 1.35, 0.9, '#334155'); leg.position.set(0, 0.65, rz); og.add(leg);
-            const clamp = wTorus(1.18, 0.16, '#334155'); clamp.position.set(0, 2.15, rz); og.add(clamp);
+        } else if (kind === 'optic_6x') {
+          const railBase = wBox(1.75, 0.55, 7.8, '#141820'); railBase.position.set(0, 0.28, 0.5); og.add(railBase);
+          for (const rz of [-2.3, 3.1]) {
+            const leg = wBox(1.05, 1.45, 1.15, '#2b3442', { shininess: 65 }); leg.position.set(0, 0.85, rz); og.add(leg);
+            const clamp = wTorus(1.26, 0.19, '#334155', { shininess: 72 }); clamp.position.set(0, 2.22, rz); og.add(clamp);
+            const screw = wCyl(0.14, 0.14, 2.7, '#94a3b8'); screw.rotation.z = Math.PI / 2; screw.position.set(0, 2.22, rz); og.add(screw);
           }
-          const mainTube = wCyl(1.18, 1.18, 9.2, '#111827', { openEnded: true, side: THREE.DoubleSide, shininess: 62 });
-          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.15, 0.6); og.add(mainTube);
-          const eyeBell = wCyl(1.48, 1.18, 2.6, '#181c24', { openEnded: true, side: THREE.DoubleSide });
-          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.15, -5.2); og.add(eyeBell);
-          const frontBell = wCyl(is8x ? 1.95 : 1.72, 1.18, 3.6, '#181c24', { openEnded: true, side: THREE.DoubleSide });
-          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.15, 7.0); og.add(frontBell);
-          const rearRing = wTorus(1.48, 0.18, '#0f172a'); rearRing.position.set(0, 2.15, -6.5); og.add(rearRing);
-          const frontRing = wTorus(is8x ? 1.95 : 1.72, 0.16, '#0f172a'); frontRing.position.set(0, 2.15, 8.75); og.add(frontRing);
-          const turTop = wCyl(0.45, 0.45, 1.1, '#334155'); turTop.position.set(0, 3.55, 0.5); og.add(turTop);
-          const turSide = wCyl(0.42, 0.42, 1.0, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.45, 2.15, 0.5); og.add(turSide);
-          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.16, 28), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide }));
-          glass.position.set(0, 2.15, 2.0); og.add(glass);
-          const retCol = is8x ? '#ef4444' : '#38bdf8';
-          const barH = wBox(2.3, 0.02, 0.02, '#020617', { basic: true }); barH.position.set(0, 2.15, 2.05); og.add(barH);
-          const barV = wBox(0.02, 2.3, 0.02, '#020617', { basic: true }); barV.position.set(0, 2.15, 2.05); og.add(barV);
-          const thickL = wBox(0.62, 0.055, 0.02, '#020617', { basic: true }); thickL.position.set(-0.92, 2.15, 2.05); og.add(thickL);
-          const thickR = wBox(0.62, 0.055, 0.02, '#020617', { basic: true }); thickR.position.set(0.92, 2.15, 2.05); og.add(thickR);
-          const thickB = wBox(0.055, 0.62, 0.02, '#020617', { basic: true }); thickB.position.set(0, 1.23, 2.05); og.add(thickB);
-          for (const d of [-0.45, -0.22, 0.22, 0.45]) {
-            const mh = fps3dSph(0.032, retCol, { basic: true }); mh.position.set(d, 2.15, 2.08); og.add(mh);
-            const mv = fps3dSph(0.032, retCol, { basic: true }); mv.position.set(0, 2.15 + d, 2.08); og.add(mv);
-          }
-          const cDot = fps3dSph(0.048, retCol, { basic: true }); cDot.position.set(0, 2.15, 2.1); og.add(cDot);
-          sightCenterY = mountY + 2.15;
+          const mainTube = wCyl(1.24, 1.24, 9.6, '#181e27', { openEnded: true, side: THREE.DoubleSide, shininess: 68 });
+          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.22, 0.8); og.add(mainTube);
+          const eyeBell = wCyl(1.52, 1.24, 2.8, '#202734', { openEnded: true, side: THREE.DoubleSide });
+          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.22, -5.2); og.add(eyeBell);
+          const frontBell = wCyl(1.72, 1.24, 3.0, '#202734', { openEnded: true, side: THREE.DoubleSide });
+          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.22, 7.0); og.add(frontBell);
+          const rearRing = wTorus(1.52, 0.17, '#0f172a'); rearRing.position.set(0, 2.22, -6.55); og.add(rearRing);
+          const frontRing = wTorus(1.72, 0.15, '#0f172a'); frontRing.position.set(0, 2.22, 8.45); og.add(frontRing);
+          const lever = wBox(0.24, 0.95, 0.34, '#fbbf24', { shininess: 82 }); lever.position.set(-1.1, 3.32, -3.8); lever.rotation.z = 0.55; og.add(lever);
+          const turTop = wCyl(0.48, 0.52, 1.15, '#334155', { shininess: 74 }); turTop.position.set(0, 3.68, 0.6); og.add(turTop);
+          const turCap = wCyl(0.5, 0.5, 0.2, '#fbbf24'); turCap.position.set(0, 4.26, 0.6); og.add(turCap);
+          const turSide = wCyl(0.44, 0.44, 1.0, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.52, 2.22, 0.6); og.add(turSide);
+          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.20, 28), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.07, side: THREE.DoubleSide }));
+          glass.position.set(0, 2.22, 2.0); og.add(glass);
+          sightCenterY = mountY + 2.22;
           eyeZ = mountZ - 6.6;
+        } else if (kind === 'optic_8x' || kind === 'optic_sniper') {
+          const railBase = wBox(1.85, 0.6, 9.2, '#111827'); railBase.position.set(0, 0.3, 0.8); og.add(railBase);
+          for (const rz of [-2.8, 3.4]) {
+            const leg = wBox(1.1, 1.5, 1.3, '#334155', { shininess: 70 }); leg.position.set(0, 0.9, rz); og.add(leg);
+            const clamp = wTorus(1.28, 0.21, '#334155', { shininess: 76 }); clamp.position.set(0, 2.28, rz); og.add(clamp);
+            const bolt = wCyl(0.16, 0.16, 2.8, '#cbd5e1'); bolt.rotation.z = Math.PI / 2; bolt.position.set(0, 2.28, rz); og.add(bolt);
+          }
+          const mainTube = wCyl(1.24, 1.24, 10.6, '#111827', { openEnded: true, side: THREE.DoubleSide, shininess: 72 });
+          mainTube.rotation.x = Math.PI / 2; mainTube.position.set(0, 2.28, 0.8); og.add(mainTube);
+          const eyeBell = wCyl(1.58, 1.24, 3.0, '#181e28', { openEnded: true, side: THREE.DoubleSide });
+          eyeBell.rotation.x = Math.PI / 2; eyeBell.position.set(0, 2.28, -5.8); og.add(eyeBell);
+          const frontBell = wCyl(2.08, 1.24, 4.4, '#181e28', { openEnded: true, side: THREE.DoubleSide });
+          frontBell.rotation.x = Math.PI / 2; frontBell.position.set(0, 2.28, 8.1); og.add(frontBell);
+          const sunshade = wCyl(2.08, 2.08, 2.6, '#141923', { openEnded: true, side: THREE.DoubleSide });
+          sunshade.rotation.x = Math.PI / 2; sunshade.position.set(0, 2.28, 11.5); og.add(sunshade);
+          const rearRing = wTorus(1.58, 0.19, '#0f172a'); rearRing.position.set(0, 2.28, -7.25); og.add(rearRing);
+          const frontRing = wTorus(2.08, 0.16, '#0f172a'); frontRing.position.set(0, 2.28, 12.75); og.add(frontRing);
+          const turTop = wCyl(0.52, 0.56, 1.35, '#334155', { shininess: 78 }); turTop.position.set(0, 3.82, 0.5); og.add(turTop);
+          const turRing = wCyl(0.58, 0.58, 0.22, '#ef4444'); turRing.position.set(0, 4.35, 0.5); og.add(turRing);
+          const turSide = wCyl(0.48, 0.48, 1.1, '#334155'); turSide.rotation.z = Math.PI / 2; turSide.position.set(1.58, 2.28, 0.5); og.add(turSide);
+          const parWheel = wCyl(0.72, 0.72, 0.45, '#1f2937'); parWheel.rotation.z = Math.PI / 2; parWheel.position.set(-1.55, 2.28, 0.5); og.add(parWheel);
+          const glass = new THREE.Mesh(new THREE.CircleGeometry(1.22, 32), charMat('#38bdf8', { basic: true, transparent: true, opacity: 0.06, side: THREE.DoubleSide }));
+          glass.position.set(0, 2.28, 2.2); og.add(glass);
+          sightCenterY = mountY + 2.28;
+          eyeZ = mountZ - 7.3;
         }
         g.add(og);
         g.userData.sightY = sightCenterY;
@@ -11484,13 +11819,17 @@
       addPart(wBox(2.38, 2.8, barL * 0.64, hgCol, { shininess: isWood ? 22 : 30 }), 0, 0.3, hgZ);
 
       if (hasVertGrip) {
-        addPart(wBox(1.25, 4.2, 1.4, '#181b20', { shininess: 22 }), 0, -2.6, hgZ + 0.5);
-        addPart(wBox(1.5, 0.65, 1.9, '#334155'), 0, -0.9, hgZ + 0.5);
+        addPart(wBox(1.75, 0.72, 2.4, '#334155', { shininess: 65 }), 0, -1.0, hgZ + 0.5);
+        addPart(wCyl(0.68, 0.76, 4.4, '#1a1e26', { shininess: 28 }), 0, -3.2, hgZ + 0.5);
+        for (let gy = -2.0; gy >= -4.4; gy -= 0.8) addPart(wCyl(0.80, 0.80, 0.26, '#334155'), 0, gy, hgZ + 0.5);
+        addPart(wCyl(0.82, 0.78, 0.55, '#475569'), 0, -5.35, hgZ + 0.5);
       }
       if (hasLaser) {
-        addPart(wBox(1.05, 1.1, 3.8, '#111827'), 1.65, 0.55, hgZ + 0.6);
-        addPart(wBox(0.32, 0.32, 0.25, '#4ade80', { basic: true }), 1.65, 0.55, hgZ + 2.55);
-        if (isViewmodel) addPart(wBox(0.11, 0.11, 115, '#4ade80', { basic: true, transparent: true, opacity: 0.42 }), 1.65, 0.55, hgZ + 60);
+        addPart(wBox(1.25, 1.15, 4.4, '#202630', { shininess: 54 }), 1.72, 0.65, hgZ + 0.6);
+        addPart(wCyl(0.35, 0.35, 0.35, '#475569'), 1.72, 1.32, hgZ + 0.2);
+        addPart(wBox(0.45, 0.45, 0.45, '#111827'), 1.72, 0.65, hgZ + 2.85);
+        addPart(fps3dSph(0.24, '#4ade80', { basic: true }), 1.72, 0.65, hgZ + 3.02);
+        if (isViewmodel) addPart(wBox(0.09, 0.09, 130, '#4ade80', { basic: true, transparent: true, opacity: 0.44 }), 1.72, 0.65, hgZ + 68);
       } else if (!isWood && !isShotgun && weaponId !== 'm79') {
         addPart(wBox(0.85, 0.95, 3.0, '#111827'), 1.52, 0.55, hgZ + 0.5);
       }
@@ -11521,10 +11860,18 @@
       } else if (weaponId === 'aa12') {
         const drum = wCyl(hasExtMag ? 3.8 : 3.1, hasExtMag ? 3.8 : 3.1, 2.9, '#18181b'); drum.rotation.x = Math.PI / 2; addPart(drum, 0, -3.2, 2.5);
       } else if (!isShotgun && weaponId !== 'm79' && weaponId !== 'p90') {
-        const magCol = weaponId === 'aks74u' ? '#c2410c' : (isTan ? '#854d0e' : '#18181b');
-        const magH = (isSMG ? 6.4 : 5.6) * (hasExtMag ? 1.42 : 1.0);
-        addPart(wBox(1.55, magH, 2.35, magCol, { shininess: 26 }), 0, -1.0 - magH * 0.44, 3.2, 0.24, 0, 0);
-        if (hasQuickMag) addPart(wBox(1.78, 0.9, 2.6, '#38bdf8', { shininess: 40 }), 0, -1.0 - magH * 0.88, 3.8, 0.24, 0, 0);
+        const magCol = weaponId === 'aks74u' ? '#c2410c' : (isTan ? '#854d0e' : '#1a1e26');
+        const magH = (isSMG ? 6.4 : 5.6) * (hasExtMag ? 1.45 : 1.0);
+        addPart(wBox(1.62, magH, 2.45, magCol, { shininess: 34 }), 0, -1.0 - magH * 0.44, 3.2, 0.24, 0, 0);
+        if (hasExtMag) {
+          addPart(wBox(1.74, magH * 0.55, 0.85, '#eab308', { shininess: 85 }), 0, -1.0 - magH * 0.48, 3.35, 0.24, 0, 0);
+          addPart(wBox(1.88, 0.72, 2.75, '#475569', { shininess: 68 }), 0, -1.0 - magH * 0.92, 4.15, 0.24, 0, 0);
+        }
+        if (hasQuickMag) {
+          addPart(wBox(1.86, 1.1, 2.7, '#0284c7', { shininess: 52 }), 0, -1.0 - magH * 0.86, 3.85, 0.24, 0, 0);
+          const pullLoop = wTorus(0.75, 0.16, '#38bdf8'); pullLoop.rotation.y = Math.PI / 2;
+          addPart(pullLoop, 0, -1.0 - magH * 0.98, 4.1);
+        }
       }
 
       if (opticInfo.kind !== 'iron') {
@@ -11538,14 +11885,22 @@
 
       let muzZ = recL * 0.5 + barL + 0.6;
       if (mCfg.muzzle === 'muzzle_silencer' && !isEnergy && weaponId !== 'm79') {
-        const silEx = wCyl(1.18, 1.18, 7.6, '#15181e', { shininess: 35 });
-        silEx.rotation.x = Math.PI / 2; silEx.position.set(0, 0.9, muzZ + 3.2); g.add(silEx);
-        muzZ += 7.2;
+        const collar = wCyl(1.02, 0.95, 1.2, '#475569', { shininess: 75 });
+        collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.9, muzZ - 0.1); g.add(collar);
+        const silEx = wCyl(1.22, 1.22, 8.2, '#181c24', { shininess: 46 });
+        silEx.rotation.x = Math.PI / 2; silEx.position.set(0, 0.9, muzZ + 4.0); g.add(silEx);
+        for (let sr = 1.2; sr <= 7.0; sr += 1.45) {
+          const ring = wTorus(1.24, 0.08, '#334155'); ring.position.set(0, 0.9, muzZ + sr); g.add(ring);
+        }
+        const tipCap = wCyl(0.85, 1.18, 0.55, '#334155'); tipCap.rotation.x = Math.PI / 2; tipCap.position.set(0, 0.9, muzZ + 8.25); g.add(tipCap);
+        muzZ += 8.2;
       } else if (hasComp && !isEnergy && weaponId !== 'm79') {
-        addPart(wBox(2.2, 2.1, 3.6, '#272b33', { shininess: 72 }), 0, 0.9, muzZ + 1.2);
-        addPart(wBox(2.32, 0.6, 0.5, '#090d12'), 0, 0.9, muzZ + 0.6);
-        addPart(wBox(2.32, 0.6, 0.5, '#090d12'), 0, 0.9, muzZ + 1.8);
-        muzZ += 3.0;
+        addPart(wBox(2.35, 2.2, 4.4, '#272e3a', { shininess: 78 }), 0, 0.9, muzZ + 1.8);
+        for (const pz of [0.6, 1.8, 3.0]) {
+          addPart(wBox(2.48, 0.85, 0.58, '#070a10'), 0, 0.9, muzZ + pz);
+          addPart(wBox(0.85, 2.32, 0.55, '#070a10'), 0, 0.9, muzZ + pz);
+        }
+        muzZ += 3.8;
       } else if (!isEnergy && weaponId !== 'm79') {
         const mzR = isSilenced ? 1.12 : (isShotgun ? 1.04 : 0.88);
         const muzzleBrake = wCyl(mzR, mzR * 0.92, 2.1, '#181b20', { shininess: 64 });
@@ -11785,6 +12140,7 @@
       // Tiras de ropa rasgada colgando de la cintura (señal visual inmediata de zombi)
       for (const [rx, rz, rl, rot] of [[-3.4, 3.1, 4.8, 0.14], [0.8, 3.4, 6.0, -0.09], [3.7, 2.9, 4.2, -0.18], [-1.5, -3.2, 5.2, 0.1]]) {
         const rag = mkBox(2.2 * bw * s, rl * bh * s, 0.55 * s, clothDarkMat);
+        rag.userData.ignoreFloorBounds = true;
         rag.position.set(rx * bw * s, (0.6 - rl * 0.42) * bh * s, rz * bd * s);
         rag.rotation.z = rot;
         upperG.add(rag);
@@ -11927,7 +12283,9 @@
           const shRim = mkBox(16.2 * s, 25.6 * s, 1.1 * s, zMat('#0f172a')); shRim.position.z = -0.8 * s; shieldG.add(shRim);
           const shSlit = mkBox(9.6 * s, 2.8 * s, 2.5 * s, zMat('#ef4444', { basic: true })); shSlit.position.set(0, 6.0 * s, 0.3 * s); shieldG.add(shSlit);
           const shStripe = mkBox(15.6 * s, 2.4 * s, 2.4 * s, trimMat); shStripe.position.set(0, -7.2 * s, 0.2 * s); shieldG.add(shStripe);
+          shieldG.userData.ignoreFloorBounds = true;
           armL.elbow.add(shieldG);
+          mutParts.shield = shieldG;
         }
       } else if (zType === 'freezer') {
         // Cristales de hielo dentados brotando de hombros, espalda y antebrazos
@@ -11939,7 +12297,7 @@
         ]) {
           const cr = mkCone(1.85 * s, ch * s, iceMat);
           cr.position.set(cx * bw * s, cy * bh * s, cz * bd * s);
-          cr.rotation.set(rx, 0, rz); upperG.add(cr);
+          cr.rotation.set(rx, 0, rz); cr.userData.ignoreFloorBounds = true; upperG.add(cr);
         }
         const iceArm = mkCone(1.3 * s, 6.2 * s, iceMat);
         iceArm.position.set(1.2 * s, -3.5 * s, 0.6 * s); iceArm.rotation.z = -0.7; armR.elbow.add(iceArm);
@@ -11996,7 +12354,9 @@
         staffG.rotation.x = Math.PI * 0.42;
         const rod = mkCyl(0.75 * s, 0.85 * s, 34.0 * s, zMat('#1e1038')); rod.position.y = 4.0 * s; staffG.add(rod);
         const orb = mkSph(2.9 * s, zMat('#e879f9', { basic: true })); orb.position.y = 22.0 * s; staffG.add(orb);
+        staffG.userData.ignoreFloorBounds = true;
         armR.elbow.add(staffG);
+        mutParts.staff = staffG;
         mutParts.orb = orb;
       } else if (zType === 'leech') {
         // Tentáculos carnosos brotando de los hombros y espalda + saco de sangre dorsal
@@ -12010,6 +12370,7 @@
           const t1 = mkCyl(0.95 * s, 0.55 * s, 9.0 * s, tendMat); t1.position.y = 4.2 * s; tg.add(t1);
           const t2 = mkCone(0.65 * s, 5.5 * s, zMat('#fda4af')); t2.position.set(0, 10.6 * s, 1.4 * s); t2.rotation.x = 0.45; tg.add(t2);
           tg.rotation.set(-0.35, 0, rz);
+          tg.userData.ignoreFloorBounds = true;
           upperG.add(tg); tendrils.push(tg);
         }
         mutParts.tendrils = tendrils;
@@ -12023,7 +12384,7 @@
           const tip = mkSph(1.35 * s, arcMat); tip.position.set((sx + Math.sign(sx) * 0.9) * bw * s, 21.8 * bh * s, -1.2 * bd * s); upperG.add(tip);
         }
         const ring = new THREE.Mesh(new THREE.TorusGeometry(8.6 * bw * s, 0.65 * s, 8, 22), arcMat);
-        ring.position.set(0, 10.5 * bh * s, 0); ring.rotation.x = Math.PI * 0.40; upperG.add(ring);
+        ring.position.set(0, 10.5 * bh * s, 0); ring.rotation.x = Math.PI * 0.40; ring.userData.ignoreFloorBounds = true; upperG.add(ring);
         mutParts.ring = ring;
       } else if (zType === 'phantom') {
         const core = mkSph(2.6 * s, zMat('#c084fc', { basic: true }));
@@ -13248,6 +13609,65 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
     }
 
+    // Altura real del suelo/superficie en (x, z) teniendo en cuenta la torre de vigilancia y rampa
+    function getWorldFloorY(x, z, curY = 0) {
+      if (!watchtower) return 0;
+      const wt = watchtower;
+      const dr = wt.deckRect, rr = wt.rampRect;
+      if (x >= rr.x - 2 && x <= rr.x + rr.w + 2 && z >= rr.y - 4 && z <= rr.y + rr.h + 4) {
+        const t = Math.max(0, Math.min(1, 1 - (z - rr.y) / rr.h));
+        const rY = t * wt.deckZ;
+        if (curY >= rY - 14) return rY;
+      }
+      if (x >= dr.x && x <= dr.x + dr.w && z >= dr.y && z <= dr.y + dr.h) {
+        if (curY >= wt.deckZ - 16) return wt.deckZ;
+      }
+      return 0;
+    }
+
+    // Colisión simple de cadáveres/escombros contra paredes del mapa y obstáculos sólidos
+    function resolveCorpseWorldCollisions(rObj, rad = 14) {
+      const p = rObj.pivot ? rObj.pivot.position : rObj;
+      let px = p.x, pz = rObj.pivot ? p.z : p.y;
+      const py = rObj.pivot ? p.y : (rObj.z || 0);
+      const minX = WALL_T + rad, maxX = WORLD_W - WALL_T - rad;
+      const minZ = WALL_T + rad, maxZ = WORLD_H - WALL_T - rad;
+      if (px < minX) { px = minX; rObj.vx = Math.abs(rObj.vx || 0) * 0.25; }
+      else if (px > maxX) { px = maxX; rObj.vx = -Math.abs(rObj.vx || 0) * 0.25; }
+      if (pz < minZ) { pz = minZ; if (rObj.pivot) rObj.vz = Math.abs(rObj.vz || 0) * 0.25; else rObj.vy = Math.abs(rObj.vy || 0) * 0.25; }
+      else if (pz > maxZ) { pz = maxZ; if (rObj.pivot) rObj.vz = -Math.abs(rObj.vz || 0) * 0.25; else rObj.vy = -Math.abs(rObj.vy || 0) * 0.25; }
+
+      for (let i = 0; i < obstacles.length; i++) {
+        const ob = obstacles[i];
+        if (py > (ob.zH || 40) + 4) continue;
+        const solids = obSolids(ob);
+        for (let j = 0; j < solids.length; j++) {
+          const s = solids[j];
+          const cx = Math.max(s.x, Math.min(px, s.x + s.w));
+          const cz = Math.max(s.y, Math.min(pz, s.y + s.h));
+          const dx = px - cx, dz = pz - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < rad * rad) {
+            if (d2 > 1e-6) {
+              const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+              px += nx * (rad - d); pz += nz * (rad - d);
+              const vx = rObj.vx || 0, vz = rObj.pivot ? (rObj.vz || 0) : (rObj.vy || 0);
+              const vn = vx * nx + vz * nz;
+              if (vn < 0) {
+                rObj.vx = (vx - 1.35 * vn * nx) * 0.65;
+                if (rObj.pivot) rObj.vz = (vz - 1.35 * vn * nz) * 0.65;
+                else rObj.vy = (vz - 1.35 * vn * nz) * 0.65;
+              }
+            } else {
+              px += rad;
+            }
+          }
+        }
+      }
+      if (rObj.pivot) { p.x = px; p.z = pz; }
+      else { rObj.x = px; rObj.y = pz; }
+    }
+
     function spawnLimbDebris3D(pos, kind, skin, kbX, kbY) {
       fps3dEnsureGeo();
       const isLeg = kind.indexOf('leg') === 0;
@@ -13259,93 +13679,283 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const a = Math.random() * 6.28;
       fps3d.debris3d.push({
         m, vx: (kbX / sp) * 120 + Math.cos(a) * 60, vz: (kbY / sp) * 120 + Math.sin(a) * 60,
-        vy: 160 + Math.random() * 120,
+        vy: 170 + Math.random() * 120,
         spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14),
         life: 8
       });
     }
 
-    // Convierte un zombi/superviviente en cadáver 3D que se desploma en la dirección del golpe
+    function captureCorpsePose(ud) {
+      const r3 = g => g ? [g.rotation.x, g.rotation.y, g.rotation.z] : [0, 0, 0];
+      return {
+        bodyY: ud.bodyG ? ud.bodyG.position.y : 0,
+        body: r3(ud.bodyG),
+        upper: r3(ud.upperG),
+        head: r3(ud.headG),
+        armL: r3(ud.armL), elbowL: r3(ud.elbowL),
+        armR: r3(ud.armR), elbowR: r3(ud.elbowR),
+        legL: r3(ud.legL), kneeL: r3(ud.kneeL),
+        legR: r3(ud.legR), kneeR: r3(ud.kneeR)
+      };
+    }
+
+    function buildDeadRagdollPose(sign) {
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      // Pose totalmente relajada sobre el plano del suelo (brazos y piernas caen planos a los lados, sin quedar rígidos apuntando hacia abajo)
+      return {
+        bodyY: 0,
+        body: [0, 0, rnd(-0.10, 0.10)],
+        upper: [0.02 * sign, rnd(-0.14, 0.14), rnd(-0.10, 0.10)],
+        head: [-0.06 * sign, rnd(-0.65, 0.65), rnd(-0.42, 0.42)],
+        armL: [rnd(-0.08, 0.08), rnd(-0.10, 0.10), -rnd(0.45, 1.55)],
+        elbowL: [-0.05, 0, -rnd(0.15, 0.55)],
+        armR: [rnd(-0.08, 0.08), rnd(-0.10, 0.10), rnd(0.45, 1.55)],
+        elbowR: [-0.05, 0, rnd(0.15, 0.55)],
+        legL: [0.03 * sign, 0, -rnd(0.10, 0.30)],
+        kneeL: [rnd(0.04, 0.16), 0, 0],
+        legR: [-0.02 * sign, 0, rnd(0.10, 0.30)],
+        kneeR: [rnd(0.04, 0.16), 0, 0]
+      };
+    }
+
+    function applyCorpsePoseLerp(ud, a, b, t) {
+      const L = (x, y) => x + (y - x) * t;
+      const setR = (g, pa, pb) => { if (g) g.rotation.set(L(pa[0], pb[0]), L(pa[1], pb[1]), L(pa[2], pb[2])); };
+      if (ud.bodyG) ud.bodyG.position.y = L(a.bodyY, b.bodyY);
+      setR(ud.bodyG, a.body, b.body);
+      setR(ud.upperG, a.upper, b.upper);
+      setR(ud.headG, a.head, b.head);
+      setR(ud.armL, a.armL, b.armL); setR(ud.elbowL, a.elbowL, b.elbowL);
+      setR(ud.armR, a.armR, b.armR); setR(ud.elbowR, a.elbowR, b.elbowR);
+      setR(ud.legL, a.legL, b.legL); setR(ud.kneeL, a.kneeL, b.kneeL);
+      setR(ud.legR, a.legR, b.legR); setR(ud.kneeR, a.kneeR, b.kneeR);
+    }
+
+    // Convierte un zombi/jefe/superviviente en cadáver 3D con físicas reales de gravedad, volcado, rebote y apoyo exacto en el suelo
     function toCorpse3D(mesh, dirX, dirZ, ref) {
       const dyn = fps3d.dynGroup;
       const ud = mesh.userData || {};
-      const px = mesh.position.x, pz = mesh.position.z;
+      const px = mesh.position.x, py = mesh.position.y || 0, pz = mesh.position.z;
       dyn.remove(mesh);
-      let dx = dirX, dz = dirZ;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.5) { const a = Math.random() * 6.28; dx = Math.cos(a); dz = Math.sin(a); }
-      else { dx /= len; dz /= len; }
+
+      // Restaurar materiales normales si murió en medio de un flash blanco de impacto
+      if (ud.baseMats) {
+        for (const bm of ud.baseMats) bm.mesh.material = bm.mat;
+        ud._wasFlash = false;
+      }
+      // Ocultar auras/efectos flotantes al morir y aplanar equipamiento suelto
+      if (ud.mutParts) {
+        if (ud.mutParts.ring) ud.mutParts.ring.visible = false;
+        if (ud.mutParts.orb) ud.mutParts.orb.visible = false;
+        if (ud.mutParts.led) ud.mutParts.led.visible = false;
+        if (ud.mutParts.shield) ud.mutParts.shield.visible = false;
+        if (ud.mutParts.staff) ud.mutParts.staff.visible = false;
+        if (ud.mutParts.tendrils) {
+          for (const tg of ud.mutParts.tendrils) tg.rotation.x = 0.05;
+        }
+      }
+
+      const kbMag = Math.hypot(dirX || 0, dirZ || 0);
+      let dx = dirX || 0, dz = dirZ || 0;
+      if (kbMag < 0.5) {
+        const fa0 = ud.facing || 0;
+        dx = -Math.cos(fa0); dz = -Math.sin(fa0);
+      } else {
+        dx /= kbMag; dz /= kbMag;
+      }
+
       const fa = ud.facing || 0, Fx = Math.cos(fa), Fz = Math.sin(fa);
-      const sign = (dx * Fx + dz * Fz) >= 0 ? 1 : -1; // +1 = cae de cara, -1 = de espaldas
+      // +1 = cae hacia adelante (boca abajo), -1 = cae hacia atrás (boca arriba)
+      const sign = (dx * Fx + dz * Fz) >= 0 ? 1 : -1;
+      const sc = ud.s || 1;
+      const lift = 3.5 * sc;
+      const startPose = captureCorpsePose(ud);
+      const endPose = buildDeadRagdollPose(sign);
+      const floor0 = getWorldFloorY(px, pz, py);
+
+      // Si el zombi ya estaba en el aire (ej. cazador saltando), trasladamos su altura visual al pivot para que caiga por gravedad real
+      const extraBodyY = Math.max(0, startPose.bodyY || 0);
+      startPose.bodyY -= extraBodyY;
+      const startY = Math.max(floor0, py + extraBodyY);
+
       const pivot = new THREE.Group();
       pivot.rotation.y = Math.atan2(Fx, Fz);
-      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0);
+      mesh.position.set(0, 0, 0);
+      mesh.rotation.set(0, 0, 0);
       pivot.add(mesh);
-      const lift = 3.5 * (ud.s || 1);
-      pivot.position.set(px, 0, pz);
+      pivot.position.set(px, startY, pz);
       dyn.add(pivot);
-      // Coloca el cadáver directamente tumbado y ajusta su altura usando
-      // los vértices reales del modelo para que repose sobre el suelo.
-      mesh.rotation.x = sign * (Math.PI * 0.5);
       pivot.updateMatrixWorld(true);
-      const groundOffset = corpseMinY(pivot);
-      pivot.position.y -= groundOffset;
-      pivot.updateMatrixWorld(true);
-      fps3d.corpses3d.push({ pivot, mesh, ref: ref || null, kind: ref ? 'human' : 'zombie', lost: ud.lost || 0, maxHp: ud.maxHp || 30, limbHp: {}, t: 0, fallT: 0.38, life: 24, lift, sign, vx: dx * 12, vz: dz * 12, ang: Math.PI * 0.5, angV: 0, vy: 0, landed: true, settleLost: ud.lost || 0 });
+
+      // Sombra de contacto realista que sigue al cuerpo proyectada siempre sobre el suelo
+      fps3dEnsureGeo();
+      if (!fps3d.geo.cShadow) fps3d.geo.cShadow = new THREE.CircleGeometry(1, 16);
+      const shMat = new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.42, depthWrite: false });
+      const shadow = new THREE.Mesh(fps3d.geo.cShadow, shMat);
+      shadow.rotation.x = -Math.PI * 0.5;
+      shadow.position.set(px, floor0 + 0.14, pz);
+      shadow.scale.set(14 * sc, 18 * sc, 1);
+      dyn.add(shadow);
+
+      // Impulso físico proporcional al golpe (escopeta/explosivo/francotirador impulsan más fuerte)
+      const isBossCorpse = sc > 1.75;
+      const slideSpd = isBossCorpse ? Math.min(95, Math.max(18, kbMag * 0.25)) : Math.min(250, Math.max(24, kbMag * 0.55));
+      const popVy = isBossCorpse ? 24 : (kbMag > 160 ? Math.min(180, kbMag * 0.42) : (kbMag > 70 ? 48 : 16));
+      const initAngV = isBossCorpse ? 1.85 : (2.6 + Math.min(4.8, kbMag * 0.014));
+
+      // Si era crawler sin piernas, ya está casi horizontal
+      const wasCrawling = ((ud.lost || 0) & 12) === 12;
+      const startAng = wasCrawling ? Math.PI * 0.34 : 0.06;
+
+      fps3d.corpses3d.push({
+        pivot, mesh, shadow, ref: ref || null,
+        kind: ref ? 'human' : 'zombie',
+        lost: ud.lost || 0, maxHp: ud.maxHp || 30, limbHp: {},
+        life: isBossCorpse ? 30 : 24, lift, sc, sign,
+        vx: dx * slideSpd, vz: dz * slideSpd, vy: popVy,
+        ang: startAng, angV: initAngV,
+        relax: wasCrawling ? 0.45 : 0,
+        startPose, endPose,
+        slammed: false, landed: false,
+        settledFloorY: floor0, settleLost: ud.lost || 0,
+        lastFloorMinY: 0
+      });
     }
 
     function updateFps3dDebris(nowMs) {
-      const dt = Math.min(0.05, Math.max(0, (nowMs - (fps3d.debrisLastT || nowMs)) / 1000));
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - (fps3d.debrisLastT || nowMs)) / 1000));
       fps3d.debrisLastT = nowMs;
       const dyn = fps3d.dynGroup;
+      const HALF_PI = Math.PI * 0.5;
+      const GRAVITY = 980;
+
       for (let i = fps3d.corpses3d.length - 1; i >= 0; i--) {
         const r = fps3d.corpses3d[i];
-        if (r.ref && !r.ref.dead) { dyn.remove(r.pivot); fps3d.corpses3d.splice(i, 1); continue; } // revivido
-        // Física de caída: gravedad + contacto con el suelo medido con los vértices reales del cuerpo
-        const HALF_PI = Math.PI * 0.5;
+        const removeCorpse = () => {
+          dyn.remove(r.pivot);
+          if (r.shadow) { dyn.remove(r.shadow); if (r.shadow.material) r.shadow.material.dispose(); }
+          fps3d.corpses3d.splice(i, 1);
+        };
+        if (r.ref && !r.ref.dead) { removeCorpse(); continue; } // revivido
+
+        const ud = r.mesh && r.mesh.userData;
+        const floorY = getWorldFloorY(r.pivot.position.x, r.pivot.position.z, r.pivot.position.y);
+
+        // Si perdió una extremidad o se quedó sobre un borde más bajo, reactivar la gravedad
+        if (r.landed && (r.settleLost !== r.lost || floorY < r.settledFloorY - 2)) {
+          r.landed = false;
+          r.vy = Math.min(r.vy, -15);
+        }
+
         if (!r.landed) {
-          if (r.vy === 0 && r.ang < HALF_PI) r.angV = Math.max(r.angV, 3.5);   // el peso vuelca el cuerpo
-          r.angV += (10 + 8 * Math.abs(Math.sin(r.ang))) * dt * (r.vy === 0 ? 0.3 : 1);
-          r.ang = Math.min(HALF_PI, r.ang + r.angV * dt);
-          r.mesh.rotation.x = r.sign * r.ang;
-          r.vy -= 900 * dt;
+          // 1) Gravedad real en el eje vertical
+          r.vy -= GRAVITY * dt;
           r.pivot.position.y += r.vy * dt;
-          const minY = corpseMinY(r.pivot);
-          if (minY < 0) {
-            r.pivot.position.y -= minY;
-            if (Math.abs(r.vy) > 80) { r.vy = -r.vy * 0.3; r.angV *= 0.4; }
-            else {
-              r.vy = 0;
-              if (r.ang >= HALF_PI - 0.001) { r.landed = true; r.settleLost = r.lost; }
+
+          // 2) Desplazamiento horizontal + colisión real con paredes y obstáculos
+          r.pivot.position.x += r.vx * dt;
+          r.pivot.position.z += r.vz * dt;
+          resolveCorpseWorldCollisions(r, 13 * (r.sc || 1));
+
+          // 3) Torque gravitacional de caída (péndulo invertido: acelera al vencer el centro de masa)
+          const torque = 18.5 * Math.sin(Math.max(0.24, r.ang)) + 7.2;
+          r.angV += torque * dt;
+          r.ang += r.angV * dt;
+          if (r.ang >= HALF_PI) {
+            r.ang = HALF_PI;
+            if (!r.slammed) {
+              r.slammed = true;
+              const v = corpseView(r);
+              if (r.kind === 'zombie') spawnBloodPuddle3D(v.x + v.dirX * 10 * r.sc, v.y + v.dirZ * 10 * r.sc, r.sc * 0.85, Math.max(16, r.life), floorY);
+              if (r.angV > 3.2) r.angV = -r.angV * 0.16;
+              else r.angV = 0;
+            } else {
+              r.angV = 0;
             }
           }
-        } else {
-          // Ya en el suelo: solo se vuelve a apoyar cuando cambia el número de extremidades (evita el temblor)
-          if (r.settleLost !== r.lost) {
-            r.settleLost = r.lost;
-            r.pivot.position.y -= corpseMinY(r.pivot);
+          r.mesh.rotation.x = r.sign * r.ang;
+
+          // 4) Relajación progresiva de articulaciones (brazos/piernas caen planos contra el suelo)
+          if (r.relax < 1 && ud && r.startPose && r.endPose) {
+            r.relax = Math.min(1, r.relax + dt * (2.8 + (r.ang / HALF_PI) * 2.4));
+            const e = r.relax * r.relax * (3 - 2 * r.relax);
+            applyCorpsePoseLerp(ud, r.startPose, r.endPose, e);
           }
-          if (r.life < 2.5) r.pivot.position.y -= r.lift * 0.6 * dt;   // se hunde en el charco al final
+
+          // 5) Contacto exacto con el plano del suelo usando los vértices sólidos reales del cuerpo
+          const minY = corpseMinY(r.pivot);
+          if (minY < floorY) {
+            r.pivot.position.y += (floorY - minY);
+            if (r.vy < -85) {
+              r.vy = -r.vy * 0.22;
+              r.vx *= 0.65; r.vz *= 0.65;
+            } else {
+              r.vy = 0;
+              const fric = Math.exp(-9.5 * dt);
+              r.vx *= fric; r.vz *= fric;
+            }
+          } else {
+            // Arrastre leve del aire mientras cae
+            const airDrag = Math.exp(-1.4 * dt);
+            r.vx *= airDrag; r.vz *= airDrag;
+          }
+
+          // 6) Asentamiento final completamente pegado al suelo (cero flotación)
+          const postMinY = minY < floorY ? floorY : minY;
+          const speedXZ = Math.hypot(r.vx, r.vz);
+          if (r.ang >= HALF_PI - 0.008 && Math.abs(r.angV) < 0.2 && r.relax >= 0.99 && Math.abs(r.vy) < 4 && (postMinY - floorY) <= 0.6 && speedXZ < 10) {
+            r.ang = HALF_PI;
+            r.mesh.rotation.x = r.sign * HALF_PI;
+            if (ud && r.endPose) applyCorpsePoseLerp(ud, r.startPose, r.endPose, 1);
+            const finalMin = corpseMinY(r.pivot);
+            r.pivot.position.y += (floorY - finalMin) - 0.22;
+            r.pivot.updateMatrixWorld(true);
+            r.vx = 0; r.vz = 0; r.vy = 0; r.angV = 0;
+            r.landed = true;
+            r.settledFloorY = floorY;
+            r.settleLost = r.lost;
+          }
+        } else {
+          if (r.life < 2.5) {
+            r.pivot.position.y -= r.lift * 0.65 * dt;
+            if (r.shadow && r.shadow.material) r.shadow.material.opacity = Math.max(0, 0.42 * (r.life / 2.5));
+          }
         }
-        r.pivot.position.x += r.vx * dt; r.pivot.position.z += r.vz * dt;
-        const sl = Math.max(0, 1 - 4 * dt); r.vx *= sl; r.vz *= sl;
+
+        // Actualizar sombra proyectada en el suelo bajo el centro del torso
+        if (r.shadow) {
+          const v = corpseView(r);
+          const midOff = 14 * (r.sc || 1) * Math.sin(r.ang);
+          const sx = r.pivot.position.x + v.dirX * midOff;
+          const sz = r.pivot.position.z + v.dirZ * midOff;
+          const shFloor = getWorldFloorY(sx, sz, r.pivot.position.y + 4);
+          const heightAbove = Math.max(0, (r.pivot.position.y - shFloor));
+          const shScale = Math.max(0.45, 1 - heightAbove * 0.008);
+          r.shadow.position.set(sx, shFloor + 0.14, sz);
+          r.shadow.rotation.z = -(r.pivot.rotation.y || 0);
+          r.shadow.scale.set((11 + 4 * Math.sin(r.ang)) * (r.sc || 1) * shScale, (10 + 14 * Math.sin(r.ang)) * (r.sc || 1) * shScale, 1);
+          if (r.life >= 2.5 && r.shadow.material) r.shadow.material.opacity = 0.42 * shScale;
+        }
+
         r.life -= dt;
         applyLimbs3D(r.mesh, r);
-        if (r.life <= 0) { dyn.remove(r.pivot); fps3d.corpses3d.splice(i, 1); }
+        if (r.life <= 0) removeCorpse();
       }
+
       for (let i = fps3d.debris3d.length - 1; i >= 0; i--) {
         const d = fps3d.debris3d[i];
-        d.vy -= 700 * dt;
+        d.vy -= GRAVITY * dt;
         d.m.position.x += d.vx * dt; d.m.position.z += d.vz * dt; d.m.position.y += d.vy * dt;
-        if (d.m.position.y <= 1.5) {
-          d.m.position.y = 1.5;
-          d.vy = -d.vy * 0.3; if (Math.abs(d.vy) < 30) d.vy = 0;
-          d.vx *= 0.8; d.vz *= 0.8;
+        const fl = getWorldFloorY(d.m.position.x, d.m.position.z, d.m.position.y) + 1.5;
+        if (d.m.position.y <= fl) {
+          d.m.position.y = fl;
+          d.vy = -d.vy * 0.30; if (Math.abs(d.vy) < 35) d.vy = 0;
+          d.vx *= 0.78; d.vz *= 0.78;
         }
         const air = d.vy !== 0 ? 1 : 0;
         d.m.rotation.x += d.spin.x * dt; d.m.rotation.y += d.spin.y * dt; d.m.rotation.z += d.spin.z * dt;
-        if (!air) d.spin.multiplyScalar(Math.max(0, 1 - 5 * dt));
-        const sl = Math.max(0, 1 - 3 * dt); d.vx *= sl; d.vz *= sl;
+        if (!air) d.spin.multiplyScalar(Math.max(0, 1 - 6 * dt));
+        const sl = Math.max(0, 1 - (air ? 0.6 : 4.2) * dt); d.vx *= sl; d.vz *= sl;
         d.life -= dt;
         if (d.life <= 0) { dyn.remove(d.m); fps3d.debris3d.splice(i, 1); }
       }
@@ -13371,7 +13981,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       let minY = Infinity;
       obj.traverse(ch => {
         if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes.position) return;
-        for (let q = ch; q && q !== obj.parent; q = q.parent) if (!q.visible) return;   // pieza oculta: no cuenta
+        for (let q = ch; q && q !== obj.parent; q = q.parent) {
+          if (!q.visible || (q.userData && q.userData.ignoreFloorBounds)) return;
+        }
         const pos = ch.geometry.attributes.position, el = ch.matrixWorld.elements;
         for (let i = 0; i < pos.count; i++) {
           const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -13486,14 +14098,14 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       return lat >= 0 ? 'armR' : 'armL';
     }
 
-    function spawnBloodPuddle3D(x, z, scale = 1, life = 25) {
+    function spawnBloodPuddle3D(x, z, scale = 1, life = 25, floorY = 0) {
       if (!fps3d.ready || !fps3d.dynGroup || !window.THREE) return;
       fps3dEnsureGeo();
       if (!fps3d.geo.puddle) fps3d.geo.puddle = new THREE.CylinderGeometry(1, 1, 1, 14);
       const m = new THREE.Mesh(fps3d.geo.puddle, fps3dMat('#5b0a0a'));
       const r = 11 * Math.max(0.65, scale);
       m.scale.set(r * 1.5, 0.04, r * 1.5);
-      m.position.set(x, 0.2, z);
+      m.position.set(x, floorY + 0.18, z);
       fps3d.dynGroup.add(m);
       fps3d.puddles3d.push({ m, life });
     }
@@ -13501,7 +14113,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     function makeCorpsePuddle(rec, v) {
       rec.life = 0; // el cadáver desaparece en el siguiente frame y queda el charco
       if (rec.pivot) {
-        spawnBloodPuddle3D(v.x, v.y, v.sc, 25);
+        const flY = getWorldFloorY(v.x, v.y, rec.pivot.position.y + 4);
+        spawnBloodPuddle3D(v.x, v.y, v.sc, 25, flY);
       } else {
         decals.push({ x: v.x, y: v.y, r: 22 * v.sc, col: 'rgba(127,29,29,0.6)' });
         if (decals.length > (isMobilePerf ? 42 : 110)) decals.shift();
@@ -13550,6 +14163,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const downed = !!(opts && opts.downed);
       const firing = !!(opts && opts.firing);
       const isLobby = !!(opts && opts.isLobby);
+      const onTurret = !!(opts && opts.onTurret);
       const crouch = (opts && opts.crouch) ? 1 : 0;
       const stanceIdx = (opts && typeof opts.stance === 'number') ? opts.stance : 0;
       const seed = (opts && opts.seed) || 0;
@@ -13568,8 +14182,30 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         u.armL.rotation.set(0.15, 0, -0.42); u.elbowL.rotation.set(-0.35, 0, 0);
         u.armR.rotation.set(0.15, 0, 0.42); u.elbowR.rotation.set(-0.35, 0, 0);
         if (u.muzzleMesh) u.muzzleMesh.visible = false;
+        if (u.wepHolder) u.wepHolder.visible = true;
         return;
       }
+
+      if (onTurret) {
+        const kick = firing ? (Math.sin(timeSec * 55) * 0.7 - 0.8) : 0;
+        if (u.wepHolder) u.wepHolder.visible = false;
+        if (u.muzzleMesh) u.muzzleMesh.visible = false;
+        u.bodyG.rotation.set(0, 0, 0);
+        u.bodyG.position.y = -2.2 * bh;
+        u.upperG.rotation.set(0.18 + kick * 0.03, 0, 0);
+        u.headG.rotation.set(-0.14, 0, 0);
+        u.legL.rotation.set(-0.32, 0.14, -0.10); u.kneeL.rotation.set(0.45, 0, 0);
+        u.legR.rotation.set(-0.22, -0.14, 0.10); u.kneeR.rotation.set(0.32, 0, 0);
+        if (u.shRPos && u.shLPos && u.upperArmLen && u.foreArmLen) {
+          const V = _ikV;
+          V.tR.set(4.5 * bw, 7.2 * bh, (9.8 + kick) * bd);
+          V.tL.set(-4.5 * bw, 7.2 * bh, (9.8 + kick) * bd);
+          solve2BoneArmIK(u.armR, u.elbowR, u.shRPos, V.tR, u.upperArmLen, u.foreArmLen, new THREE.Vector3(0.85, -0.55, -0.35));
+          solve2BoneArmIK(u.armL, u.elbowL, u.shLPos, V.tL, u.upperArmLen, u.foreArmLen, new THREE.Vector3(-0.85, -0.55, -0.35));
+        }
+        return;
+      }
+      if (u.wepHolder) u.wepHolder.visible = true;
 
       const moving = !isLobby && speed > 14;
       const runBlend = moving ? Math.max(0, Math.min(1, (speed - 110) / 115)) : 0;
@@ -13999,10 +14635,12 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       for (let b = 0; b < 4; b++) {
         const belt = fps3dBox(0.9, 1.6, 1.6, '#eab308'); belt.position.set(-6.2, -4 + b * 0.8, -6 + b * 0.5); head.add(belt);
       }
-      // Asiento y asas de control
-      const seat = fps3dBox(6, 1.2, 7, '#292524'); seat.position.set(8, -6, -2); head.add(seat);
-      for (const gz of [-6, 6]) { const grip = fps3dCyl(0.7, 0.7, 7, '#171717'); grip.position.set(9.5, -2, gz); grip.rotation.x = 0.5; head.add(grip); }
-      const muz = fps3dSph(4.5, '#fde047', { basic: true }); muz.position.set(0, 1, 38); muz.visible = false; head.add(muz);
+      // Doble manija trasera de artillero (izquierda y derecha) para agarre real
+      for (const gx of [-4.5, 4.5]) {
+        const barH = fps3dCyl(0.65, 0.65, 5.0, '#334155'); barH.rotation.x = Math.PI / 2; barH.position.set(gx, 0.5, -11.5); head.add(barH);
+        const grip = fps3dCyl(0.78, 0.78, 6.2, '#171717'); grip.position.set(gx, -1.2, -13.5); grip.rotation.x = 0.25; head.add(grip);
+      }
+      const muz = fps3dSph(4.8, '#fde047', { basic: true }); muz.position.set(0, 1.2, 43.5); muz.visible = false; head.add(muz);
       g.add(head);
       g.userData = { head, muz };
       return g;
@@ -14587,8 +15225,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const rem = gameMode === 'multiplayer' ? getRemotePlayersList() : [];
         eyeEnt = rem.find(r => !r.dead) || bots.find(b => !b.dead) || player;
       }
-      const eyeX = eyeEnt ? eyeEnt.x : WORLD_W * 0.5;
-      const eyeY = eyeEnt ? eyeEnt.y : WORLD_H * 0.5;
+      const onTuLocal = !!(eyeEnt && eyeEnt === player && player.mountedTurret);
+      const eyeX = onTuLocal ? (player.mountedTurret.x - Math.cos(player.angle) * 6) : (eyeEnt ? eyeEnt.x : WORLD_W * 0.5);
+      const eyeY = onTuLocal ? (player.mountedTurret.y - Math.sin(player.angle) * 6) : (eyeEnt ? eyeEnt.y : WORLD_H * 0.5);
       const eyeAng = eyeEnt ? (eyeEnt.angle || 0) : 0;
       const crDropEye = (eyeEnt && eyeEnt === player) ? ((player.crouchBlend || 0) * 16) : ((eyeEnt && eyeEnt.crouching) ? 16 : 0);
       const eyeZ = ((player && player.downed) ? 18 : (38 - crDropEye)) + (eyeEnt ? ((eyeEnt.zElev || 0) + (eyeEnt.jumpZ || 0)) : 0);
@@ -14598,12 +15237,12 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const cam = fps3d.camera;
       const curWObj = player ? getActiveWeapon() : makeWeaponObj('m9');
       const curOptic = (player && player.mountedTurret)
-        ? { kind: 'turret_holo', zoom: 1.85, fov: 36, label: 'Óptica Torreta 1.8x' }
+        ? { kind: 'turret_holo', zoom: 1.8, label: 'Óptica Torreta 1.8x' }
         : getWeaponOpticInfo(curWObj);
       const baseFov = isMobilePerf ? 68 : 64;
-      const adsFov = Math.max(8, Math.min(baseFov - 6, curOptic.fov || 48));
-      const wantFov = baseFov + (adsFov - baseFov) * adsB;
-      if (Math.abs(cam.fov - wantFov) > 0.06) { cam.fov = wantFov; cam.updateProjectionMatrix(); }
+      const effZoom = 1 + ((Math.min(8, curOptic.zoom || 1.16)) - 1) * adsB;
+      const wantFov = calcRealZoomFov(baseFov, effZoom);
+      if (Math.abs(cam.fov - wantFov) > 0.04) { cam.fov = wantFov; cam.updateProjectionMatrix(); }
 
       cam.position.set(eyeX, eyeZ + bobY + syShake * 0.14 * (1 - adsB * 0.5), eyeY);
       const pitchRad = getFpsPitchRad();
@@ -14668,8 +15307,11 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           fps3d.bossKey = boss.name;
           dyn.add(fps3d.bossMesh);
         }
-        fps3d.bossMesh.position.set(boss.x, 0, boss.y);
+        fps3d.bossMesh.position.set(boss.x, boss.zElev || 0, boss.y);
         fps3d.bossMesh.rotation.y = Math.PI * 0.5 - (boss.angle || 0);
+        fps3d.bossMesh.userData.fallX = boss.lastKbX || 0;
+        fps3d.bossMesh.userData.fallY = boss.lastKbY || 0;
+        fps3d.bossMesh.userData.facing = boss.angle || 0;
         animate3DBoss(fps3d.bossMesh, boss, nowSec);
         const bFl = boss.hitFlash > 0;
         if (fps3d.bossMesh.userData._wasFlash !== bFl) {
@@ -14677,7 +15319,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           for (const bm of fps3d.bossMesh.userData.baseMats) bm.mesh.material = bFl ? whiteMat : bm.mat;
         }
       } else if (fps3d.bossMesh) {
-        dyn.remove(fps3d.bossMesh); fps3d.bossMesh = null; fps3d.bossKey = '';
+        const bm = fps3d.bossMesh;
+        fps3d.bossMesh = null; fps3d.bossKey = '';
+        toCorpse3D(bm, bm.userData.fallX || 0, bm.userData.fallY || 0, null);
       }
 
       // 3) Bots 3D con animación natural de caminar/correr/apuntar
@@ -14724,22 +15368,41 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const lk = rs.look || defaultLook();
         const lookSig = JSON.stringify(lk);
         const rw = rs.weaponId || 'm9';
+        const rModSig = rw + '|' + JSON.stringify(rs.wMods || {});
         let mesh = fps3d.maps.remotes.get(rid);
         if (!mesh || mesh.userData.lookSig !== lookSig) {
           if (mesh) dyn.remove(mesh);
           mesh = build3DAllyMesh(lk, rw);
           mesh.userData.lookSig = lookSig;
+          if (rs.wMods && Object.keys(rs.wMods).length) {
+            mesh.userData.wepHolder.remove(mesh.userData.wepMesh);
+            const nw = build3DWeaponMesh(rw, false, rs.wMods); nw.scale.set(0.84, 0.84, 0.84);
+            mesh.userData.wepHolder.add(nw); mesh.userData.wepMesh = nw;
+          }
+          mesh.userData.wepModSig = rModSig;
           fps3d.maps.remotes.set(rid, mesh); dyn.add(mesh);
-        } else if (mesh.userData.weaponId !== rw) {
+        } else if (mesh.userData.wepModSig !== rModSig) {
           mesh.userData.wepHolder.remove(mesh.userData.wepMesh);
-          const nw = build3DWeaponMesh(rw, false); nw.scale.set(0.84, 0.84, 0.84);
-          mesh.userData.wepHolder.add(nw); mesh.userData.wepMesh = nw; mesh.userData.weaponId = rw;
+          const nw = build3DWeaponMesh(rw, false, rs.wMods); nw.scale.set(0.84, 0.84, 0.84);
+          mesh.userData.wepHolder.add(nw); mesh.userData.wepMesh = nw; mesh.userData.weaponId = rw; mesh.userData.wepModSig = rModSig;
         }
-        mesh.position.set(rs.x, (rs.zElev || 0) + (rs.jumpZ || 0), rs.y);
-        mesh.rotation.y = Math.PI * 0.5 - (rs.angle || 0);
-        const ph = phaseOf('r_' + rid, rs.x, rs.y);
-        const rSpd = Math.hypot(rs.vx || 0, rs.vy || 0);
-        animate3DAlly(mesh, rSpd, tSec, ph, { downed: rs.downed || rs.dead, firing: !!rs.muzzle, crouch: !!rs.crouching, seed: rIdx * 2.3 });
+        const rTu = (rs.tuId && !rs.downed && !rs.dead) ? turrets.find(t => t.id === rs.tuId) : null;
+        if (rTu) {
+          rTu.angle = rs.angle || rTu.angle;
+          rTu.userId = rid;
+          if (rs.muzzle) rTu.muzzle = Math.max(rTu.muzzle || 0, 0.06);
+          const gx = rTu.x - Math.cos(rTu.angle) * 20;
+          const gy = rTu.y - Math.sin(rTu.angle) * 20;
+          mesh.position.set(gx, 0, gy);
+          mesh.rotation.y = Math.PI * 0.5 - rTu.angle;
+          animate3DAlly(mesh, 0, tSec, 0, { downed: false, firing: !!rs.muzzle, onTurret: true, seed: rIdx * 2.3 });
+        } else {
+          mesh.position.set(rs.x, (rs.zElev || 0) + (rs.jumpZ || 0), rs.y);
+          mesh.rotation.y = Math.PI * 0.5 - (rs.angle || 0);
+          const ph = phaseOf('r_' + rid, rs.x, rs.y);
+          const rSpd = Math.hypot(rs.vx || 0, rs.vy || 0);
+          animate3DAlly(mesh, rSpd, tSec, ph, { downed: rs.downed || rs.dead, firing: !!rs.muzzle, crouch: !!rs.crouching, onTurret: false, seed: rIdx * 2.3 });
+        }
       }
       for (const [k, m] of fps3d.maps.remotes) { if (!rSeen.has(k)) { dyn.remove(m); fps3d.maps.remotes.delete(k); } }
 
@@ -14957,7 +15620,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
           const wmUD = (fps3d.vmMesh && fps3d.vmMesh.userData.weaponMesh) ? fps3d.vmMesh.userData.weaponMesh.userData : {};
           const optKind = wmUD.opticKind || 'iron';
-          const isMagScope = (optKind === 'optic_acog' || optKind === 'optic_sniper' || optKind === 'sniper_native');
+          const isMagScope = (optKind === 'optic_acog' || optKind === 'optic_6x' || optKind === 'optic_8x' || optKind === 'optic_sniper');
           const isHoloRef = (optKind === 'optic_reflex' || optKind === 'optic_holo');
           const baseZ = wDef.slot === 2 ? -17.5 : -21.0;
           const baseX = wDef.slot === 2 ? 7.8 : 9.2;
@@ -14965,8 +15628,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           const adsX = 0.0;
           const adsY = -(typeof wmUD.sightY === 'number' ? wmUD.sightY : (wDef.slot === 2 ? 2.25 : 3.2));
           const adsZ = isMagScope
-            ? (optKind === 'optic_acog' ? -8.6 : -10.8)
-            : (isHoloRef ? (wDef.slot === 2 ? -10.5 : -11.4) : (wDef.slot === 2 ? -13.6 : -15.4));
+            ? (optKind === 'optic_acog' ? -8.4 : (optKind === 'optic_6x' ? -10.2 : -11.0))
+            : (isHoloRef ? (wDef.slot === 2 ? -10.2 : -11.2) : (wDef.slot === 2 ? -13.6 : -15.4));
           const aB = wDef.melee ? 0 : adsB;
           const stab = 1 - aB * 0.86;
           const recStab = 1 - aB * 0.62;
@@ -15083,7 +15746,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       for (const b of bots) if (b !== eyeEnt) drawTag(b.x, (b.downed || b.dead) ? 20 : 54, b.y, b.dead ? `☠ ${b.name}` : b.name, b.dead ? '#94a3b8' : b.color, b.hp, b.maxHp);
       for (const rid in mpState.remoteStates) { const rs = mpState.remoteStates[rid]; if (rs && rs !== eyeEnt) drawTag(rs.x, (rs.downed || rs.dead) ? 20 : 54, rs.y, rs.dead ? `☠ ${rs.tag || 'ALIADO'}` : (rs.tag || 'ALIADO'), rs.dead ? '#94a3b8' : '#38bdf8', rs.hp, rs.maxHp); }
       if (shopZone) drawTag(shopZone.x + shopZone.w * 0.5, 86, shopZone.y + shopZone.h * 0.5, '🛒 TIENDA TÁCTICA', '#fef08a');
-      for (const tu of turrets) if (!player || player.mountedTurret !== tu) drawTag(tu.x, 52, tu.y, `🔫 TORRETA (${tu.ammo})`, '#38bdf8');
+      for (const tu of turrets) if (!player || player.mountedTurret !== tu) {
+        const occ = tu.userId && mpState.remoteStates[tu.userId];
+        drawTag(tu.x, 52, tu.y, occ ? `🔫 TORRETA (${tu.ammo}) · ${occ.tag}` : `🔫 TORRETA (${tu.ammo})`, occ ? '#fde047' : '#38bdf8');
+      }
       for (const f of floaters) {
         const pt = proj2D(f.x, 42 + (1.1 - f.life) * 20, f.y);
         if (!pt) continue;
@@ -15095,7 +15761,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
 
       // Al apuntar (ADS), desaparece la mira central 2D para ver directamente la mira óptica 3D del arma
-      const crosshairAlpha = (player && (!wDef.melee || player.mountedTurret)) ? Math.max(0, 1 - adsB * 2.8) : 1;
+      const crosshairAlpha = (player && (!wDef.melee || player.mountedTurret)) ? Math.max(0, 1 - adsB * 3.0) : 1;
       if (crosshairAlpha > 0.02) {
         ctx.save();
         ctx.globalAlpha = crosshairAlpha;
@@ -15112,20 +15778,162 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         ctx.beginPath(); ctx.arc(cx, cy, aimOnHead ? 2.8 : 2, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
-      // Efecto sutil de enfoque periférico + indicador de aumento cuando miras por óptica de aumento
-      if (adsB > 0.45 && curOptic && curOptic.zoom >= 2.2) {
-        const zAlpha = Math.min(1, (adsB - 0.45) / 0.55);
-        const vig = ctx.createRadialGradient(cx, cy, Math.min(cw, ch) * 0.24, cx, cy, Math.max(cw, ch) * 0.62);
-        vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(0.65, `rgba(4,8,14,${(0.32 * zAlpha).toFixed(2)})`);
-        vig.addColorStop(1, `rgba(2,5,10,${(0.76 * zAlpha).toFixed(2)})`);
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, cw, ch);
+
+      // RETÍCULAS ÓPTICAS DE ALTA PRECISIÓN DENTRO DEL VISOR 3D AL APUNTAR (1.5x, 2x, 4x, 6x, 8x)
+      if (adsB > 0.42 && curOptic && curOptic.kind && curOptic.kind !== 'iron' && (!wDef.melee || player.mountedTurret)) {
+        const rAlpha = Math.min(1, (adsB - 0.42) / 0.50);
+        const minDim = Math.min(cw, ch);
+        const rxOff = -fpsState.swayX * 0.14;
+        const ryOff = -fpsState.recoil * 0.95 - fpsState.swayY * 0.10;
+        const ox = cx + rxOff, oy = cy + ryOff;
+        const ok = curOptic.kind;
+
         ctx.save();
-        ctx.globalAlpha = 0.85 * zAlpha;
-        ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillText(`🔍 ${curOptic.label} (${curOptic.zoom.toFixed(1)}x)`, cx, cy + Math.min(cw, ch) * 0.34);
+        ctx.globalAlpha = rAlpha;
+
+        if (ok === 'optic_reflex' || ok === 'turret_holo') {
+          const col = ok === 'turret_holo' ? '#38bdf8' : '#4ade80';
+          ctx.shadowColor = col; ctx.shadowBlur = 6;
+          ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ox - 12, oy); ctx.lineTo(ox - 5, oy);
+          ctx.moveTo(ox + 5, oy); ctx.lineTo(ox + 12, oy);
+          ctx.moveTo(ox, oy + 5); ctx.lineTo(ox, oy + 11);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(ox, oy, 2.0, 0, Math.PI * 2); ctx.fill();
+        } else if (ok === 'optic_holo') {
+          const R = Math.max(18, minDim * 0.036);
+          ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 7;
+          ctx.strokeStyle = 'rgba(239,68,68,0.92)'; ctx.lineWidth = 1.65;
+          ctx.beginPath(); ctx.arc(ox, oy, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(ox - R - 6, oy); ctx.lineTo(ox - R + 4, oy);
+          ctx.moveTo(ox + R - 4, oy); ctx.lineTo(ox + R + 6, oy);
+          ctx.moveTo(ox, oy - R - 6); ctx.lineTo(ox, oy - R + 4);
+          ctx.moveTo(ox, oy + R - 4); ctx.lineTo(ox, oy + R + 6);
+          ctx.stroke();
+          ctx.fillStyle = '#fecaca';
+          ctx.beginPath(); ctx.arc(ox, oy, 1.9, 0, Math.PI * 2); ctx.fill();
+        } else if (ok === 'optic_acog') {
+          const R = Math.max(95, minDim * 0.24);
+          const vig = ctx.createRadialGradient(ox, oy, R * 0.85, ox, oy, Math.max(cw, ch) * 0.65);
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(0.55, `rgba(4,8,14,${(0.32 * rAlpha).toFixed(2)})`);
+          vig.addColorStop(1, `rgba(2,5,10,${(0.72 * rAlpha).toFixed(2)})`);
+          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
+
+          ctx.strokeStyle = 'rgba(10,16,24,0.88)'; ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.82, oy); ctx.lineTo(ox - 12, oy);
+          ctx.moveTo(ox + 12, oy); ctx.lineTo(ox + R * 0.82, oy);
+          ctx.moveTo(ox, oy + 10); ctx.lineTo(ox, oy + R * 0.78);
+          ctx.stroke();
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.92, oy); ctx.lineTo(ox - R * 0.42, oy);
+          ctx.moveTo(ox + R * 0.42, oy); ctx.lineTo(ox + R * 0.92, oy);
+          ctx.stroke();
+          ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 7;
+          ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(ox - 7, oy + 7); ctx.lineTo(ox, oy); ctx.lineTo(ox + 7, oy + 7);
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(74,222,128,0.85)'; ctx.lineWidth = 1.2;
+          const bdcY = [22, 42, 64, 88];
+          const bdcW = [14, 11, 8, 6];
+          ctx.font = 'bold 9px Chakra Petch'; ctx.fillStyle = 'rgba(226,232,240,0.82)'; ctx.textAlign = 'left';
+          for (let i = 0; i < bdcY.length; i++) {
+            ctx.beginPath(); ctx.moveTo(ox - bdcW[i], oy + bdcY[i]); ctx.lineTo(ox + bdcW[i], oy + bdcY[i]); ctx.stroke();
+            ctx.fillText(String((i + 2) * 100), ox + bdcW[i] + 4, oy + bdcY[i] + 3);
+          }
+        } else if (ok === 'optic_6x') {
+          const R = Math.max(115, minDim * 0.30);
+          const vig = ctx.createRadialGradient(ox, oy, R * 0.82, ox, oy, Math.max(cw, ch) * 0.62);
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(0.45, `rgba(4,8,14,${(0.38 * rAlpha).toFixed(2)})`);
+          vig.addColorStop(1, `rgba(2,4,9,${(0.82 * rAlpha).toFixed(2)})`);
+          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
+
+          ctx.strokeStyle = 'rgba(8,12,20,0.9)'; ctx.lineWidth = 1.15;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.9, oy); ctx.lineTo(ox + R * 0.9, oy);
+          ctx.moveTo(ox, oy - R * 0.65); ctx.lineTo(ox, oy + R * 0.9);
+          ctx.stroke();
+          ctx.lineWidth = 3.4;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.96, oy); ctx.lineTo(ox - R * 0.45, oy);
+          ctx.moveTo(ox + R * 0.45, oy); ctx.lineTo(ox + R * 0.96, oy);
+          ctx.moveTo(ox, oy + R * 0.48); ctx.lineTo(ox, oy + R * 0.96);
+          ctx.stroke();
+          ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 7;
+          ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.65;
+          ctx.beginPath(); ctx.arc(ox, oy, 20, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+          ctx.beginPath(); ctx.arc(ox, oy, 20, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(251,191,36,0.85)'; ctx.lineWidth = 1.15;
+          for (let k = 1; k <= 4; k++) {
+            const dx = k * 24;
+            ctx.beginPath();
+            ctx.moveTo(ox - dx, oy - 4); ctx.lineTo(ox - dx, oy + 4);
+            ctx.moveTo(ox + dx, oy - 4); ctx.lineTo(ox + dx, oy + 4);
+            ctx.stroke();
+            const dy = k * 22;
+            const w = Math.max(5, 16 - k * 2.4);
+            ctx.beginPath(); ctx.moveTo(ox - w, oy + dy); ctx.lineTo(ox + w, oy + dy); ctx.stroke();
+          }
+        } else if (ok === 'optic_8x' || ok === 'optic_sniper') {
+          const R = Math.max(125, minDim * 0.34);
+          const vig = ctx.createRadialGradient(ox, oy, R * 0.84, ox, oy, Math.max(cw, ch) * 0.58);
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(0.38, `rgba(3,6,12,${(0.45 * rAlpha).toFixed(2)})`);
+          vig.addColorStop(1, `rgba(1,3,7,${(0.88 * rAlpha).toFixed(2)})`);
+          ctx.fillStyle = vig; ctx.fillRect(0, 0, cw, ch);
+
+          ctx.strokeStyle = 'rgba(6,10,18,0.92)'; ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.95, oy); ctx.lineTo(ox + R * 0.95, oy);
+          ctx.moveTo(ox, oy - R * 0.95); ctx.lineTo(ox, oy + R * 0.95);
+          ctx.stroke();
+          ctx.lineWidth = 3.8;
+          ctx.beginPath();
+          ctx.moveTo(ox - R * 0.98, oy); ctx.lineTo(ox - R * 0.48, oy);
+          ctx.moveTo(ox + R * 0.48, oy); ctx.lineTo(ox + R * 0.98, oy);
+          ctx.moveTo(ox, oy - R * 0.98); ctx.lineTo(ox, oy - R * 0.52);
+          ctx.moveTo(ox, oy + R * 0.52); ctx.lineTo(ox, oy + R * 0.98);
+          ctx.stroke();
+          for (let k = 1; k <= 5; k++) {
+            const d = k * (R * 0.092);
+            ctx.fillStyle = '#0f172a';
+            for (const [px, py] of [[ox - d, oy], [ox + d, oy], [ox, oy - d], [ox, oy + d]]) {
+              ctx.beginPath(); ctx.arc(px, py, 2.0, 0, Math.PI * 2); ctx.fill();
+            }
+            if (k >= 2 && k <= 4) {
+              ctx.fillStyle = 'rgba(248,113,113,0.72)';
+              for (let s = 1; s <= k - 1; s++) {
+                const sx = s * (R * 0.055);
+                ctx.beginPath(); ctx.arc(ox - sx, oy + d, 1.3, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(ox + sx, oy + d, 1.3, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+          }
+          ctx.shadowColor = '#ef4444'; ctx.shadowBlur = 7;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.45;
+          ctx.beginPath();
+          ctx.moveTo(ox - 10, oy); ctx.lineTo(ox + 10, oy);
+          ctx.moveTo(ox, oy - 10); ctx.lineTo(ox, oy + 10);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ox, oy, 1.6, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+
+        if (curOptic.zoom >= 1.5) {
+          ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(56,189,248,0.88)';
+          ctx.fillText(`🔍 ${curOptic.label} · ${curOptic.zoom.toFixed(curOptic.zoom % 1 ? 1 : 0)}x`, cx, cy + minDim * 0.37);
+        }
         ctx.restore();
       }
 
@@ -15386,8 +16194,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const rem = gameMode === 'multiplayer' ? getRemotePlayersList() : [];
         eyeEnt = rem.find(r => !r.dead) || bots.find(b => !b.dead) || player;
       }
-      const eyeX = eyeEnt ? eyeEnt.x : WORLD_W * 0.5;
-      const eyeY = eyeEnt ? eyeEnt.y : WORLD_H * 0.5;
+      const onTuLocal = !!(eyeEnt && eyeEnt === player && player.mountedTurret);
+      const eyeX = onTuLocal ? (player.mountedTurret.x - Math.cos(player.angle) * 6) : (eyeEnt ? eyeEnt.x : WORLD_W * 0.5);
+      const eyeY = onTuLocal ? (player.mountedTurret.y - Math.sin(player.angle) * 6) : (eyeEnt ? eyeEnt.y : WORLD_H * 0.5);
       const eyeAng = eyeEnt ? (eyeEnt.angle || 0) : 0;
       const eyeCos = Math.cos(eyeAng), eyeSin = Math.sin(eyeAng);
 
@@ -16565,8 +17374,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const swingAng = o.swing > 0 ? Math.sin(o.swing * 14) * 0.85 : 0;
         c.save();
         if (swingAng) c.rotate(swingAng);
-        const rHandX = (isTwoHand ? 11 : 12) + rec, rHandY = 4.2;
-        const lHandX = (isTwoHand ? 20 : 11) + rec, lHandY = isTwoHand ? -1.2 : -4.2;
+        const onTu = !!o.onTurret;
+        const rHandX = (onTu ? 15 : (isTwoHand ? 11 : 12)) + rec, rHandY = onTu ? 5.6 : 4.2;
+        const lHandX = (onTu ? 15 : (isTwoHand ? 20 : 11)) + rec, lHandY = onTu ? -5.6 : (isTwoHand ? -1.2 : -4.2);
 
         c.lineCap = 'round';
         const sleeveCol = outfit === 'tshirt' ? look.head : shade(look.body, -8);
@@ -16581,8 +17391,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         c.strokeStyle = sleeveCol; c.lineWidth = 4.8;
         c.beginPath(); c.moveTo(0, 10.8); c.lineTo(rHandX, rHandY); c.stroke();
 
-        // Arma TOP-DOWN
-        if (def) {
+        // Arma TOP-DOWN (oculta si está montado usando la torreta)
+        if (def && !onTu) {
           const wepX = (def.melee ? 16 : (isTwoHand ? 17 : 15)) + rec;
           const wepY = isTwoHand ? 1.0 : 1.5;
           drawWeaponTopDown(c, wid, wepX, wepY, 0.72);
@@ -16829,9 +17639,12 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     }
 
     function drawRemotePlayer(rs) {
-      const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
-      drawHuman(ctx, rs.x, rs.y - (rs.zElev || 0) * 0.42, rs.angle || 0, rs.look, rs.weaponId || 'knife',
-        { phase: ph, jumpZ: rs.jumpZ || 0, crouch: rs.crouching ? 1 : 0, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
+      const rTu = (rs.tuId && !rs.downed && !rs.dead) ? turrets.find(t => t.id === rs.tuId) : null;
+      const rx = rTu ? (rTu.x - Math.cos(rs.angle || 0) * 18) : rs.x;
+      const ry = rTu ? (rTu.y - Math.sin(rs.angle || 0) * 18) : rs.y;
+      const ph = rTu ? 0 : phaseOf('r_' + rs.id, rs.x, rs.y);
+      drawHuman(ctx, rx, ry - (rs.zElev || 0) * 0.42, rs.angle || 0, rs.look, rs.weaponId || 'knife',
+        { phase: ph, jumpZ: rs.jumpZ || 0, crouch: rs.crouching ? 1 : 0, onTurret: !!rTu, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp, chat: (rs.chatUntil && Date.now() < rs.chatUntil) ? rs.chatText : null, help: !!(rs.helpUntil && Date.now() < rs.helpUntil) });
       if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '☠ MUERTO · ⚡ DESFIB' : '☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
       else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '✚ ABATIDO' : '✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
@@ -16872,7 +17685,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       const hurt = player.hurtTimer > 0 && !player.dead;
       drawHuman(ctx, player.x, player.y - (player.zElev || 0) * 0.42, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
-        { phase: phaseOf('me', player.x, player.y), jumpZ: player.jumpZ || 0, crouch: player.crouchBlend || 0, downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
+        { phase: player.mountedTurret ? 0 : phaseOf('me', player.x, player.y), jumpZ: player.jumpZ || 0, crouch: player.crouchBlend || 0, onTurret: !!player.mountedTurret, downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
       if (player.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
         ctx.fillText('☠ ESPERANDO ⚡ DESFIBRILADOR', player.x, player.y - 38);
@@ -17481,16 +18294,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         } else if (act === 'shop') {
           if (nearShop) openShop();
         } else if (act === 'turret') {
-          if (player.mountedTurret) {
-            player.mountedTurret = null;
-            pushFeed('⬇ Bajaste de la torreta pesada');
-          } else if (nearTurret && !player.downed && !player.pinnedBy) {
-            player.mountedTurret = nearTurret;
-            player.x = nearTurret.x; player.y = nearTurret.y + 8;
-            player.reloading = false; player.channel = null;
-            sfx.playPickup();
-            pushFeed('🔫 ¡Montaste la Torreta Pesada!');
-          }
+          if (player.mountedTurret) dismountTurret(false);
+          else if (nearTurret && !player.downed && !player.pinnedBy) mountTurret(nearTurret);
         } else if (act === 'gen') {
           if (nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0) {
             generator.activeTimer = 16; generator.cooldown = 36;
