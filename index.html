@@ -476,57 +476,93 @@
       padding: 1px 5px; border-radius: 4px; background: rgba(56,189,248,0.18);
       border: 1px solid rgba(56,189,248,0.45); color: #7dd3fc;
     }
+    .inv-mobile-tabs {
+      display: none; gap: 6px; margin-bottom: 8px;
+    }
+    .inv-mob-tab {
+      flex: 1; padding: 7px 8px; border-radius: 8px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      color: #cbd5e1; font-family: 'Chakra Petch', sans-serif; font-size: 11px; font-weight: 700;
+      cursor: pointer; text-align: center;
+    }
+    .inv-mob-tab.active {
+      background: rgba(251,191,36,0.22); border-color: #fbbf24; color: #fef08a;
+      box-shadow: 0 0 10px rgba(251,191,36,0.25);
+    }
     .inv-mod-panel {
-      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(251, 191, 36, 0.38);
+      margin-top: 12px; padding: 12px 14px; border-radius: 11px;
+      background: linear-gradient(165deg, rgba(15,23,42,0.92), rgba(9,13,22,0.96));
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      display: flex; flex-direction: column; gap: 8px;
     }
     .inv-mod-head {
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      margin-bottom: 8px; font-family: 'Chakra Petch', sans-serif; font-size: 12.5px; font-weight: 700; color: #fbbf24;
+      font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #fbbf24;
     }
-    .inv-mod-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+    .inv-mod-stats {
+      font-size: 11px; color: #cbd5e1; font-family: 'Chakra Petch', sans-serif;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 7px; padding: 5px 9px; line-height: 1.4;
+    }
+    .inv-mod-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .inv-mod-slot {
       background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 8px; padding: 6px 7px; font-family: 'Chakra Petch', sans-serif;
-      display: flex; flex-direction: column; gap: 3px;
+      border-radius: 9px; padding: 7px 8px; font-family: 'Chakra Petch', sans-serif;
+      display: flex; flex-direction: column; gap: 4px; min-width: 0;
     }
-    .inv-mod-slot.filled { border-color: rgba(56,189,248,0.55); background: rgba(56,189,248,0.1); }
-    .inv-mod-slot small { font-size: 9px; color: #94a3b8; letter-spacing: 0.05em; }
-    .inv-mod-slot b { font-size: 11px; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .inv-mod-slot.filled { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.10); }
+    .inv-mod-slot small { font-size: 9.5px; color: #94a3b8; letter-spacing: 0.05em; }
+    .inv-mod-slot b { font-size: 11.5px; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .inv-mod-rm {
-      margin-top: 2px; background: rgba(153,27,27,0.75); border: 1px solid #ef4444; color: #fecaca;
-      border-radius: 5px; font-family: 'Chakra Petch', sans-serif; font-size: 9.5px; font-weight: 700;
-      padding: 2px 5px; cursor: pointer;
+      margin-top: auto; background: rgba(153,27,27,0.82); border: 1px solid #ef4444; color: #fecaca;
+      border-radius: 6px; font-family: 'Chakra Petch', sans-serif; font-size: 10px; font-weight: 700;
+      padding: 4px 6px; cursor: pointer; min-height: 26px;
     }
     .inv-mod-rm:hover { background: #dc2626; color: #fff; }
-    .inv-bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 6px; max-height: 155px; overflow-y: auto; }
+    .att-filter-bar {
+      display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    }
+    .att-filter-btn {
+      flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      color: #cbd5e1; font-family: 'Chakra Petch', sans-serif; font-size: 10.5px; font-weight: 700;
+      white-space: nowrap;
+    }
+    .att-filter-btn.active { background: rgba(56,189,248,0.22); border-color: #38bdf8; color: #e0f2fe; }
+    .inv-bag-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+      gap: 8px; max-height: 220px; overflow-y: auto; padding-right: 3px;
+      -webkit-overflow-scrolling: touch;
+    }
     .inv-bag-item {
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px;
+      border-radius: 9px; padding: 7px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
     }
-    .inv-bag-item.compat { border-color: rgba(74,222,128,0.45); background: rgba(22,101,52,0.16); }
-    .inv-bag-item.incompat { opacity: 0.52; }
-    .inv-bag-item b { font-family: 'Chakra Petch', sans-serif; font-size: 11px; color: #f8fafc; }
-    .inv-bag-item small { font-size: 9.5px; color: #94a3b8; line-height: 1.25; }
+    .inv-bag-item.compat { border-color: rgba(74,222,128,0.48); background: rgba(22,101,52,0.18); }
+    .inv-bag-item.incompat { opacity: 0.50; }
+    .inv-bag-item b { font-family: 'Chakra Petch', sans-serif; font-size: 11.5px; color: #f8fafc; line-height: 1.2; }
+    .inv-bag-item small { font-size: 10px; color: #94a3b8; line-height: 1.3; }
     .att-thumb-cv {
-      width: 100%; height: 54px; display: block; border-radius: 6px;
+      width: 100%; height: 56px; display: block; border-radius: 6px;
       background: radial-gradient(circle at 50% 45%, rgba(30,41,59,0.75), rgba(8,12,20,0.95));
       border: 1px solid rgba(255,255,255,0.09); margin: 2px 0;
     }
     .att-slot-cv {
-      width: 100%; height: 34px; display: block; border-radius: 5px;
-      background: rgba(6,10,18,0.75); border: 1px solid rgba(56,189,248,0.22); margin: 2px 0;
+      width: 100%; height: 38px; display: block; border-radius: 5px;
+      background: rgba(6,10,18,0.78); border: 1px solid rgba(56,189,248,0.24); margin: 1px 0;
     }
     .inv-bag-btn {
-      margin-top: auto; padding: 4px 6px; border-radius: 5px; font-family: 'Chakra Petch', sans-serif;
-      font-size: 10px; font-weight: 700; cursor: pointer; border: 1px solid #4ade80;
-      background: #15803d; color: #fff;
+      margin-top: auto; padding: 6px 8px; border-radius: 6px; font-family: 'Chakra Petch', sans-serif;
+      font-size: 10.5px; font-weight: 700; cursor: pointer; border: 1px solid #4ade80;
+      background: #15803d; color: #fff; min-height: 28px;
     }
     .inv-bag-btn:disabled { background: #334155; border-color: #475569; color: #94a3b8; cursor: not-allowed; }
-    @media (max-width: 760px) {
-      .inv-mod-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .inv-bag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 120px; }
+    .shop-att-filters {
+      display: none; gap: 5px; margin-bottom: 7px; overflow-x: auto; flex-wrap: nowrap;
+      padding-bottom: 2px; -webkit-overflow-scrolling: touch;
     }
+    .shop-att-filters.show { display: flex; }
     .inv-hint { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 10px; }
     .inv-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
     .inv-pill { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #e5e7eb; border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; }
@@ -862,25 +898,50 @@
     }
     .inv-close-btn:hover { background: #dc2626; }
     .inv-close-btn:active { transform: scale(0.95); }
-    @media (max-width: 920px), (max-height: 560px), (pointer: coarse) {
-      #invScreen { padding: 8px; align-items: center; justify-content: center; }
-      .inv-card { width: min(520px, 90vw); max-height: 86vh; padding: 8px 10px; border-radius: 10px; }
-      .inv-title { font-size: 13px; margin-bottom: 6px; gap: 6px; }
+    @media (max-width: 920px), (max-height: 580px), (pointer: coarse) {
+      #invScreen { padding: 6px; align-items: center; justify-content: center; }
+      .inv-card {
+        width: min(760px, 96vw); max-height: 92vh; padding: 9px 10px; border-radius: 11px;
+        display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      }
+      .inv-title { font-size: 13.5px; margin-bottom: 6px; gap: 6px; }
       .inv-small { display: none; }
-      .inv-close-btn { font-size: 11px; padding: 4px 10px; }
+      .inv-close-btn { font-size: 11px; padding: 5px 11px; }
+      .inv-mobile-tabs { display: flex; }
+      .inv-card[data-mtab="weapons"] .inv-mod-panel { display: none; }
+      .inv-card[data-mtab="mods"] .inv-cols { display: none; }
+      .inv-card[data-mtab="mods"] .inv-note { display: none; }
       .inv-cols { grid-template-columns: 1fr 1fr !important; gap: 6px; }
       .inv-col { padding: 5px; border-radius: 8px; min-width: 0; }
       .inv-sub { font-size: 9.5px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .inv-pick { gap: 4px; margin-bottom: 4px; }
-      .inv-pill { padding: 2px 7px; font-size: 9.5px; }
-      .inv-slot, .inv-slot.empty { min-height: 60px; padding: 4px 5px; margin-bottom: 5px; gap: 2px; border-radius: 7px; }
-      .inv-slot canvas { width: auto; max-width: 108px; height: 34px; }
+      .inv-pill { padding: 4px 8px; font-size: 10px; }
+      .inv-slot, .inv-slot.empty { min-height: 62px; padding: 5px; margin-bottom: 5px; gap: 2px; border-radius: 7px; }
+      .inv-slot canvas { width: auto; max-width: 112px; height: 34px; }
       .inv-slot .bi-num { font-size: 8px; }
       .inv-slot .bi-w { font-size: 10.5px; line-height: 1.1; text-align: center; }
       .bi-ammo { font-size: 9px; }
-      .inv-note { font-size: 9px; margin-top: 3px; line-height: 1.25; }
+      .inv-note { font-size: 9.5px; margin-top: 4px; line-height: 1.25; }
+      .inv-mod-panel { margin-top: 0; padding: 8px 9px; gap: 6px; }
+      .inv-mod-head { font-size: 11.5px; gap: 6px; }
+      .inv-mod-stats { font-size: 9.8px; padding: 4px 7px; }
+      .inv-mod-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+      .inv-mod-slot { padding: 5px 6px; gap: 2px; }
+      .inv-mod-slot small { font-size: 8px; }
+      .inv-mod-slot b { font-size: 9.8px; }
+      .inv-mod-rm { font-size: 9px; padding: 4px 5px; min-height: 26px; }
+      .att-slot-cv { height: 30px; }
+      .inv-bag-grid { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 6px; max-height: none; overflow-y: visible; }
+      .inv-bag-item { padding: 6px; gap: 3px; }
+      .inv-bag-item b { font-size: 10.5px; }
+      .inv-bag-item small { font-size: 9px; }
+      .inv-bag-btn { padding: 6px; font-size: 10px; min-height: 30px; }
       .bi-ghost { padding: 4px 6px; font-size: 10px; }
       .bi-ghost canvas { width: 110px; height: 42px; }
+    }
+    @media (max-width: 540px) {
+      .inv-mod-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .inv-bag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     #frostVignette {
       position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; transition: opacity 0.2s;
@@ -903,7 +964,7 @@
     #shopPromptBanner.show { display: block; }
     .shop-card {
       background: rgba(10, 14, 22, 0.98); border: 1.5px solid #fbbf24; border-radius: 13px;
-      padding: 12px 14px; width: min(700px, 90vw); max-height: 78vh; display: flex; flex-direction: column;
+      padding: 14px 16px; width: min(860px, 94vw); max-height: 84vh; display: flex; flex-direction: column;
       box-shadow: 0 20px 52px rgba(0, 0, 0, 0.88);
     }
     .shop-head {
@@ -959,12 +1020,22 @@
     .touch-circle-btn.crouch-accent { border-color: rgba(74, 222, 128, 0.82); background: rgba(21, 128, 61, 0.26); }
     .touch-circle-btn.toggled-on { background: rgba(250, 204, 21, 0.58) !important; border-color: #fef08a !important; box-shadow: 0 0 16px rgba(250, 204, 21, 0.65); color: #fff; }
     .touch-circle-btn.crouch-accent.toggled-on { background: rgba(34, 197, 94, 0.56) !important; border-color: #bbf7d0 !important; box-shadow: 0 0 16px rgba(34, 197, 94, 0.6); }
-    @media (max-width: 760px) {
-      .shop-card { width: min(500px, 92vw); padding: 9px; max-height: 76vh; }
-      .shop-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 5px; }
+    @media (max-width: 920px), (max-height: 580px), (pointer: coarse) {
+      .shop-card { width: min(720px, 96vw); padding: 9px 10px; max-height: 90vh; }
+      .shop-head { padding-bottom: 6px; margin-bottom: 6px; }
+      .shop-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; -webkit-overflow-scrolling: touch; }
+      .shop-tab { flex: 0 0 auto; font-size: 10px; padding: 6px 9px; white-space: nowrap; }
+      .shop-grid { grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; -webkit-overflow-scrolling: touch; }
       .shop-title { font-size: 14px; }
-      .shop-coins-pill { font-size: 12px; padding: 2px 7px; }
-      .shop-tab { font-size: 9.5px; padding: 4px 7px; }
+      .shop-coins-pill { font-size: 12px; padding: 3px 8px; }
+      .att-thumb-cv { height: 46px; }
+      .shop-buy-btn { min-height: 30px; padding: 6px; font-size: 10.5px; }
+    }
+    @media (max-width: 480px) {
+      .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+      .shop-item { padding: 6px; }
+      .shop-item-name { font-size: 11px; }
+      .shop-item-stats, .shop-item-cat { font-size: 9px; }
     }
     .vol-control {
       display: flex; align-items: center; gap: 8px;
@@ -1365,8 +1436,12 @@
   <!-- BOT TACTICAL CONTEXT MENU -->
   <!-- INVENTARIO (B) -->
   <div id="invScreen" class="overlay-screen hidden">
-    <div class="inv-card">
+    <div class="inv-card" id="invCardBox" data-mtab="weapons">
       <div class="inv-title"><span>🎒 INVENTARIO</span><span class="inv-small">B cerrar · E curarte · Clic der. cura al compañero seleccionado</span><button class="inv-close-btn" id="invCloseBtn" type="button">✕ CERRAR</button></div>
+      <div class="inv-mobile-tabs" id="invMobTabs">
+        <button type="button" class="inv-mob-tab active" data-mtab="weapons" onclick="setInvMobileTab('weapons')">🔫 ARMAS Y EQUIPO</button>
+        <button type="button" class="inv-mob-tab" data-mtab="mods" onclick="setInvMobileTab('mods')">🔧 ACCESORIOS (<span id="invMobAttCnt">0</span>)</button>
+      </div>
       <div class="inv-cols">
         <div class="inv-col" id="invColMe" data-owner="me">
           <div class="inv-sub" id="invMeTitle">TÚ</div>
@@ -1385,9 +1460,12 @@
           <span>🔧 MODIFICAR ARMA (ACCESORIOS)</span>
           <div class="inv-pick" id="invModWepPick" style="margin-bottom:0;"></div>
         </div>
-        <div id="invModWepStats" style="font-size:10.5px;color:#cbd5e1;margin-bottom:7px;font-family:'Chakra Petch',sans-serif;"></div>
+        <div id="invModWepStats" class="inv-mod-stats"></div>
         <div class="inv-mod-slots" id="invModSlots"></div>
-        <div class="inv-sub" style="margin-bottom:5px;">🎒 TUS ACCESORIOS EN MOCHILA (COMPRADOS EN LA TIENDA)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="inv-sub" style="margin-bottom:0;">🎒 TUS ACCESORIOS EN MOCHILA</div>
+          <div class="att-filter-bar" id="invAttFilterBar"></div>
+        </div>
         <div class="inv-bag-grid" id="invAttBag"></div>
       </div>
       <div class="inv-note" style="margin-top:8px;">Arrastra un arma fuera del panel para tirarla · arrástrala al inventario de tu compañero para cambiársela · toca un arma propia para instalarle accesorios.</div>
@@ -1437,6 +1515,7 @@
         <button class="shop-tab" data-tab="traits">⚡ RASGOS (<span id="shopTraitsCount">0/6</span>)</button>
         <button class="shop-tab" data-tab="supplies">🎒 SUMINISTROS</button>
       </div>
+      <div class="shop-att-filters" id="shopAttFilterBar"></div>
       <div class="shop-grid" id="shopGrid"></div>
     </div>
   </div>
@@ -8670,10 +8749,26 @@
      * BOT TACTICAL MENU (GIVE / SWAP WEAPON)
      *************************************************************************/
     /* ============ INVENTARIO (B) ============ */
-    const invUI = { open: false, mate: null, drag: null, key: '', modSlot: 1 };
+    const invUI = { open: false, mate: null, drag: null, key: '', modSlot: 1, mobileTab: 'weapons', attFilter: 'all' };
     const mapUI = { open: false };
     const TAU = Math.PI * 2;
-    const shopUI = { open: false, tab: 'primary' };
+    const shopUI = { open: false, tab: 'primary', attFilter: 'all' };
+    const ATT_FILTERS = [
+      { key: 'all', label: 'Todos' },
+      { key: 'optic', label: '🎯 Ópticas' },
+      { key: 'muzzle', label: '🔇 Boca' },
+      { key: 'mag', label: '📦 Cargador' },
+      { key: 'grip', label: '🔦 Acople' }
+    ];
+    window.setShopAttFilter = function (f) { shopUI.attFilter = f; renderShop(); };
+    window.setInvAttFilter = function (f) { invUI.attFilter = f; invUI.key = ''; renderInventory(); };
+    window.setInvMobileTab = function (tab) {
+      invUI.mobileTab = tab;
+      const box = document.getElementById('invCardBox');
+      if (box) box.dataset.mtab = tab;
+      document.querySelectorAll('#invMobTabs .inv-mob-tab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
+      if (tab === 'mods') renderInventoryModPanel();
+    };
     function overlayOpen() { return invUI.open || mapUI.open || shopUI.open || buildUI.open; }
 
     function openShop() {
@@ -8703,6 +8798,8 @@
       if (attCntEl) attCntEl.textContent = String((player.attachments || []).length);
       document.querySelectorAll('#shopTabs .shop-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === shopUI.tab));
       const grid = document.getElementById('shopGrid');
+      const sfBarTop = document.getElementById('shopAttFilterBar');
+      if (sfBarTop && shopUI.tab !== 'attachments') sfBarTop.classList.remove('show');
       const coins = player.coins || 0;
 
       if (shopUI.tab === 'primary' || shopUI.tab === 'secondary') {
@@ -8733,9 +8830,15 @@
           drawWeaponModel(cv.getContext('2d'), cv.dataset.wid, 90, 30, 1.3);
         });
       } else if (shopUI.tab === 'attachments') {
+        const sfBar = document.getElementById('shopAttFilterBar');
+        if (sfBar) {
+          sfBar.classList.add('show');
+          sfBar.innerHTML = ATT_FILTERS.map(fl => `<button type="button" class="att-filter-btn ${shopUI.attFilter === fl.key ? 'active' : ''}" onclick="setShopAttFilter('${fl.key}')">${fl.label}</button>`).join('');
+        }
         const bag = player.attachments || [];
         const actW = getActiveWeapon();
-        grid.innerHTML = Object.values(ATTACHMENTS).map(a => {
+        const attList = Object.values(ATTACHMENTS).filter(a => shopUI.attFilter === 'all' || a.slotType === shopUI.attFilter);
+        grid.innerHTML = attList.map(a => {
           const inBag = bag.filter(x => x === a.id).length;
           const slotLbl = (ATTACHMENT_SLOTS.find(s => s.key === a.slotType) || {}).label || a.slotType;
           const compatNow = actW ? isAttachmentCompatible(a.id, actW.id) : false;
@@ -8976,21 +9079,30 @@
       slotsEl.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
 
       const bag = player.attachments || [];
+      const mobCnt = document.getElementById('invMobAttCnt');
+      if (mobCnt) mobCnt.textContent = String(bag.length);
+      const ifBar = document.getElementById('invAttFilterBar');
+      if (ifBar) {
+        ifBar.innerHTML = ATT_FILTERS.map(fl => `<button type="button" class="att-filter-btn ${invUI.attFilter === fl.key ? 'active' : ''}" onclick="setInvAttFilter('${fl.key}')">${fl.label}</button>`).join('');
+      }
       if (!bag.length) {
-        bagEl.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;padding:6px 2px;">No tienes accesorios en la mochila. Compra miras (1.5x a 8x), silenciadores, cargadores o láseres en la <b>🛒 Tienda → 🔧 ACCESORIOS</b>.</div>';
+        bagEl.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;padding:8px 4px;">No tienes accesorios en la mochila. Compra miras (1.5x a 8x), silenciadores, cargadores o láseres en la <b>🛒 Tienda → 🔧 ACCESORIOS</b>.</div>';
       } else {
-        bagEl.innerHTML = bag.map((attId, idx) => {
-          const a = ATTACHMENTS[attId];
-          if (!a) return '';
-          const compat = isAttachmentCompatible(attId, selW.id);
-          return `<div class="inv-bag-item ${compat ? 'compat' : 'incompat'}">
-            <b>${a.name}</b>
-            <canvas class="att-slot-cv" data-attid="${a.id}" width="140" height="44"></canvas>
-            <small>${a.desc}</small>
-            <button type="button" class="inv-bag-btn" ${compat ? '' : 'disabled'} onclick="equipAttachmentToSelectedWeapon(${idx})">${compat ? `✔ EQUIPAR EN ${def.name.split(' ')[0].toUpperCase()}` : '✖ INCOMPATIBLE'}</button>
-          </div>`;
-        }).join('');
-        bagEl.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
+        const filtered = bag.map((attId, idx) => ({ attId, idx, a: ATTACHMENTS[attId] })).filter(x => x.a && (invUI.attFilter === 'all' || x.a.slotType === invUI.attFilter));
+        if (!filtered.length) {
+          bagEl.innerHTML = '<div style="grid-column:1/-1;font-size:11px;color:#94a3b8;padding:6px 4px;">No tienes accesorios de esta categoría en la mochila.</div>';
+        } else {
+          bagEl.innerHTML = filtered.map(({ attId, idx, a }) => {
+            const compat = isAttachmentCompatible(attId, selW.id);
+            return `<div class="inv-bag-item ${compat ? 'compat' : 'incompat'}">
+              <b>${a.name}</b>
+              <canvas class="att-slot-cv" data-attid="${a.id}" width="140" height="44"></canvas>
+              <small>${a.desc}</small>
+              <button type="button" class="inv-bag-btn" ${compat ? '' : 'disabled'} onclick="equipAttachmentToSelectedWeapon(${idx})">${compat ? `✔ EQUIPAR EN ${def.name.split(' ')[0].toUpperCase()}` : '✖ INCOMPATIBLE'}</button>
+            </div>`;
+          }).join('');
+          bagEl.querySelectorAll('canvas[data-attid]').forEach(cv => drawAttachmentIcon(cv, cv.dataset.attid));
+        }
       }
     }
     function renderInventory() {
@@ -9000,7 +9112,7 @@
       document.getElementById('invMateTitle').textContent = m ? `COMPAÑERO · ${m.name} · ${m.downed ? 'ABATIDO' : '❤ ' + Math.ceil(m.hp) + '/' + m.maxHp}` : 'SIN COMPAÑEROS';
       if (invUI.drag) return;
       const sk = w => w ? w.id + ':' + w.mag + ':' + w.reserve + ':' + JSON.stringify(w.mods || {}) : '-';
-      const key = [1, 2].map(n => sk(player.slots[n])).join('|') + '#' + (m ? [m.id, m.downed, sk(m.slots[1]), sk(m.slots[2])].join('|') : '') + '#' + bots.length + '#' + invUI.modSlot + '#' + (player.attachments || []).join(',');
+      const key = [1, 2].map(n => sk(player.slots[n])).join('|') + '#' + (m ? [m.id, m.downed, sk(m.slots[1]), sk(m.slots[2])].join('|') : '') + '#' + bots.length + '#' + invUI.modSlot + '#' + invUI.attFilter + '#' + (player.attachments || []).join(',');
       if (key === invUI.key) return;
       invUI.key = key;
       for (const n of [1, 2]) fillSlot(document.getElementById('invMe' + n), player.slots[n], n, true);
@@ -11347,34 +11459,87 @@
       };
     }
 
+    function create3DPantsTexture(lk) {
+      const S = Math.max(256, getGfxCfg().clothSz || 256);
+      const sig = `pants_v3|${S}|${lk.outfit}|${lk.pants}|${lk.pattern}`;
+      if (fps3d.lookTexCache[sig]) return fps3d.lookTexCache[sig];
+      const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const c = cv.getContext('2d');
+      c.scale(S / 256, S / 256);
+      const base = lk.pants || '#1e293b';
+      const g = c.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, shade(base, -12));
+      g.addColorStop(0.45, base);
+      g.addColorStop(0.82, shade(base, -10));
+      g.addColorStop(1, shade(base, -26));
+      c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+
+      // Tejido sarga / ripstop diagonal
+      c.strokeStyle = 'rgba(0,0,0,0.08)'; c.lineWidth = 1.2;
+      for (let i = -256; i < 512; i += 7) {
+        c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 256, 256); c.stroke();
+      }
+      // Camuflaje en pantalones si el traje lleva camuflaje
+      const pat = lk.pattern || 'none';
+      if (pat === 'camo' || pat === 'desert' || pat === 'urban' || pat === 'snow') {
+        const cols = pat === 'camo' ? ['#1e3a1e', '#4d5d2e', '#1a1d17'] : (pat === 'desert' ? ['#9a6b35', '#d6b888', '#684822'] : (pat === 'snow' ? ['#e2e8f0', '#94a3b8', '#cbd5e1'] : ['#334155', '#64748b', '#0f172a']));
+        for (let k = 0; k < 18; k++) {
+          c.fillStyle = cols[k % 3]; c.globalAlpha = 0.58;
+          c.beginPath();
+          c.ellipse(((k * 73 + 17) % 240) + 8, ((k * 97 + 13) % 230) + 12, 20 + (k % 4) * 6, 10 + (k % 3) * 5, k * 0.65, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      }
+      // Costuras laterales dobles + pliegues en rodillas y tobillos
+      for (const sx of [64, 192]) {
+        c.strokeStyle = 'rgba(0,0,0,0.34)'; c.lineWidth = 2.4;
+        c.beginPath(); c.moveTo(sx, 0); c.lineTo(sx, 256); c.stroke();
+        c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,0.14)'; c.lineWidth = 1.1;
+        c.beginPath(); c.moveTo(sx + 3.5, 0); c.lineTo(sx + 3.5, 256); c.stroke();
+        c.setLineDash([]);
+      }
+      for (const ky of [112, 126, 138, 212, 226]) {
+        c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 2.6;
+        c.beginPath(); c.moveTo(16, ky); c.quadraticCurveTo(128, ky + 8, 240, ky); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 1.3;
+        c.beginPath(); c.moveTo(16, ky - 2); c.quadraticCurveTo(128, ky + 6, 240, ky - 2); c.stroke();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = Math.min(4, getGfxCfg().aniso || 2);
+      fps3d.lookTexCache[sig] = tex;
+      return tex;
+    }
+
     function create3DClothingTexture(lk) {
       const S = Math.max(256, getGfxCfg().clothSz || 256);
-      const sig = `v2|${S}|${lk.outfit}|${lk.body}|${lk.accent}|${lk.pattern}`;
+      const sig = `v3|${S}|${lk.outfit}|${lk.body}|${lk.accent}|${lk.pattern}`;
       if (fps3d.lookTexCache[sig]) return fps3d.lookTexCache[sig];
       const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
       const c = cv.getContext('2d');
       c.scale(S / 256, S / 256);
 
-      // Base de tela con sombreado vertical suave (hombros más claros, cintura sombreada)
       const baseCol = lk.body || '#1d4ed8';
       const grd = c.createLinearGradient(0, 0, 0, 256);
-      grd.addColorStop(0, shade(baseCol, 14));
-      grd.addColorStop(0.5, baseCol);
-      grd.addColorStop(1, shade(baseCol, -18));
+      grd.addColorStop(0, shade(baseCol, 18));
+      grd.addColorStop(0.38, baseCol);
+      grd.addColorStop(0.78, shade(baseCol, -12));
+      grd.addColorStop(1, shade(baseCol, -26));
       c.fillStyle = grd; c.fillRect(0, 0, 256, 256);
 
-      // Trama fina de tejido táctico (ripstop / algodón)
-      c.fillStyle = 'rgba(0,0,0,0.055)';
-      for (let y = 0; y < 256; y += 6) c.fillRect(0, y, 256, 1.5);
-      for (let x = 0; x < 256; x += 8) c.fillRect(x, 0, 1.5, 256);
+      // Trama fina ripstop / tejido técnico con micro-relieve
+      c.fillStyle = 'rgba(0,0,0,0.06)';
+      for (let y = 0; y < 256; y += 5) c.fillRect(0, y, 256, 1.3);
+      for (let x = 0; x < 256; x += 6) c.fillRect(x, 0, 1.2, 256);
+      c.fillStyle = 'rgba(255,255,255,0.03)';
+      for (let y = 2; y < 256; y += 10) c.fillRect(0, y, 256, 1);
 
-      // Patrón / Camuflaje nítido
       const pat = lk.pattern || 'none';
       if (pat === 'camo' || pat === 'desert' || pat === 'urban') {
         const cols = pat === 'camo' ? ['#1e3a1e', '#4d5d2e', '#1a1d17'] : (pat === 'desert' ? ['#9a6b35', '#d6b888', '#684822'] : ['#334155', '#64748b', '#0f172a']);
-        for (let k = 0; k < 28; k++) {
-          c.fillStyle = cols[k % 3];
-          c.globalAlpha = 0.72;
+        for (let k = 0; k < 32; k++) {
+          c.fillStyle = cols[k % 3]; c.globalAlpha = 0.72;
           c.beginPath();
           c.ellipse(((k * 67 + 19) % 240) + 8, ((k * 89 + 11) % 230) + 12, 22 + (k % 5) * 6, 12 + (k % 3) * 5, k * 0.7, 0, Math.PI * 2);
           c.fill();
@@ -11401,7 +11566,7 @@
         for (let y = 48; y < 180; y += 26) { c.fillRect(92, y, 72, 9); c.fillRect(122, y - 5, 12, 22); }
       } else if (pat === 'snow') {
         const cols = ['#e2e8f0', '#94a3b8', '#cbd5e1'];
-        for (let k = 0; k < 26; k++) {
+        for (let k = 0; k < 28; k++) {
           c.fillStyle = cols[k % 3]; c.globalAlpha = 0.78;
           c.beginPath(); c.ellipse(((k * 71 + 15) % 240) + 8, ((k * 83 + 17) % 230) + 12, 24 + (k % 4) * 7, 11 + (k % 3) * 5, k * 0.6, 0, Math.PI * 2); c.fill();
         }
@@ -11416,66 +11581,62 @@
         }
       }
 
-      // Sombreado anatómico de tela (pecho, costados y oclusión en cintura)
-      const chestHL = c.createRadialGradient(128, 72, 10, 128, 86, 118);
-      chestHL.addColorStop(0, 'rgba(255,255,255,0.14)');
-      chestHL.addColorStop(0.65, 'rgba(255,255,255,0.02)');
-      chestHL.addColorStop(1, 'rgba(0,0,0,0.24)');
-      c.fillStyle = chestHL; c.fillRect(0, 0, 256, 256);
-
-      // Costuras princesa/laterales dobles y pespuntes
-      c.strokeStyle = 'rgba(0,0,0,0.32)'; c.lineWidth = 2.4;
-      c.beginPath(); c.moveTo(42, 0); c.lineTo(46, 240); c.moveTo(214, 0); c.lineTo(210, 240); c.stroke();
-      c.setLineDash([4, 4]);
-      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(46, 0); c.lineTo(50, 240); c.moveTo(210, 0); c.lineTo(206, 240); c.stroke();
+      // Sombreado anatómico de pectorales, espalda y cintura
+      for (const px of [96, 160]) {
+        const pec = c.createRadialGradient(px, 74, 4, px, 78, 38);
+        pec.addColorStop(0, 'rgba(255,255,255,0.14)');
+        pec.addColorStop(0.75, 'rgba(0,0,0,0.02)');
+        pec.addColorStop(1, 'rgba(0,0,0,0.18)');
+        c.fillStyle = pec; c.fillRect(px - 42, 34, 84, 86);
+      }
+      // Costuras princesa, hombros y pespuntes dobles
+      c.strokeStyle = 'rgba(0,0,0,0.34)'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(42, 0); c.lineTo(48, 244); c.moveTo(214, 0); c.lineTo(208, 244); c.stroke();
+      c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(46, 0); c.lineTo(52, 244); c.moveTo(210, 0); c.lineTo(204, 244); c.stroke();
       c.setLineDash([]);
 
-      // Pliegues naturales de caída de tela sobre el torso y cintura
-      for (let f = 0; f < 5; f++) {
-        const fx = 56 + f * 34;
-        c.strokeStyle = 'rgba(0,0,0,0.18)'; c.lineWidth = 2.4;
-        c.beginPath(); c.moveTo(fx, 154); c.quadraticCurveTo(fx + 8, 188, fx - 4, 224); c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 1.4;
-        c.beginPath(); c.moveTo(fx + 2, 154); c.quadraticCurveTo(fx + 10, 188, fx - 2, 224); c.stroke();
+      // Pliegues realistas de caída de tela sobre el torso y cintura
+      for (let f = 0; f < 6; f++) {
+        const fx = 46 + f * 32;
+        c.strokeStyle = 'rgba(0,0,0,0.20)'; c.lineWidth = 2.6;
+        c.beginPath(); c.moveTo(fx, 144); c.quadraticCurveTo(fx + 9, 184, fx - 5, 228); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(fx + 2, 144); c.quadraticCurveTo(fx + 11, 184, fx - 3, 228); c.stroke();
       }
 
-      // Detalles finos de confección por tipo de traje
       const outfit = lk.outfit || 'jacket';
       if (outfit === 'jacket' || outfit === 'coat') {
         c.fillStyle = shade(lk.accent || '#38bdf8', -6);
-        c.fillRect(108, 0, 40, 228);
-        // Sombra de bordes internos de chaqueta + dientes de cremallera / botones
-        c.fillStyle = 'rgba(0,0,0,0.34)';
-        c.fillRect(104, 0, 5, 228); c.fillRect(147, 0, 5, 228);
-        c.fillStyle = '#0f172a'; c.fillRect(126, 0, 4, 228);
-        c.fillStyle = '#94a3b8';
-        for (let zy = 14; zy < 216; zy += 12) c.fillRect(125, zy, 6, 3);
-        // Bolsillos de pecho y cadera con solapas sombreadas
-        for (const [px, py, pw, ph] of [[62, 68, 32, 30], [162, 68, 32, 30], [60, 148, 34, 38], [162, 148, 34, 38]]) {
-          c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(px, py, pw, ph);
-          c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(px - 1, py, pw + 2, 9);
-          c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.2; c.strokeRect(px, py, pw, ph);
+        c.fillRect(108, 0, 40, 232);
+        c.fillStyle = 'rgba(0,0,0,0.36)';
+        c.fillRect(103, 0, 6, 232); c.fillRect(147, 0, 6, 232);
+        c.fillStyle = '#0f172a'; c.fillRect(126, 0, 4, 232);
+        c.fillStyle = '#cbd5e1';
+        for (let zy = 14; zy < 216; zy += 11) c.fillRect(125, zy, 6, 3);
+        for (const [px, py, pw, ph] of [[60, 66, 34, 32], [162, 66, 34, 32], [58, 146, 36, 40], [162, 146, 36, 40]]) {
+          c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(px, py, pw, ph);
+          c.fillStyle = 'rgba(0,0,0,0.30)'; c.fillRect(px - 1, py, pw + 2, 9);
+          c.strokeStyle = 'rgba(255,255,255,0.14)'; c.lineWidth = 1.2; c.strokeRect(px, py, pw, ph);
         }
       } else if (outfit === 'tactical' || outfit === 'armor') {
-        // Trama balística de kevlar + cintas MOLLE con costuras verticales
-        c.fillStyle = 'rgba(15,23,42,0.52)';
-        for (let y = 68; y < 192; y += 20) {
-          c.fillRect(58, y, 140, 9);
-          c.fillStyle = 'rgba(255,255,255,0.10)';
-          for (let sx = 68; sx < 194; sx += 18) c.fillRect(sx, y, 2, 9);
-          c.fillStyle = 'rgba(15,23,42,0.52)';
+        c.fillStyle = 'rgba(15,23,42,0.54)';
+        for (let y = 66; y < 194; y += 20) {
+          c.fillRect(56, y, 144, 9);
+          c.fillStyle = 'rgba(255,255,255,0.12)';
+          for (let sx = 66; sx < 196; sx += 18) c.fillRect(sx, y, 2, 9);
+          c.fillStyle = 'rgba(15,23,42,0.54)';
         }
         c.fillStyle = lk.accent || '#38bdf8'; c.fillRect(92, 42, 72, 14);
         c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 2; c.strokeRect(92, 42, 72, 14);
       } else if (outfit === 'medic' || pat === 'medic') {
-        c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(125, 0, 6, 230);
+        c.fillStyle = 'rgba(0,0,0,0.16)'; c.fillRect(125, 0, 6, 232);
         c.fillStyle = '#ffffff'; c.fillRect(102, 48, 52, 52);
         c.strokeStyle = 'rgba(15,23,42,0.28)'; c.lineWidth = 2; c.strokeRect(102, 48, 52, 52);
         c.fillStyle = '#dc2626'; c.fillRect(121, 56, 14, 36); c.fillRect(110, 67, 36, 14);
       } else if (outfit === 'hazmat') {
-        c.fillStyle = '#111827'; c.fillRect(122, 0, 12, 232);
-        c.fillStyle = '#475569'; c.fillRect(126, 0, 4, 232);
+        c.fillStyle = '#111827'; c.fillRect(122, 0, 12, 236);
+        c.fillStyle = '#64748b'; c.fillRect(126, 0, 4, 236);
         c.fillStyle = '#facc15'; c.fillRect(0, 118, 256, 14); c.fillRect(0, 194, 256, 14);
         c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 132, 256, 3); c.fillRect(0, 208, 256, 3);
       } else if (outfit === 'cyber') {
@@ -11483,22 +11644,18 @@
         c.strokeRect(70, 34, 116, 150);
         c.beginPath(); c.moveTo(70, 92); c.lineTo(186, 92); c.moveTo(128, 34); c.lineTo(128, 184); c.stroke();
         c.fillStyle = lk.accent || '#22d3ee';
-        c.beginPath(); c.arc(128, 92, 15, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(128, 92, 11, 0, Math.PI * 2); c.fill();
       } else if (outfit === 'hoodie') {
-        c.fillStyle = 'rgba(0,0,0,0.24)'; c.fillRect(78, 148, 100, 52);
-        c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.6; c.strokeRect(78, 148, 100, 52);
-        c.strokeStyle = lk.accent || '#e2e8f0'; c.lineWidth = 3.2;
-        c.beginPath(); c.moveTo(116, 8); c.lineTo(114, 74); c.moveTo(140, 8); c.lineTo(142, 74); c.stroke();
-      } else {
-        // Camiseta / básica con cuello acanalado y pliegue pectoral
-        c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = 3;
-        c.beginPath(); c.arc(128, 0, 32, 0.15, Math.PI - 0.15); c.stroke();
+        // Textura felpa + costuras del bolsillo canguro y dobladillo acanalado
+        c.strokeStyle = 'rgba(0,0,0,0.24)'; c.lineWidth = 2;
+        c.strokeRect(72, 132, 112, 66);
+        c.fillStyle = 'rgba(0,0,0,0.20)';
+        for (let rx = 0; rx < 256; rx += 6) c.fillRect(rx, 218, 2.5, 38);
       }
-      // Dobladillo inferior acanalado con pespunte
-      c.fillStyle = 'rgba(0,0,0,0.34)'; c.fillRect(0, 228, 256, 28);
-      c.fillStyle = 'rgba(255,255,255,0.08)';
-      for (let rx = 0; rx < 256; rx += 8) c.fillRect(rx, 232, 2, 22);
-      const tex = applyTexQuality(new THREE.CanvasTexture(cv));
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = Math.min(4, getGfxCfg().aniso || 2);
       fps3d.lookTexCache[sig] = tex;
       return tex;
     }
@@ -12251,14 +12408,18 @@
         if (opticInfo.kind !== 'iron') {
           attachOptic3D(opticInfo.kind, optBaseY, 0.8);
         } else {
-          // Miras de hierro 3-puntos de tritio (100% 3D)
-          addPart(wBox(0.46, 0.76, 0.58, '#0f172a'), -0.58, optBaseY + 0.34, -2.0);
-          addPart(wBox(0.46, 0.76, 0.58, '#0f172a'), 0.58, optBaseY + 0.34, -2.0);
-          addPart(fps3dSph(0.11, '#e2e8f0', { basic: true }), -0.56, optBaseY + 0.48, -2.30);
-          addPart(fps3dSph(0.11, '#e2e8f0', { basic: true }), 0.56, optBaseY + 0.48, -2.30);
-          addPart(wBox(0.28, 0.78, 0.52, '#0f172a'), 0, optBaseY + 0.36, isDeagle ? 7.8 : 6.8);
-          addPart(fps3dSph(0.13, '#4ade80', { basic: true }), 0, optBaseY + 0.52, isDeagle ? 7.5 : 6.5);
-          g.userData.sightY = optBaseY + 0.52; g.userData.sightZ = -2.0; g.userData.opticKind = 'iron';
+          // Miras de hierro de pistola esculpidas en cola de milano (dovetail U-notch + rampa delantera con tritio)
+          const rZ = -2.05, fZ = isDeagle ? 8.0 : (isMag ? 10.4 : 6.9);
+          addPart(wBox(1.76, 0.24, 0.85, '#111827', { shininess: 60 }), 0, optBaseY + 0.08, rZ);
+          for (const sx of [-1, 1]) {
+            const wing = wExtrude('p_rear_w', [[-0.42, 0], [0.42, 0], [0.24, 0.78], [-0.42, 0.78]], 0.54, 0.05, '#151921', { shininess: 68 });
+            addPart(wing, sx * 0.55, optBaseY + 0.16, rZ);
+            addPart(fps3dSph(0.095, '#e2e8f0', { basic: true }), sx * 0.52, optBaseY + 0.64, rZ - 0.42);
+          }
+          const fRamp = wExtrude('p_front_r', [[-0.36, 0], [0.68, 0], [0.16, 0.82], [-0.36, 0.82]], 0.30, 0.04, '#111827', { shininess: 68 });
+          addPart(fRamp, 0, optBaseY + 0.08, fZ);
+          addPart(fps3dSph(0.115, '#4ade80', { basic: true }), 0, optBaseY + 0.64, fZ - 0.36);
+          g.userData.sightY = optBaseY + 0.64; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
         }
         g.userData.gripLocal = new THREE.Vector3(0, -2.4, -1.8);
         g.userData.foreLocal = new THREE.Vector3(-0.7, -2.2, -1.2);
@@ -12375,28 +12536,37 @@
         const rod = wCyl(0.16, 0.16, barLen + hgLen * 0.8, '#64748b', { shininess: 78 });
         rod.rotation.x = Math.PI / 2; addPart(rod, 0, -0.58, barStart + (barLen - hgLen * 0.8) * 0.48);
 
-        // Torre de mira delantera con protector circular semicerrado
+        // Torre de mira delantera AKM con tambor de deriva, aletas curvas protectoras (C-hood) y poste fino calibrado
         const fsZ = barStart + barLen - 1.3;
-        const fsTower = wExtrude('ak_fs', [[-0.85, 0], [0.85, 0], [0.45, 2.65], [-0.45, 2.65]], 1.25, 0.08, '#1b2029', steelOpts);
+        const fsTower = wExtrude('ak_fs_v2', [[-1.15, 0], [1.05, 0], [0.55, 2.05], [-0.55, 2.05]], 1.18, 0.08, '#1b2029', steelOpts);
         addPart(fsTower, 0, 0.45, fsZ);
-        addPart(wBox(0.22, 1.25, 0.48, '#181c24'), -0.58, 2.75, fsZ);
-        addPart(wBox(0.22, 1.25, 0.48, '#181c24'), 0.58, 2.75, fsZ);
-        addPart(wBox(0.18, 0.92, 0.32, '#4ade80', { basic: true }), 0, 2.68, fsZ);
+        const wDrum = wCyl(0.42, 0.42, 1.65, '#334155', steelOpts); wDrum.rotation.z = Math.PI / 2; addPart(wDrum, 0, 2.38, fsZ);
+        // Protector semicircular abierto arriba (estilo AK-47 real)
+        const akHood = new THREE.Mesh(
+          new THREE.TorusGeometry(0.76, 0.13, 10, 22, Math.PI * 1.48),
+          matFor('#1b2029', steelOpts)
+        );
+        akHood.rotation.z = Math.PI * 0.76;
+        addPart(akHood, 0, 2.98, fsZ);
+        addPart(wCyl(0.075, 0.10, 0.84, '#181c24', steelOpts), 0, 2.74, fsZ);
+        addPart(fps3dSph(0.095, '#4ade80', { basic: true }), 0, 3.16, fsZ);
 
         // Accesorios acoplados (óptica sobre montura lateral AK, empuñadura, láser, silenciador/compensador)
         attachUnderMods(hgZ, -1.25, 1.55, true);
         if (opticInfo.kind !== 'iron') {
-          // Montura lateral dovetail AK que sube sobre la cubierta
           addPart(wBox(0.32, 2.6, 3.8, '#1e242d', steelOpts), -1.42, 1.25, -0.2);
           addPart(wBox(1.85, 0.36, 6.2, '#1e242d', steelOpts), -0.45, 2.48, 0.2);
           attachOptic3D(opticInfo.kind, 2.65, 0.4);
         } else {
-          // Alza trasera AK con muesca U limpia
-          addPart(wBox(0.55, 0.65, 0.55, '#111827'), -0.52, 2.68, 5.2);
-          addPart(wBox(0.55, 0.65, 0.55, '#111827'), 0.52, 2.68, 5.2);
-          addPart(fps3dSph(0.09, '#e2e8f0', { basic: true }), -0.42, 2.86, 4.92);
-          addPart(fps3dSph(0.09, '#e2e8f0', { basic: true }), 0.42, 2.86, 4.92);
-          g.userData.sightY = 2.94; g.userData.sightZ = -1.5; g.userData.opticKind = 'iron';
+          // Alza trasera tangente AK con rampa graduada, cursor deslizable y muesca en U
+          const leafRamp = wExtrude('ak_rear_ramp', [[0, 0], [3.1, 0], [3.1, 0.62], [0.4, 0.92], [0, 0.85]], 1.55, 0.06, '#1e242d', steelOpts);
+          addPart(leafRamp, 0, 2.15, 4.95);
+          addPart(wBox(1.72, 0.32, 0.75, '#475569', { shininess: 78 }), 0, 2.86, 6.1);
+          for (const sx of [-1, 1]) {
+            addPart(wBox(0.56, 0.55, 0.42, '#141820', steelOpts), sx * 0.50, 3.04, 5.15);
+            addPart(fps3dSph(0.075, '#e2e8f0', { basic: true }), sx * 0.42, 3.14, 4.92);
+          }
+          g.userData.sightY = 3.16; g.userData.sightZ = -1.5; g.userData.opticKind = 'iron';
         }
         const akMuz = attachMuzzleMods(barStart + barLen, 0.45, '#1c2128', 0.85, false, false);
         g.userData.muzzleZ = akMuz + 0.7;
@@ -12643,23 +12813,116 @@
         }
       }
 
-      // 5.7 Óptica 3D diegética O miras de hierro 3D esculpidas
+      // 5.7 Óptica 3D diegética O miras de hierro 3D esculpidas específicas por familia de arma
       const optMountY = railTopY + 0.25;
       if (opticInfo.kind !== 'iron') {
         attachOptic3D(opticInfo.kind, optMountY, 0.6);
       } else {
-        const irY = weaponId === 'm16a4' ? 4.02 : (optMountY + 0.36);
-        // Alza trasera con protección lateral y puntos de alineación
-        addPart(wBox(0.40, 1.12, 0.68, '#111827'), -0.58, irY, -2.2);
-        addPart(wBox(0.40, 1.12, 0.68, '#111827'), 0.58, irY, -2.2);
-        addPart(fps3dSph(0.10, '#e2e8f0', { basic: true }), -0.45, irY + 0.18, -2.55);
-        addPart(fps3dSph(0.10, '#e2e8f0', { basic: true }), 0.45, irY + 0.18, -2.55);
-        // Poste delantero con aletas protectoras y punto verde luminoso
         const fsZ = recL * 0.5 + barL * 0.78;
-        addPart(wBox(0.22, 1.18, 0.52, '#111827'), -0.52, irY, fsZ);
-        addPart(wBox(0.22, 1.18, 0.52, '#111827'), 0.52, irY, fsZ);
-        addPart(wBox(0.20, 1.05, 0.42, '#4ade80', { basic: true }), 0, irY + 0.04, fsZ);
-        g.userData.sightY = irY + 0.24; g.userData.sightZ = -2.2; g.userData.opticKind = 'iron';
+        const rZ = isBullpup ? -3.4 : -2.6;
+        const ironMatOpts = { shininess: 68, texKind: 'gunmetal_dark' };
+
+        if (weaponId === 'm16a4') {
+          // M16A4: diópter A2 integrado en el asa + torre triangular A2 delantera con orejas protectoras
+          const sy = 4.28;
+          addPart(wBox(0.26, 0.92, 1.1, '#1b2029', ironMatOpts), -0.74, sy - 0.04, -3.55);
+          addPart(wBox(0.26, 0.92, 1.1, '#1b2029', ironMatOpts), 0.74, sy - 0.04, -3.55);
+          addPart(wTorus(0.46, 0.095, '#181c24', ironMatOpts), 0, sy, -3.55);
+          const wKnob = wCyl(0.32, 0.32, 0.45, '#475569'); wKnob.rotation.z = Math.PI / 2; addPart(wKnob, 1.02, sy - 0.16, -3.55);
+          // Torre triangular A2 delantera
+          const a2 = wExtrude('m16_a2fs', [[-1.55, 0], [1.45, 0], [0.45, 3.0], [-0.45, 3.0]], 1.05, 0.08, '#1b2029', ironMatOpts);
+          addPart(a2, 0, 0.92, fsZ);
+          for (const sx of [-1, 1]) addPart(wBox(0.20, 1.25, 0.58, '#141820', ironMatOpts), sx * 0.54, sy - 0.02, fsZ);
+          addPart(wCyl(0.07, 0.09, 0.85, '#111827'), 0, sy - 0.34, fsZ);
+          addPart(fps3dSph(0.09, '#4ade80', { basic: true }), 0, sy + 0.04, fsZ);
+          g.userData.sightY = sy + 0.02; g.userData.sightZ = -3.6; g.userData.opticKind = 'iron';
+        } else if (weaponId === 'mp5' || weaponId === 'mp7' || weaponId === 'ump45' || weaponId === 'vector' || weaponId === 'p90' || weaponId === 'uzi') {
+          // Familia H&K / SMG: tambor dióptrico giratorio trasero + mira delantera circular H&K con poste central
+          const sy = optMountY + 0.92;
+          // Base trasera + tambor dióptrico inclinado
+          addPart(wBox(1.82, 0.42, 1.45, '#181c24', ironMatOpts), 0, optMountY + 0.12, rZ);
+          const drum = wCyl(0.58, 0.62, 0.95, '#272f3c', { shininess: 76 });
+          drum.rotation.x = 0.42; addPart(drum, 0, sy - 0.25, rZ + 0.15);
+          addPart(wTorus(0.46, 0.09, '#111827', ironMatOpts), 0, sy, rZ - 0.18);
+          for (const sx of [-1, 1]) {
+            const ear = wExtrude('hk_ear', [[-0.5, 0], [0.5, 0], [0.28, 1.1], [-0.38, 1.1]], 0.24, 0.04, '#1b2029', ironMatOpts);
+            addPart(ear, sx * 0.72, optMountY + 0.22, rZ);
+          }
+          // Anillo circular delantero H&K con poste central afilado
+          addPart(wBox(0.75, 1.15, 0.95, '#1b2029', ironMatOpts), 0, sy - 1.1, fsZ);
+          addPart(wTorus(0.76, 0.125, '#181c24', ironMatOpts), 0, sy, fsZ);
+          addPart(wCyl(0.065, 0.085, 0.78, '#111827'), 0, sy - 0.36, fsZ);
+          addPart(fps3dSph(0.09, '#4ade80', { basic: true }), 0, sy, fsZ);
+          g.userData.sightY = sy; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
+        } else if (weaponId === 'sawedoff') {
+          // Escopeta recortada: banda central fresada + perla clásica de latón
+          const sy = 1.98;
+          addPart(wBox(0.55, 0.32, barL + 2.0, '#272f3c', ironMatOpts), 0, 1.66, recL * 0.5 + barL * 0.44);
+          addPart(fps3dSph(0.18, '#fbbf24', { shininess: 92 }), 0, sy, fsZ + 1.8);
+          g.userData.sightY = sy + 0.05; g.userData.sightZ = -2.0; g.userData.opticKind = 'iron';
+        } else if (isShotgun) {
+          // Escopetas tácticas (SPAS-12, M1014, AA-12, KSG): Ghost-Ring trasero ancho + rampa delantera fibra óptica
+          const sy = optMountY + 0.95;
+          addPart(wBox(1.88, 0.36, 1.4, '#181c24', ironMatOpts), 0, optMountY + 0.12, rZ);
+          addPart(wTorus(0.54, 0.10, '#141820', ironMatOpts), 0, sy, rZ);
+          for (const sx of [-1, 1]) {
+            addPart(wBox(0.24, 1.15, 0.85, '#1f2630', ironMatOpts), sx * 0.78, sy - 0.08, rZ);
+            addPart(fps3dSph(0.085, '#e2e8f0', { basic: true }), sx * 0.78, sy + 0.14, rZ - 0.44);
+          }
+          // Rampa delantera con perla luminosa roja/verde
+          const shF = wExtrude('sg_front', [[-0.55, 0], [1.15, 0], [0.22, 1.25], [-0.55, 1.25]], 0.44, 0.06, '#181c24', ironMatOpts);
+          addPart(shF, 0, sy - 1.05, fsZ);
+          addPart(fps3dSph(0.13, '#ef4444', { basic: true }), 0, sy, fsZ - 0.52);
+          g.userData.sightY = sy; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
+        } else if (isSniper) {
+          // Francotiradores sin mira óptica: alza trasera tangente / BUIS + globo circular delantero de precisión
+          const sy = optMountY + 0.95;
+          addPart(wBox(1.75, 0.38, 1.9, '#181c24', ironMatOpts), 0, optMountY + 0.14, rZ + 0.4);
+          for (const sx of [-1, 1]) {
+            addPart(wBox(0.52, 0.76, 0.48, '#141820', ironMatOpts), sx * 0.48, sy - 0.16, rZ);
+            addPart(fps3dSph(0.08, '#e2e8f0', { basic: true }), sx * 0.42, sy + 0.02, rZ - 0.26);
+          }
+          // Globo circular completo estilo Mosin / tirador de precisión
+          addPart(wBox(0.68, 1.15, 0.95, '#1b2029', ironMatOpts), 0, sy - 1.1, fsZ);
+          addPart(wTorus(0.72, 0.11, '#181c24', ironMatOpts), 0, sy, fsZ);
+          addPart(wCyl(0.055, 0.075, 0.72, '#111827'), 0, sy - 0.34, fsZ);
+          addPart(fps3dSph(0.08, '#4ade80', { basic: true }), 0, sy, fsZ);
+          g.userData.sightY = sy; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
+        } else if (isLMG) {
+          // Ametralladoras pesadas: alza plegable de escalera con tambores laterales + poste delantero pesado con aletas
+          const sy = optMountY + 1.08;
+          addPart(wBox(2.05, 0.45, 2.1, '#1e242d', ironMatOpts), 0, optMountY + 0.16, rZ);
+          const lDrum = wCyl(0.35, 0.35, 2.55, '#475569'); lDrum.rotation.z = Math.PI / 2; addPart(lDrum, 0, optMountY + 0.52, rZ);
+          addPart(wTorus(0.48, 0.095, '#111827', ironMatOpts), 0, sy, rZ);
+          for (const sx of [-1, 1]) addPart(wBox(0.26, 1.25, 0.95, '#1b2029', ironMatOpts), sx * 0.76, sy - 0.08, rZ);
+          // Poste delantero pesado con orejas blindadas
+          const lF = wExtrude('lmg_fs', [[-1.1, 0], [1.1, 0], [0.55, 1.9], [-0.55, 1.9]], 1.25, 0.08, '#1b2029', ironMatOpts);
+          addPart(lF, 0, sy - 2.25, fsZ);
+          for (const sx of [-1, 1]) addPart(wBox(0.24, 1.38, 0.65, '#141820', ironMatOpts), sx * 0.58, sy - 0.02, fsZ);
+          addPart(wCyl(0.08, 0.10, 0.90, '#111827'), 0, sy - 0.38, fsZ);
+          addPart(fps3dSph(0.095, '#4ade80', { basic: true }), 0, sy, fsZ);
+          g.userData.sightY = sy; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
+        } else {
+          // Rifles modernos (M4A1, SCAR-H, AN-94, AUG, FAMAS, Galil, Energía): Miras tácticas abatibles CNC (MBUS)
+          const sy = optMountY + 0.96;
+          addPart(wBox(1.82, 0.36, 1.48, '#181c24', ironMatOpts), 0, optMountY + 0.12, rZ);
+          const clampPin = wCyl(0.20, 0.20, 2.0, '#94a3b8'); clampPin.rotation.z = Math.PI / 2; addPart(clampPin, 0, optMountY + 0.14, rZ);
+          addPart(wTorus(0.45, 0.09, '#111827', ironMatOpts), 0, sy, rZ);
+          for (const sx of [-1, 1]) {
+            const wing = wExtrude('mbus_ear', [[-0.45, 0], [0.45, 0], [0.22, 1.2], [-0.36, 1.2]], 0.24, 0.04, '#242b35', ironMatOpts);
+            addPart(wing, sx * 0.72, optMountY + 0.22, rZ);
+            addPart(fps3dSph(0.075, '#e2e8f0', { basic: true }), sx * 0.72, sy + 0.16, rZ - 0.36);
+          }
+          // Mira delantera abatible con arco protector abierto y poste luminoso
+          addPart(wBox(1.55, 0.36, 1.35, '#181c24', ironMatOpts), 0, sy - 0.95, fsZ);
+          for (const sx of [-1, 1]) {
+            const fEar = wExtrude('mbus_fear', [[-0.38, 0], [0.38, 0], [0.18, 1.35], [-0.28, 1.35]], 0.22, 0.04, '#1b2029', ironMatOpts);
+            addPart(fEar, sx * 0.56, sy - 0.85, fsZ);
+          }
+          addPart(wCyl(0.068, 0.09, 0.84, '#141820'), 0, sy - 0.38, fsZ);
+          addPart(fps3dSph(0.092, '#4ade80', { basic: true }), 0, sy + 0.02, fsZ);
+          g.userData.sightY = sy; g.userData.sightZ = rZ; g.userData.opticKind = 'iron';
+        }
       }
 
       const muzEnd = attachMuzzleMods(recL * 0.5 + barL + 0.4, 0.92, '#181b20', isShotgun ? 1.04 : 0.88, isEnergy, isSilencedDefault);
@@ -13759,7 +14022,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const bodyG = new THREE.Group();
       g.add(bodyG);
 
-      const segs = Math.max(12, Math.min(20, getGfxCfg().segs || 16));
+      const segs = Math.max(16, Math.min(26, getGfxCfg().segs || 18));
       const mkCyl = (rt, rb, h, mat) => {
         const key = `hc_${rt.toFixed(2)}_${rb.toFixed(2)}_${segs}`;
         let geo = fps3d.geo[key];
@@ -13769,90 +14032,139 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const mkSph = (r, mat) => {
         const key = `hs_${segs}`;
         let geo = fps3d.geo[key];
-        if (!geo) { geo = new THREE.SphereGeometry(1, segs, Math.max(10, Math.round(segs * 0.7))); fps3d.geo[key] = geo; }
+        if (!geo) { geo = new THREE.SphereGeometry(1, segs, Math.max(12, Math.round(segs * 0.72))); fps3d.geo[key] = geo; }
         const m = new THREE.Mesh(geo, mat); m.scale.set(r, r, r); return m;
       };
       const mkBox = (w, h, d, mat) => {
         fps3dEnsureGeo();
         const m = new THREE.Mesh(fps3d.geo.box, mat); m.scale.set(w, h, d); return m;
       };
+      const mkLathe = (keyName, profilePts, mat) => {
+        const key = `hl_${keyName}_${segs}`;
+        let geo = fps3d.geo[key];
+        if (!geo) {
+          const pts = profilePts.map(([r, y]) => new THREE.Vector2(Math.max(0.01, r), y));
+          geo = new THREE.LatheGeometry(pts, segs);
+          geo.computeVertexNormals();
+          fps3d.geo[key] = geo;
+        }
+        return new THREE.Mesh(geo, mat);
+      };
+      const mkExtr = (keyName, pts2d, depthZ, bev, mat) => {
+        const key = `he_${keyName}`;
+        let geo = fps3d.geo[key];
+        if (!geo) {
+          const sh = new THREE.Shape();
+          sh.moveTo(pts2d[0][0], pts2d[0][1]);
+          for (let i = 1; i < pts2d.length; i++) sh.lineTo(pts2d[i][0], pts2d[i][1]);
+          sh.closePath();
+          const d = Math.max(0.1, depthZ - bev * 2);
+          geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: bev > 0.01, bevelThickness: bev, bevelSize: bev, bevelSegments: 2 });
+          geo.translate(0, 0, -d * 0.5);
+          geo.computeVertexNormals();
+          fps3d.geo[key] = geo;
+        }
+        return new THREE.Mesh(geo, mat);
+      };
 
       const outfit = lk.outfit || 'jacket';
       const clothTex = create3DClothingTexture(lk);
-      const torsoMat = charMat('#ffffff', { map: clothTex, shininess: 10 });
-      const bodyMat = charMat(lk.body || '#1d4ed8', { shininess: 12 });
-      const bodyDarkMat = charMat(shade(lk.body || '#1d4ed8', -20), { shininess: 12 });
-      const accentMat = charMat(lk.accent || '#38bdf8', { shininess: 18 });
-      const pantsMat = charMat(lk.pants || '#1e293b', { shininess: 8 });
-      const pantsDarkMat = charMat(shade(lk.pants || '#1e293b', -18), { shininess: 8 });
-      const skinMat = charMat(lk.head || '#fcd9b6', { shininess: 14 });
-      const bootMat = charMat(outfit === 'tactical' || outfit === 'ghillie' ? '#2c2219' : '#14171f', { shininess: 24 });
-      const soleMat = charMat('#090b0f', { shininess: 6 });
-      const gloveMat = charMat(outfit === 'hazmat' ? '#e5e7eb' : '#1c2026', { shininess: 18 });
-      const leatherMat = charMat('#1f1b18', { shininess: 22 });
-      const metalMat = charMat('#94a3b8', { shininess: 48, specular: '#cbd5e1' });
+      const pantsTex = create3DPantsTexture(lk);
+      const torsoMat = charMat('#ffffff', { map: clothTex, shininess: 12 });
+      const sleeveMat = charMat('#ffffff', { map: clothTex, shininess: 10 });
+      const bodyMat = charMat(lk.body || '#1d4ed8', { shininess: 14 });
+      const bodyDarkMat = charMat(shade(lk.body || '#1d4ed8', -22), { shininess: 12 });
+      const accentMat = charMat(lk.accent || '#38bdf8', { shininess: 22 });
+      const pantsMat = charMat('#ffffff', { map: pantsTex, shininess: 9 });
+      const pantsDarkMat = charMat(shade(lk.pants || '#1e293b', -18), { shininess: 10 });
+      const skinMat = charMat(lk.head || '#fcd9b6', { shininess: 16 });
+      const bootMat = charMat(outfit === 'tactical' || outfit === 'ghillie' ? '#2c2219' : '#14171f', { shininess: 28 });
+      const soleMat = charMat('#090b0f', { shininess: 8 });
+      const gloveMat = charMat(outfit === 'hazmat' ? '#e5e7eb' : '#1c2026', { shininess: 24 });
+      const leatherMat = charMat('#1f1b18', { shininess: 26 });
+      const metalMat = charMat('#cbd5e1', { shininess: 68, specular: '#ffffff' });
 
       const hipY = 19.6 * bh;
       const thighLen = 9.8 * bh;
       const shinLen = 9.0 * bh;
 
-      // 1. PIERNAS ARTICULADAS (Cadera -> Muslo cónico + bolsillo cargo -> Rodilla + rodillera -> Pantorrilla -> Bota táctica)
+      // 1. PIERNAS ANATÓMICAS ESCULPIDAS (LatheGeometry con curvatura real de cuádriceps y gemelos + bota táctica detallada)
       const makeLeg = (side) => {
         const hip = new THREE.Group();
         hip.position.set(side * 3.15 * bw, hipY, 0);
 
-        // Unión de cadera suave
         const hipCap = mkSph(2.65 * bw * legW, pantsMat); hipCap.scale.set(2.55 * bw * legW, 2.5 * bh, 2.75 * bd * legW); hip.add(hipCap);
 
-        // Muslo anatómico cónico
-        const thigh = mkCyl(2.55 * legW, 2.05 * legW, thighLen, pantsMat);
-        thigh.scale.set(bw, thighLen, bd * 1.05);
-        thigh.position.y = -thighLen * 0.5;
+        // Muslo esculpido anatómicamente con ligera curva de cuádriceps
+        const thigh = mkLathe('thigh', [
+          [2.00, -1.0], [2.22, -0.72], [2.52, -0.35], [2.62, -0.05], [2.42, 0.0]
+        ], pantsMat);
+        thigh.scale.set(bw * legW, thighLen, bd * legW * 1.07);
         hip.add(thigh);
 
-        // Bolsillo cargo montado EN el muslo (se mueve con la pierna)
+        // Bolsillos cargo con solapa y costura, más funda táctica en muslo derecho para outfits tácticos
         if (['tactical', 'armor', 'ghillie', 'jacket', 'hoodie'].includes(outfit)) {
-          const cargo = mkBox(1.1 * bw, 3.8 * bh, 2.6 * bd, pantsDarkMat);
-          cargo.position.set(side * 2.25 * bw * legW, -thighLen * 0.56, 0.25);
+          const cargo = mkExtr('cargo_pkt', [[-1.3, -1.9], [1.3, -1.9], [1.35, 1.6], [-1.35, 1.6]], 1.25, 0.14, pantsDarkMat);
+          cargo.rotation.y = Math.PI * 0.5;
+          cargo.scale.set(bd, bh, bw);
+          cargo.position.set(side * 2.28 * bw * legW, -thighLen * 0.54, 0.25);
           hip.add(cargo);
-          const flap = mkBox(1.25 * bw, 0.85 * bh, 2.75 * bd, leatherMat);
-          flap.position.set(side * 2.28 * bw * legW, -thighLen * 0.37, 0.25);
+          const flap = mkBox(1.32 * bw, 0.85 * bh, 2.85 * bd, leatherMat);
+          flap.position.set(side * 2.34 * bw * legW, -thighLen * 0.34, 0.25);
           hip.add(flap);
         }
-
-        // Articulación de rodilla real
-        const knee = new THREE.Group();
-        knee.position.set(0, -thighLen, 0);
-        const kneeSph = mkSph(2.0 * legW, pantsMat); kneeSph.scale.set(2.0 * bw * legW, 2.0 * bh, 2.1 * bd * legW); knee.add(kneeSph);
-        if (['tactical', 'armor', 'cyber', 'hazmat'].includes(outfit)) {
-          const kpad = mkBox(2.5 * bw * legW, 2.8 * bh, 1.3 * bd, leatherMat);
-          kpad.position.set(0, 0.2, 1.85 * bd * legW);
-          knee.add(kpad);
+        if (side > 0 && ['tactical', 'armor', 'cyber'].includes(outfit)) {
+          // Funda drop-leg con 2 correas ceñidas al muslo derecho
+          for (const sy of [-0.36, -0.68]) {
+            const st = mkCyl(2.58 * legW, 2.52 * legW, 0.65 * bh, leatherMat);
+            st.scale.set(bw, 0.65 * bh, bd * 1.08);
+            st.position.y = thighLen * sy; hip.add(st);
+          }
+          const hols = mkBox(1.25 * bw, 3.6 * bh, 2.0 * bd, leatherMat);
+          hols.position.set(2.45 * bw * legW, -thighLen * 0.52, 0.35); hip.add(hols);
         }
 
-        // Pantorrilla + bota de combate esculpida
-        const shin = mkCyl(1.95 * legW, 1.62 * legW, shinLen * 0.66, pantsMat);
-        shin.scale.set(bw, shinLen * 0.66, bd);
-        shin.position.y = -shinLen * 0.33;
+        // Articulación real de rodilla con rodillera balística moldeada
+        const knee = new THREE.Group();
+        knee.position.set(0, -thighLen, 0);
+        const kneeSph = mkSph(2.02 * legW, pantsMat); kneeSph.scale.set(2.0 * bw * legW, 2.0 * bh, 2.12 * bd * legW); knee.add(kneeSph);
+        if (['tactical', 'armor', 'cyber', 'hazmat'].includes(outfit)) {
+          const kShell = mkExtr('kpad', [[-1.25, -1.35], [1.25, -1.35], [1.45, 0.25], [0.95, 1.45], [-0.95, 1.45], [-1.45, 0.25]], 1.15, 0.22, leatherMat);
+          kShell.scale.set(bw * legW, bh, bd * legW);
+          kShell.position.set(0, 0.15, 1.92 * bd * legW);
+          knee.add(kShell);
+          const kStrap = mkCyl(2.12 * legW, 2.12 * legW, 0.58 * bh, charMat('#111827'));
+          kStrap.scale.set(bw, 0.58 * bh, bd * 1.05); kStrap.position.y = -0.35; knee.add(kStrap);
+        }
+
+        // Pantorrilla esculpida con forma real del gemelo + dobladillo sobre la bota
+        const shin = mkLathe('shin', [
+          [1.58, -0.68], [1.74, -0.50], [2.06, -0.26], [1.96, -0.05], [1.85, 0.0]
+        ], pantsMat);
+        shin.scale.set(bw * legW, shinLen, bd * legW * 1.04);
         knee.add(shin);
 
-        const bootShaft = mkCyl(1.78 * legW, 1.68 * legW, shinLen * 0.42, bootMat);
-        bootShaft.scale.set(bw, shinLen * 0.42, bd);
-        bootShaft.position.y = -shinLen * 0.74;
-        knee.add(bootShaft);
+        const pantCuff = mkCyl(1.94 * legW, 1.82 * legW, 0.9 * bh, pantsDarkMat);
+        pantCuff.scale.set(bw, 0.9 * bh, bd); pantCuff.position.y = -shinLen * 0.58; knee.add(pantCuff);
 
-        const bootFoot = mkBox(3.55 * bw * legW, 2.4 * bh, 6.4 * bd, bootMat);
-        bootFoot.position.set(0, -shinLen + 0.65, 1.25 * bd);
-        knee.add(bootFoot);
+        // Bota de combate esculpida (caña + lengüeta con ojales + empeine + puntera reforzada + suela dentada)
+        const bootShaft = mkCyl(1.82 * legW, 1.72 * legW, shinLen * 0.42, bootMat);
+        bootShaft.scale.set(bw, shinLen * 0.42, bd * 1.05);
+        bootShaft.position.y = -shinLen * 0.76; knee.add(bootShaft);
+        for (let ly = 0; ly < 3; ly++) {
+          const lace = mkBox(1.4 * bw * legW, 0.22 * bh, 0.32 * bd, metalMat);
+          lace.position.set(0, -shinLen * (0.66 + ly * 0.08), 1.76 * bd * legW); knee.add(lace);
+        }
+        const bootFoot = mkExtr('bfoot', [[-1.75, -1.1], [1.75, -1.1], [1.62, 1.15], [-1.62, 1.15]], 6.2 * bd, 0.22, bootMat);
+        bootFoot.scale.set(bw * legW, bh, 1);
+        bootFoot.position.set(0, -shinLen + 0.68, 1.25 * bd); knee.add(bootFoot);
 
         const bootToe = mkSph(1.65, bootMat);
-        bootToe.scale.set(1.75 * bw * legW, 1.15 * bh, 1.9 * bd);
-        bootToe.position.set(0, -shinLen + 0.55, 4.1 * bd);
-        knee.add(bootToe);
+        bootToe.scale.set(1.75 * bw * legW, 1.15 * bh, 1.95 * bd);
+        bootToe.position.set(0, -shinLen + 0.52, 4.15 * bd); knee.add(bootToe);
 
-        const bootSole = mkBox(3.8 * bw * legW, 0.85 * bh, 7.4 * bd, soleMat);
-        bootSole.position.set(0, -shinLen - 0.38, 1.45 * bd);
-        knee.add(bootSole);
+        const bootSole = mkBox(3.85 * bw * legW, 0.88 * bh, 7.5 * bd, soleMat);
+        bootSole.position.set(0, -shinLen - 0.40, 1.48 * bd); knee.add(bootSole);
 
         hip.add(knee);
         bodyG.add(hip);
@@ -13860,201 +14172,210 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       };
       const legL = makeLeg(-1), legR = makeLeg(1);
 
-      // 2. PELVIS + CINTURÓN TÁCTICO AJUSTADO
-      const pelvis = mkCyl(4.95 * bw, 5.15 * bw, 4.2 * bh, pantsMat);
-      pelvis.scale.set(1, 4.2 * bh, 0.66 * (bd / bw));
+      // 2. PELVIS ANATÓMICA + CINTURÓN TÁCTICO DETALLADO
+      const pelvis = mkLathe('pelvis', [
+        [4.85, -2.0], [5.25, -0.6], [5.10, 1.2], [4.75, 2.2]
+      ], pantsMat);
+      pelvis.scale.set(bw, bh, bd * 0.68);
       pelvis.position.set(0, hipY + 0.8 * bh, 0);
       bodyG.add(pelvis);
 
-      // 3. TORSO HUMANO CONTORNEADO + ROPA 3D AJUSTADA POR OUTFIT (upperG gira sobre la cintura)
+      // 3. TORSO HUMANO ANATÓMICO CONTINUO (LatheGeometry cintura -> dorsales -> pecho -> hombros -> clavícula)
       const upperG = new THREE.Group();
       upperG.position.set(0, hipY + 2.4 * bh, 0);
       bodyG.add(upperG);
 
-      // Cinturón ceñido a la cintura real
-      const belt = mkCyl(5.25 * bw, 5.25 * bw, 1.65 * bh, leatherMat);
-      belt.scale.set(1, 1.65 * bh, 0.69 * (bd / bw));
-      belt.position.set(0, 0.35 * bh, 0);
-      upperG.add(belt);
-      const buckle = mkBox(1.9 * bw, 1.45 * bh, 0.75 * bd, metalMat);
-      buckle.position.set(0, 0.35 * bh, 3.65 * bd);
-      upperG.add(buckle);
-      for (const px of [-3.4, 3.4]) {
-        const pouch = mkBox(2.1 * bw, 2.4 * bh, 1.4 * bd, leatherMat);
-        pouch.position.set(px * bw, 0.2 * bh, 2.95 * bd);
-        pouch.rotation.y = px < 0 ? -0.35 : 0.35;
-        upperG.add(pouch);
+      // Cinturón táctico con hebilla Cobra metálica + 2 bolsos laterales
+      const belt = mkCyl(5.28 * bw, 5.28 * bw, 1.72 * bh, leatherMat);
+      belt.scale.set(1, 1.72 * bh, 0.70 * (bd / bw));
+      belt.position.set(0, 0.35 * bh, 0); upperG.add(belt);
+      const buckle = mkBox(2.05 * bw, 1.52 * bh, 0.82 * bd, metalMat);
+      buckle.position.set(0, 0.35 * bh, 3.68 * bd); upperG.add(buckle);
+      const buckleIn = mkBox(1.1 * bw, 0.82 * bh, 0.88 * bd, leatherMat);
+      buckleIn.position.set(0, 0.35 * bh, 3.70 * bd); upperG.add(buckleIn);
+      for (const px of [-3.45, 3.45]) {
+        const pouch = mkExtr('belt_p', [[-1.05, -1.2], [1.05, -1.2], [1.05, 1.2], [-1.05, 1.2]], 1.45, 0.14, leatherMat);
+        pouch.scale.set(bw, bh, bd);
+        pouch.position.set(px * bw, 0.25 * bh, 2.98 * bd);
+        pouch.rotation.y = px < 0 ? -0.35 : 0.35; upperG.add(pouch);
       }
 
-      // Abdomen / Cintura -> Pecho anatómico contorneado (cilindros elípticos suaves con textura de ropa)
-      const abdomen = mkCyl(5.45 * bw, 4.85 * bw, 6.4 * bh, torsoMat);
-      abdomen.scale.set(1, 6.4 * bh, 0.66 * (bd / bw));
-      abdomen.position.set(0, 4.0 * bh, 0);
-      upperG.add(abdomen);
+      // Torso continuo esculpido en 1 sola malla orgánica suave (reemplaza cilindros rectos apilados)
+      const torsoMesh = mkLathe('torso_v3', [
+        [4.88, 0.8], [4.76, 2.8], [5.18, 5.8], [5.82, 9.2], [6.36, 12.6],
+        [6.18, 14.8], [4.95, 16.0], [2.42, 17.3]
+      ], torsoMat);
+      torsoMesh.scale.set(bw, bh, bd * 0.69);
+      torsoMesh.position.set(0, 0, 0.06 * bd);
+      upperG.add(torsoMesh);
 
-      const chest = mkCyl(6.25 * bw, 5.45 * bw, 8.2 * bh, torsoMat);
-      chest.scale.set(1, 8.2 * bh, 0.68 * (bd / bw));
-      chest.position.set(0, 11.0 * bh, 0.12 * bd);
-      upperG.add(chest);
+      // Relieve anatómico sutil de pectorales y omóplatos bajo la tela
+      for (const sx of [-1, 1]) {
+        const pec = mkSph(2.75, torsoMat);
+        pec.scale.set(2.85 * bw, 2.55 * bh, 1.65 * bd);
+        pec.position.set(sx * 2.35 * bw, 11.9 * bh, 3.22 * bd);
+        upperG.add(pec);
+      }
 
-      // Trapecios y clavícula suaves (conecta hombros con el cuello de forma humana, NUNCA caja plana)
-      const trap = mkCyl(2.45 * bw, 5.9 * bw, 2.8 * bh, bodyDarkMat);
-      trap.scale.set(1, 2.8 * bh, 0.66 * (bd / bw));
-      trap.position.set(0, 16.0 * bh, 0.05 * bd);
-      upperG.add(trap);
-
-      // Cuello humano realista
-      const neck = mkCyl(1.72, 2.05, 3.6 * bh, skinMat);
-      neck.position.set(0, 18.0 * bh, 0.25 * bd);
+      // Cuello humano esculpido con clavícula suave
+      const neck = mkLathe('neck', [
+        [2.25, 0.0], [1.92, 1.4], [1.74, 3.2], [1.78, 3.8]
+      ], skinMat);
+      neck.scale.set(1, bh, 1);
+      neck.position.set(0, 16.4 * bh, 0.22 * bd);
       upperG.add(neck);
 
-      // Dobladillo inferior de la prenda ceñido sobre el cinturón (evita cortes duros en la cintura)
-      const waistHem = mkCyl(5.15 * bw, 5.45 * bw, 1.9 * bh, bodyDarkMat);
-      waistHem.scale.set(1, 1.9 * bh, 0.69 * (bd / bw));
-      waistHem.position.set(0, 1.55 * bh, 0.04 * bd);
-      upperG.add(waistHem);
+      // Dobladillo inferior de la prenda ceñido sobre el cinturón
+      const waistHem = mkCyl(5.18 * bw, 5.52 * bw, 1.95 * bh, bodyDarkMat);
+      waistHem.scale.set(1, 1.95 * bh, 0.70 * (bd / bw));
+      waistHem.position.set(0, 1.62 * bh, 0.05 * bd); upperG.add(waistHem);
 
-      // Cuello esculpido de camisa/chaqueta con doblez real
-      const collarRing = mkCyl(2.55, 2.98, 1.85 * bh, outfit === 'hazmat' ? charMat('#facc15', { shininess: 28 }) : bodyDarkMat);
-      collarRing.scale.set(1.06, 1.85 * bh, 0.94);
-      collarRing.position.set(0, 16.85 * bh, 0.16 * bd);
+      // Cuello esculpido de la prenda (camisa / chaqueta / cuello alto / hazmat)
+      const collarRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.58, 0.55, 12, segs),
+        outfit === 'hazmat' ? charMat('#facc15', { shininess: 32 }) : bodyDarkMat
+      );
+      collarRing.rotation.x = Math.PI * 0.5;
+      collarRing.scale.set(1.06, 0.96, 1.45 * bh);
+      collarRing.position.set(0, 16.95 * bh, 0.18 * bd);
       upperG.add(collarRing);
       if (outfit !== 'tshirt' && outfit !== 'hazmat') {
         for (const sx of [-1, 1]) {
-          const cTip = mkBox(1.55 * bw, 1.65 * bh, 0.65 * bd, bodyMat);
-          cTip.position.set(sx * 1.65 * bw, 16.25 * bh, 2.35 * bd);
-          cTip.rotation.set(0.28, sx * 0.45, -sx * 0.32);
-          upperG.add(cTip);
+          const cTip = mkExtr('collar_tip', [[-0.85, -0.9], [0.85, -0.4], [0.75, 0.9], [-0.85, 0.9]], 0.52, 0.10, bodyMat);
+          cTip.scale.set(bw, bh, bd);
+          cTip.position.set(sx * 1.72 * bw, 16.3 * bh, 2.48 * bd);
+          cTip.rotation.set(0.28, sx * 0.45, -sx * 0.30); upperG.add(cTip);
         }
       }
 
       // CAPAS DE ROPA 3D ESCULPIDAS Y CONFECCIONADAS POR OUTFIT
       if (outfit === 'jacket' || outfit === 'coat') {
         const isCoat = outfit === 'coat';
-        const coatLen = isCoat ? 17.6 * bh : 13.6 * bh;
-        const coatY = isCoat ? 6.8 * bh : 8.7 * bh;
-        // Faldones frontales contorneados siguiendo la curvatura del pecho (con bolsillos y solapas)
+        const coatLen = isCoat ? 17.8 * bh : 13.8 * bh;
+        const coatY = isCoat ? 6.8 * bh : 8.8 * bh;
         for (const sx of [-1, 1]) {
-          const panel = mkCyl(2.35 * bw, 2.15 * bw, coatLen, bodyMat);
-          panel.scale.set(1, coatLen, 0.44 * (bd / bw));
-          panel.position.set(sx * 3.25 * bw, coatY, 2.95 * bd);
-          panel.rotation.y = sx * 0.28;
-          upperG.add(panel);
-          // Solapa doblada con volumen natural
-          const lapel = mkBox(1.95 * bw, 5.4 * bh, 0.72 * bd, bodyDarkMat);
-          lapel.position.set(sx * 1.95 * bw, 13.1 * bh, 3.85 * bd);
-          lapel.rotation.set(0.08, sx * 0.24, sx * -0.24);
-          upperG.add(lapel);
-          // Charretera en los hombros
-          const ep = mkBox(2.4 * bw, 0.65 * bh, 1.65 * bd, bodyDarkMat);
-          ep.position.set(sx * 4.55 * bw, 15.8 * bh, 0.1 * bd);
-          ep.rotation.z = -sx * 0.22;
-          upperG.add(ep);
-          // Bolsillo de pecho con solapa y botón metálico
-          const pkt = mkBox(2.2 * bw, 2.5 * bh, 0.65 * bd, bodyDarkMat);
-          pkt.position.set(sx * 3.1 * bw, 10.2 * bh, 4.05 * bd);
-          pkt.rotation.y = sx * 0.25;
-          upperG.add(pkt);
-          const btn = mkSph(0.32, metalMat);
-          btn.position.set(sx * 3.1 * bw, 10.9 * bh, 4.42 * bd);
-          upperG.add(btn);
+          const panel = mkCyl(2.42 * bw, 2.18 * bw, coatLen, bodyMat);
+          panel.scale.set(1, coatLen, 0.46 * (bd / bw));
+          panel.position.set(sx * 3.25 * bw, coatY, 3.05 * bd);
+          panel.rotation.y = sx * 0.28; upperG.add(panel);
+          // Solapa biselada con caída natural
+          const lapel = mkExtr('lapel_' + (sx > 0 ? 'r' : 'l'), [[-0.95, -2.8], [0.95, -1.8], [1.1, 2.7], [-0.8, 2.7]], 0.68, 0.12, bodyDarkMat);
+          lapel.scale.set(bw, bh, bd);
+          lapel.position.set(sx * 2.02 * bw, 13.1 * bh, 3.92 * bd);
+          lapel.rotation.set(0.08, sx * 0.26, -sx * 0.22); upperG.add(lapel);
+          // Charretera de hombro con botón metálico
+          const ep = mkBox(2.55 * bw, 0.62 * bh, 1.72 * bd, bodyDarkMat);
+          ep.position.set(sx * 4.55 * bw, 15.85 * bh, 0.1 * bd); ep.rotation.z = -sx * 0.22; upperG.add(ep);
+          const epBtn = mkSph(0.28, metalMat); epBtn.position.set(sx * 3.45 * bw, 16.32 * bh, 0.12 * bd); upperG.add(epBtn);
+          // Bolsillo de pecho con solapa biselada + bolsillo de cadera
+          const pkt = mkExtr('jk_pkt', [[-1.1, -1.25], [1.1, -1.25], [1.1, 1.25], [-1.1, 1.25]], 0.65, 0.10, bodyDarkMat);
+          pkt.scale.set(bw, bh, bd);
+          pkt.position.set(sx * 3.15 * bw, 10.2 * bh, 4.18 * bd); pkt.rotation.y = sx * 0.25; upperG.add(pkt);
+          const btn = mkSph(0.30, metalMat); btn.position.set(sx * 3.15 * bw, 10.95 * bh, 4.52 * bd); upperG.add(btn);
         }
-        // Camisa interior + cremallera/corbata central
         const innerShirt = mkBox(2.9 * bw, 12.2 * bh, 0.72 * bd, charMat(isCoat ? '#e2e8f0' : shade(lk.accent || '#38bdf8', -10)));
-        innerShirt.position.set(0, 9.5 * bh, 3.62 * bd);
-        upperG.add(innerShirt);
-        const zip = mkBox(0.95 * bw, 9.8 * bh, 0.48 * bd, isCoat ? accentMat : metalMat);
-        zip.position.set(0, 9.3 * bh, 3.96 * bd);
-        upperG.add(zip);
+        innerShirt.position.set(0, 9.6 * bh, 3.72 * bd); upperG.add(innerShirt);
+        const zip = mkBox(0.88 * bw, 9.8 * bh, 0.48 * bd, isCoat ? accentMat : metalMat);
+        zip.position.set(0, 9.4 * bh, 4.08 * bd); upperG.add(zip);
         if (isCoat) {
-          // Faldón envolvente de gabardina (trasero + costados suavizados)
-          const tailB = mkCyl(5.35 * bw, 6.15 * bw, 9.4 * bh, bodyDarkMat);
-          tailB.scale.set(1, 9.4 * bh, 0.66 * (bd / bw));
-          tailB.position.set(0, -2.0 * bh, -0.35 * bd);
-          upperG.add(tailB);
+          const tailB = mkLathe('coat_tail', [[5.32, 4.6], [5.75, 0.2], [6.45, -4.6]], bodyDarkMat);
+          tailB.scale.set(bw, bh, bd * 0.68);
+          tailB.position.set(0, -1.8 * bh, -0.35 * bd); upperG.add(tailB);
         }
       } else if (outfit === 'tactical' || outfit === 'armor') {
         const isArm = outfit === 'armor';
-        const vestMat = charMat(isArm ? '#1e293b' : '#2b3326', { shininess: isArm ? 28 : 16 });
-        const plateMat = charMat(isArm ? '#334155' : '#1f261c', { shininess: isArm ? 34 : 18 });
-        // Chaleco portaplacas ergonómico con chaflán superior y faja lateral (cummerbund)
-        const fPlate = mkBox(8.2 * bw, 10.2 * bh, 1.55 * bd, vestMat);
-        fPlate.position.set(0, 9.7 * bh, 3.58 * bd); upperG.add(fPlate);
-        const fUpper = mkBox(6.4 * bw, 3.4 * bh, 1.75 * bd, plateMat);
-        fUpper.position.set(0, 13.4 * bh, 3.68 * bd); fUpper.rotation.x = -0.14; upperG.add(fUpper);
-        const bPlate = mkBox(8.2 * bw, 10.6 * bh, 1.65 * bd, vestMat);
-        bPlate.position.set(0, 9.6 * bh, -3.5 * bd); upperG.add(bPlate);
-        // Faja lateral ceñida con hebillas
-        const cumb = mkCyl(5.65 * bw, 5.55 * bw, 4.4 * bh, plateMat);
-        cumb.scale.set(1, 4.4 * bh, 0.69 * (bd / bw));
+        const vestMat = charMat(isArm ? '#1e293b' : '#2b3326', { shininess: isArm ? 34 : 18 });
+        const plateMat = charMat(isArm ? '#334155' : '#1f261c', { shininess: isArm ? 42 : 20 });
+        // Placa balística SAPI hexagonal biselada (frontal y trasera)
+        const sapiPts = [[-4.1, -5.0], [4.1, -5.0], [4.25, 2.2], [2.7, 5.1], [-2.7, 5.1], [-4.25, 2.2]];
+        const fPlate = mkExtr('sapi_plate', sapiPts, 1.65, 0.24, vestMat);
+        fPlate.scale.set(bw, bh, bd); fPlate.position.set(0, 10.2 * bh, 3.78 * bd); upperG.add(fPlate);
+        const bPlate = mkExtr('sapi_plate', sapiPts, 1.65, 0.24, vestMat);
+        bPlate.scale.set(bw, bh, bd); bPlate.position.set(0, 10.1 * bh, -3.65 * bd); upperG.add(bPlate);
+        // Faja lateral MOLLE (cummerbund)
+        const cumb = mkCyl(5.78 * bw, 5.68 * bw, 4.5 * bh, plateMat);
+        cumb.scale.set(1, 4.5 * bh, 0.70 * (bd / bw));
         cumb.position.set(0, 5.8 * bh, 0.05 * bd); upperG.add(cumb);
-        // Tirantes acolchados sobre hombros + radio táctica con antena
-        for (const sx of [-3.0, 3.0]) {
-          const strap = mkBox(1.85 * bw, 2.8 * bh, 7.5 * bd, plateMat);
-          strap.position.set(sx * bw, 15.6 * bh, 0.05 * bd); upperG.add(strap);
+        // Tirantes acolchados con hebillas de liberación rápida
+        for (const sx of [-2.95, 2.95]) {
+          const strap = mkExtr('sh_strap', [[-0.95, -0.5], [0.95, -0.5], [0.95, 0.5], [-0.95, 0.5]], 7.8 * bd, 0.12, plateMat);
+          strap.scale.set(bw, bh, 1); strap.position.set(sx * bw, 15.85 * bh, 0.05 * bd); upperG.add(strap);
+          const qBuck = mkBox(1.45 * bw, 0.9 * bh, 0.75 * bd, metalMat);
+          qBuck.position.set(sx * bw, 14.3 * bh, 3.82 * bd); upperG.add(qBuck);
         }
-        const radio = mkBox(1.5 * bw, 3.2 * bh, 1.2 * bd, charMat('#111827'));
-        radio.position.set(-4.1 * bw, 12.0 * bh, 3.35 * bd); upperG.add(radio);
-        const ant = mkCyl(0.16, 0.22, 6.2 * bh, metalMat);
-        ant.position.set(-4.4 * bw, 16.0 * bh, 3.25 * bd); upperG.add(ant);
-        // 3 portacargadores frontales con tapas elásticas + parche táctico
+        // Radio PRC-152 con antena látigo + micrófono PTT
+        const radio = mkBox(1.55 * bw, 3.3 * bh, 1.25 * bd, charMat('#111827', { shininess: 35 }));
+        radio.position.set(-4.15 * bw, 12.1 * bh, 3.55 * bd); upperG.add(radio);
+        const ant = mkCyl(0.14, 0.20, 6.8 * bh, metalMat);
+        ant.position.set(-4.45 * bw, 16.2 * bh, 3.42 * bd); upperG.add(ant);
+        // 3 portacargadores frontales con puntas de cargador visibles + cinta elástica
         for (const px of [-2.45, 0, 2.45]) {
-          const mp = mkBox(1.95 * bw, 3.8 * bh, 1.25 * bd, plateMat);
-          mp.position.set(px * bw, 6.2 * bh, 4.65 * bd); upperG.add(mp);
-          const tab = mkBox(1.4 * bw, 0.65 * bh, 1.38 * bd, leatherMat);
-          tab.position.set(px * bw, 8.0 * bh, 4.68 * bd); upperG.add(tab);
+          const mp = mkExtr('mag_p', [[-0.95, -1.9], [0.95, -1.9], [0.95, 1.8], [-0.95, 1.8]], 1.35, 0.14, plateMat);
+          mp.scale.set(bw, bh, bd); mp.position.set(px * bw, 6.2 * bh, 4.82 * bd); upperG.add(mp);
+          const magTop = mkBox(1.32 * bw, 1.25 * bh, 0.82 * bd, charMat('#272e3a', { shininess: 55 }));
+          magTop.position.set(px * bw, 8.35 * bh, 4.78 * bd); upperG.add(magTop);
+          const tab = mkBox(1.45 * bw, 0.45 * bh, 1.48 * bd, leatherMat);
+          tab.position.set(px * bw, 8.0 * bh, 4.84 * bd); upperG.add(tab);
         }
-        const patch = mkBox(4.0 * bw, 1.5 * bh, 0.5 * bd, accentMat);
-        patch.position.set(0, 12.8 * bh, 4.62 * bd); upperG.add(patch);
+        // Parche de moral con velcro
+        const patch = mkBox(4.1 * bw, 1.55 * bh, 0.52 * bd, accentMat);
+        patch.position.set(0, 12.9 * bh, 4.72 * bd); upperG.add(patch);
       } else if (outfit === 'hoodie') {
-        // Bolsillo canguro redondeado + capucha drapeada en 2 pliegues + cordones con puntas metálicas
-        const kang = mkCyl(3.9 * bw, 4.2 * bw, 4.4 * bh, bodyDarkMat);
-        kang.scale.set(1, 4.4 * bh, 0.34 * (bd / bw));
-        kang.position.set(0, 4.9 * bh, 3.35 * bd); upperG.add(kang);
+        const kang = mkExtr('kang_pkt', [[-3.8, -2.1], [3.8, -2.1], [2.9, 2.1], [-2.9, 2.1]], 1.1, 0.22, bodyDarkMat);
+        kang.scale.set(bw, bh, bd); kang.position.set(0, 5.1 * bh, 3.65 * bd); upperG.add(kang);
         const hoodBase = mkSph(3.3, bodyDarkMat);
-        hoodBase.scale.set(4.3 * bw, 2.1 * bh, 3.2 * bd);
-        hoodBase.position.set(0, 15.8 * bh, -2.5 * bd); upperG.add(hoodBase);
+        hoodBase.scale.set(4.4 * bw, 2.2 * bh, 3.3 * bd); hoodBase.position.set(0, 15.9 * bh, -2.45 * bd); upperG.add(hoodBase);
         const hoodFold = mkSph(2.5, bodyMat);
-        hoodFold.scale.set(3.4 * bw, 1.5 * bh, 2.2 * bd);
-        hoodFold.position.set(0, 16.5 * bh, -1.8 * bd); upperG.add(hoodFold);
+        hoodFold.scale.set(3.5 * bw, 1.55 * bh, 2.3 * bd); hoodFold.position.set(0, 16.65 * bh, -1.75 * bd); upperG.add(hoodFold);
         for (const dx of [-1.05, 1.05]) {
-          const cord = mkCyl(0.24, 0.24, 4.8 * bh, accentMat);
-          cord.position.set(dx * bw, 13.0 * bh, 4.05 * bd); upperG.add(cord);
-          const tip = mkCyl(0.32, 0.32, 0.8 * bh, metalMat);
-          tip.position.set(dx * bw, 10.4 * bh, 4.05 * bd); upperG.add(tip);
+          const grom = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), metalMat);
+          grom.position.set(dx * bw, 15.6 * bh, 3.85 * bd); upperG.add(grom);
+          const cord = mkCyl(0.22, 0.22, 4.9 * bh, accentMat);
+          cord.position.set(dx * bw, 13.1 * bh, 4.18 * bd); upperG.add(cord);
+          const tip = mkCyl(0.30, 0.30, 0.85 * bh, metalMat);
+          tip.position.set(dx * bw, 10.45 * bh, 4.18 * bd); upperG.add(tip);
         }
       } else if (outfit === 'medic') {
-        // Bata médica con solapas, placa de cruz roja y estuche médico en el pecho
         for (const sx of [-1, 1]) {
-          const lapel = mkBox(1.8 * bw, 5.2 * bh, 0.65 * bd, charMat('#e2e8f0'));
-          lapel.position.set(sx * 1.85 * bw, 13.2 * bh, 3.8 * bd);
-          lapel.rotation.set(0.08, sx * 0.2, -sx * 0.22); upperG.add(lapel);
+          const lapel = mkExtr('med_lap', [[-0.9, -2.6], [0.9, -1.8], [0.95, 2.6], [-0.8, 2.6]], 0.58, 0.10, charMat('#e2e8f0'));
+          lapel.scale.set(bw, bh, bd); lapel.position.set(sx * 1.9 * bw, 13.2 * bh, 3.88 * bd);
+          lapel.rotation.set(0.08, sx * 0.22, -sx * 0.22); upperG.add(lapel);
         }
-        const crossBg = mkBox(4.6 * bw, 4.6 * bh, 0.55 * bd, charMat('#ffffff'));
-        crossBg.position.set(0, 10.8 * bh, 4.15 * bd); upperG.add(crossBg);
-        const crV = mkBox(1.15 * bw, 3.3 * bh, 0.68 * bd, charMat('#dc2626')); crV.position.set(0, 10.8 * bh, 4.24 * bd); upperG.add(crV);
-        const crH = mkBox(3.3 * bw, 1.15 * bh, 0.68 * bd, charMat('#dc2626')); crH.position.set(0, 10.8 * bh, 4.24 * bd); upperG.add(crH);
+        // Estetoscopio 3D colgado al cuello
+        const stethRing = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.22, 10, 24, Math.PI * 1.3), charMat('#0f172a', { shininess: 40 }));
+        stethRing.rotation.x = Math.PI * 0.42; stethRing.position.set(0, 16.2 * bh, 0.8 * bd); upperG.add(stethRing);
+        const stethBell = mkCyl(0.75, 0.75, 0.38, metalMat); stethBell.rotation.x = Math.PI * 0.5;
+        stethBell.position.set(2.2 * bw, 11.4 * bh, 4.25 * bd); upperG.add(stethBell);
+        const crossBg = mkBox(4.6 * bw, 4.6 * bh, 0.55 * bd, charMat('#ffffff')); crossBg.position.set(0, 10.8 * bh, 4.22 * bd); upperG.add(crossBg);
+        const crV = mkBox(1.15 * bw, 3.3 * bh, 0.68 * bd, charMat('#dc2626')); crV.position.set(0, 10.8 * bh, 4.30 * bd); upperG.add(crV);
+        const crH = mkBox(3.3 * bw, 1.15 * bh, 0.68 * bd, charMat('#dc2626')); crH.position.set(0, 10.8 * bh, 4.30 * bd); upperG.add(crH);
       } else if (outfit === 'hazmat') {
-        // Solapa sellada frontal + bandas reflectantes de contención biológica
-        const flap = mkBox(1.9 * bw, 13.8 * bh, 0.85 * bd, charMat('#1f2937'));
-        flap.position.set(0, 9.2 * bh, 3.82 * bd); upperG.add(flap);
+        const flap = mkBox(1.95 * bw, 14.0 * bh, 0.88 * bd, charMat('#1f2937')); flap.position.set(0, 9.2 * bh, 3.92 * bd); upperG.add(flap);
         for (const hy of [6.4, 12.2]) {
-          const band = mkCyl(5.75 * bw, 5.75 * bw, 1.0 * bh, charMat('#facc15', { shininess: 40 }));
-          band.scale.set(1, 1.0 * bh, 0.69 * (bd / bw));
-          band.position.set(0, hy * bh, 0.08 * bd); upperG.add(band);
+          const band = mkCyl(5.85 * bw, 5.85 * bw, 1.05 * bh, charMat('#facc15', { shininess: 46 }));
+          band.scale.set(1, 1.05 * bh, 0.70 * (bd / bw)); band.position.set(0, hy * bh, 0.08 * bd); upperG.add(band);
+        }
+        // Unidad filtradora dorsal con 2 mangueras corrugadas
+        const scrubber = mkBox(6.2 * bw, 8.2 * bh, 2.8 * bd, charMat('#334155', { shininess: 40 }));
+        scrubber.position.set(0, 10.2 * bh, -4.4 * bd); upperG.add(scrubber);
+        for (const sx of [-1.8, 1.8]) {
+          const hose = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.36, 10, 20, Math.PI * 0.9), charMat('#111827', { shininess: 35 }));
+          hose.rotation.y = Math.PI * 0.5; hose.position.set(sx * bw, 15.2 * bh, -1.8 * bd); upperG.add(hose);
         }
       } else if (outfit === 'cyber') {
-        const chestPl = mkBox(8.2 * bw, 8.8 * bh, 1.45 * bd, charMat('#0f172a', { shininess: 55 }));
-        chestPl.position.set(0, 10.6 * bh, 3.68 * bd); upperG.add(chestPl);
-        for (const sx of [-2.8, 2.8]) {
-          const rib = mkBox(1.2 * bw, 7.6 * bh, 1.65 * bd, accentMat);
-          rib.position.set(sx * bw, 10.6 * bh, 3.72 * bd); upperG.add(rib);
+        const chestPl = mkExtr('cyb_ch', [[-4.1, -4.4], [4.1, -4.4], [4.4, 2.0], [2.8, 4.5], [-2.8, 4.5], [-4.4, 2.0]], 1.55, 0.24, charMat('#0f172a', { shininess: 68 }));
+        chestPl.scale.set(bw, bh, bd); chestPl.position.set(0, 10.6 * bh, 3.78 * bd); upperG.add(chestPl);
+        for (const sx of [-2.85, 2.85]) {
+          const rib = mkBox(1.15 * bw, 7.6 * bh, 1.65 * bd, accentMat);
+          rib.position.set(sx * bw, 10.6 * bh, 3.85 * bd); upperG.add(rib);
         }
-        const core = mkSph(1.45, charMat(lk.accent || '#22d3ee', { basic: true }));
-        core.position.set(0, 11.4 * bh, 4.48 * bd); upperG.add(core);
+        const coreRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.28, 10, 24), metalMat);
+        coreRing.position.set(0, 11.4 * bh, 4.55 * bd); upperG.add(coreRing);
+        const core = mkSph(1.38, charMat(lk.accent || '#22d3ee', { basic: true }));
+        core.position.set(0, 11.4 * bh, 4.55 * bd); upperG.add(core);
       } else if (outfit === 'ghillie') {
         const gCols = ['#166534', '#2d5222', '#3f6212', '#1e4620'];
-        const gPts = [[-4.4, 14.5, -1.0], [4.4, 14.5, -1.0], [0, 14.0, -3.8], [-2.8, 11.6, 3.6], [2.8, 11.6, 3.6], [-4.0, 9.2, -3.2], [4.0, 9.2, -3.2], [0, 7.8, -3.9]];
+        const gPts = [[-4.4, 14.5, -1.0], [4.4, 14.5, -1.0], [0, 14.2, -3.8], [-2.8, 11.6, 3.7], [2.8, 11.6, 3.7], [-4.2, 9.2, -3.2], [4.2, 9.2, -3.2], [0, 7.8, -3.9], [-2.4, 15.2, 2.2], [2.4, 15.2, 2.2]];
         gPts.forEach(([gx, gy, gz], idx) => {
           const lf = mkSph(2.5, charMat(gCols[idx % gCols.length], { flat: true }));
           lf.scale.set(2.85 * bw, 2.15 * bh, 2.25 * bd);
@@ -14064,12 +14385,15 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
       // EQUIPO EXTRA (ajustado exactamente a bw/bh/bd sin sobresalir ni flotar)
       if (lk.gear === 'vest' && outfit !== 'tactical' && outfit !== 'armor') {
-        const v = mkBox(9.2 * bw, 10.6 * bh, 8.2 * bd, charMat('#1f2937')); v.position.set(0, 9.6 * bh, 0.1 * bd); upperG.add(v);
-        const va = mkBox(6.8 * bw, 1.6 * bh, 8.6 * bd, accentMat); va.position.set(0, 12.6 * bh, 0.1 * bd); upperG.add(va);
+        const v = mkExtr('g_vest', [[-4.4, -5.1], [4.4, -5.1], [4.5, 2.4], [2.9, 5.2], [-2.9, 5.2], [-4.5, 2.4]], 8.4 * bd, 0.24, charMat('#1f2937', { shininess: 26 }));
+        v.scale.set(bw, bh, 1); v.position.set(0, 9.8 * bh, 0.1 * bd); upperG.add(v);
+        const va = mkBox(6.8 * bw, 1.55 * bh, 8.7 * bd, accentMat); va.position.set(0, 12.6 * bh, 0.1 * bd); upperG.add(va);
       } else if (lk.gear === 'backpack' || lk.gear === 'medpack') {
         const bpCol = lk.gear === 'medpack' ? '#f8fafc' : '#4a463d';
-        const bp = mkBox(7.8 * bw, 11.2 * bh, 4.4 * bd, charMat(bpCol)); bp.position.set(0, 9.6 * bh, -5.2 * bd); upperG.add(bp);
-        const topP = mkBox(7.2 * bw, 2.6 * bh, 4.6 * bd, charMat(shade(bpCol, -14))); topP.position.set(0, 14.6 * bh, -5.2 * bd); upperG.add(topP);
+        const bp = mkExtr('bpack', [[-3.9, -5.6], [3.9, -5.6], [3.7, 5.6], [-3.7, 5.6]], 4.4 * bd, 0.35, charMat(bpCol, { shininess: 14 }));
+        bp.scale.set(bw, bh, 1); bp.position.set(0, 9.6 * bh, -5.2 * bd); upperG.add(bp);
+        const topP = mkExtr('bpack_t', [[-3.5, -1.3], [3.5, -1.3], [3.3, 1.3], [-3.3, 1.3]], 4.7 * bd, 0.22, charMat(shade(bpCol, -16)));
+        topP.scale.set(bw, bh, 1); topP.position.set(0, 14.5 * bh, -5.2 * bd); upperG.add(topP);
         if (lk.gear === 'medpack') {
           const c1 = mkBox(1.6, 5.2, 0.6, charMat('#ef4444')); c1.position.set(0, 9.6 * bh, -7.5 * bd); upperG.add(c1);
           const c2 = mkBox(5.2, 1.6, 0.6, charMat('#ef4444')); c2.position.set(0, 9.6 * bh, -7.5 * bd); upperG.add(c2);
@@ -14082,77 +14406,90 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       } else if (lk.gear === 'cape') {
         const cp = mkBox(11.6 * bw, 24.0 * bh, 0.85, accentMat); cp.position.set(0, 3.8 * bh, -4.4 * bd); cp.rotation.x = 0.11; upperG.add(cp);
       } else if (lk.gear === 'scarf') {
-        const sc = mkCyl(3.1 * bw, 3.3 * bw, 2.4 * bh, accentMat); sc.position.set(0, 16.4 * bh, 0.15 * bd); upperG.add(sc);
+        const sc = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.95, 12, segs), accentMat);
+        sc.rotation.x = Math.PI * 0.5; sc.scale.set(bw, bd * 0.95, bh);
+        sc.position.set(0, 16.5 * bh, 0.15 * bd); upperG.add(sc);
       } else if (lk.gear === 'bandolier') {
-        // Bandolera ceñida al pecho (ya NO sobresale como barra flotante)
         const bGroup = new THREE.Group(); bGroup.position.set(0, 9.6 * bh, 0.1 * bd); bGroup.rotation.z = 0.62;
-        const bFront = mkBox(13.2 * bw, 1.7 * bh, 0.65 * bd, charMat('#6b3a16')); bFront.position.set(0, 0, 4.15 * bd); bGroup.add(bFront);
-        const bBack = mkBox(13.2 * bw, 1.7 * bh, 0.65 * bd, charMat('#6b3a16')); bBack.position.set(0, 0, -4.05 * bd); bGroup.add(bBack);
+        const bFront = mkBox(13.2 * bw, 1.7 * bh, 0.65 * bd, charMat('#6b3a16')); bFront.position.set(0, 0, 4.28 * bd); bGroup.add(bFront);
+        const bBack = mkBox(13.2 * bw, 1.7 * bh, 0.65 * bd, charMat('#6b3a16')); bBack.position.set(0, 0, -4.18 * bd); bGroup.add(bBack);
         for (let bx = -4.2; bx <= 4.2; bx += 1.65) {
-          const sh = mkCyl(0.32, 0.32, 1.45, charMat('#eab308', { shininess: 60 }));
-          sh.position.set(bx * bw, 0, 4.55 * bd); bGroup.add(sh);
+          const sh = mkCyl(0.32, 0.32, 1.45, charMat('#eab308', { shininess: 68 }));
+          sh.position.set(bx * bw, 0, 4.65 * bd); bGroup.add(sh);
         }
         upperG.add(bGroup);
       }
 
-      // 4. BRAZOS HUMANOS ARTICULADOS DE 2 HUESOS (Hombro -> Brazo -> Codo -> Antebrazo -> Guante/Mano)
+      // 4. BRAZOS HUMANOS ANATÓMICOS ESCULPIDOS (LatheGeometry con bíceps/antebrazo real, puños, coderas y guantes con nudillos)
       const upperArmLen = 7.8 * bh;
       const foreArmLen = 7.4 * bh;
       const isShortSleeve = outfit === 'tshirt';
-      const upperSleeveMat = charMat(shade(lk.body || '#1d4ed8', -6), { shininess: 10 });
-      const foreSleeveMat = isShortSleeve ? skinMat : charMat(shade(lk.body || '#1d4ed8', -14), { shininess: 10 });
+      const upperSleeveMat = sleeveMat;
+      const foreSleeveMat = isShortSleeve ? skinMat : sleeveMat;
 
       const makeArm = (side) => {
         const sh = new THREE.Group();
         const shPos = new THREE.Vector3(side * 6.55 * bw, 14.3 * bh, 0.1 * bd);
         sh.position.copy(shPos);
 
-        // Deltoides / Hombro redondeado (pegado al cuerpo)
-        const delt = mkSph(2.15 * armW, upperSleeveMat);
-        delt.scale.set(2.1 * armW, 2.25 * bh, 2.15 * armW);
+        const delt = mkSph(2.22 * armW, upperSleeveMat);
+        delt.scale.set(2.15 * armW, 2.35 * bh, 2.22 * armW);
         sh.add(delt);
-        if (lk.gear === 'shoulders' || outfit === 'armor') {
-          const pauld = mkSph(2.55 * armW, lk.gear === 'shoulders' ? accentMat : bodyDarkMat);
-          pauld.scale.set(2.35 * armW, 1.65 * bh, 2.45 * armW);
-          pauld.position.set(side * 0.45 * armW, 0.45 * bh, 0);
+        if (lk.gear === 'shoulders' || outfit === 'armor' || outfit === 'cyber') {
+          const pauld = mkSph(2.65 * armW, lk.gear === 'shoulders' ? accentMat : bodyDarkMat);
+          pauld.scale.set(2.45 * armW, 1.75 * bh, 2.55 * armW);
+          pauld.position.set(side * 0.48 * armW, 0.48 * bh, 0);
           sh.add(pauld);
         }
 
-        // Brazo superior (baja en -Y desde 0 hasta -upperArmLen)
-        const upper = mkCyl(1.85 * armW, 1.58 * armW, upperArmLen, upperSleeveMat);
-        upper.position.y = -upperArmLen * 0.5;
+        // Brazo superior esculpido con curva de bíceps/tríceps (o manga corta con borde dobladillado en tshirt)
+        const upper = mkLathe('uarm', [
+          [1.56, -1.0], [1.74, -0.68], [1.96, -0.38], [1.92, -0.10], [1.76, 0.0]
+        ], isShortSleeve ? skinMat : upperSleeveMat);
+        upper.scale.set(armW, upperArmLen, armW * 1.04);
         sh.add(upper);
 
-        // Articulación real del codo en (0, -upperArmLen, 0)
+        if (isShortSleeve) {
+          const slShort = mkLathe('short_sl', [[2.12, -0.50], [2.18, -0.25], [2.05, 0.0]], upperSleeveMat);
+          slShort.scale.set(armW, upperArmLen, armW * 1.06);
+          sh.add(slShort);
+        } else if (['tactical', 'armor', 'jacket'].includes(outfit)) {
+          // Parche de hombro en la manga
+          const armPatch = mkBox(0.35 * armW, 2.1 * bh, 1.75 * armW, accentMat);
+          armPatch.position.set(side * 1.92 * armW, -upperArmLen * 0.30, 0);
+          sh.add(armPatch);
+        }
+
         const elbow = new THREE.Group();
         elbow.position.set(0, -upperArmLen, 0);
-        const elbowJoint = mkSph(1.52 * armW, foreSleeveMat);
-        elbow.add(elbowJoint);
+        elbow.add(mkSph(1.56 * armW, foreSleeveMat));
 
-        // Antebrazo (baja en -Y desde 0 hasta -foreArmLen)
-        const fore = mkCyl(1.52 * armW, 1.24 * armW, foreArmLen, foreSleeveMat);
-        fore.position.y = -foreArmLen * 0.5;
+        // Antebrazo esculpido cónico con musculatura natural
+        const fore = mkLathe('farm', [
+          [1.22, -1.0], [1.36, -0.62], [1.62, -0.24], [1.52, 0.0]
+        ], foreSleeveMat);
+        fore.scale.set(armW, foreArmLen, armW * 1.04);
         elbow.add(fore);
 
-        // Codera táctica + dobladillo/puño de manga + mano enguantada
         if (['tactical', 'armor', 'cyber', 'hazmat'].includes(outfit)) {
           const epad = mkSph(1.55 * armW, leatherMat);
-          epad.scale.set(1.35 * armW, 1.75 * bh, 1.25 * armW);
-          epad.position.set(0, -0.2, -1.1 * armW);
+          epad.scale.set(1.38 * armW, 1.82 * bh, 1.28 * armW);
+          epad.position.set(0, -0.2, -1.15 * armW);
           elbow.add(epad);
         }
         if (!isShortSleeve) {
-          const slCuff = mkCyl(1.48 * armW, 1.44 * armW, 1.45 * bh, bodyDarkMat);
+          const slCuff = mkCyl(1.48 * armW, 1.40 * armW, 1.45 * bh, bodyDarkMat);
           slCuff.position.y = -foreArmLen + 1.45;
           elbow.add(slCuff);
         }
-        const cuff = mkCyl(1.36 * armW, 1.30 * armW, 1.1 * bh, gloveMat);
-        cuff.position.y = -foreArmLen + 0.45;
-        elbow.add(cuff);
+        // Guante táctico con correa de muñeca, placa de nudillos y pulgar articulado
+        const cuff = mkCyl(1.36 * armW, 1.28 * armW, 1.15 * bh, gloveMat);
+        cuff.position.y = -foreArmLen + 0.45; elbow.add(cuff);
         const hand = mkSph(1.42 * armW, gloveMat);
-        hand.scale.set(1.32 * armW, 1.55 * bh, 1.52 * armW);
-        hand.position.set(0, -foreArmLen - 0.75, 0.25);
-        elbow.add(hand);
+        hand.scale.set(1.32 * armW, 1.58 * bh, 1.52 * armW);
+        hand.position.set(0, -foreArmLen - 0.75, 0.25); elbow.add(hand);
+        const knuck = mkBox(1.55 * armW, 0.65 * bh, 0.85 * armW, leatherMat);
+        knuck.position.set(0, -foreArmLen - 1.05, 1.05 * armW); elbow.add(knuck);
 
         sh.add(elbow);
         upperG.add(sh);
@@ -15372,11 +15709,18 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const sh = fps3dBox(28, 19, 2.6, '#365314'); sh.position.set(0, 3, 6); head.add(sh);
       const shEdge = fps3dBox(29, 1.2, 3.0, '#1a2e05'); shEdge.position.set(0, 12.6, 6); head.add(shEdge);
       const shEdge2 = fps3dBox(29, 1.2, 3.0, '#1a2e05'); shEdge2.position.set(0, -6.6, 6); head.add(shEdge2);
-      const shWin = fps3dBox(12, 5, 3.0, '#090d12'); shWin.position.set(0, 7, 6); head.add(shWin);
-      const shGlass = fps3dBox(10, 3, 0.4, '#38bdf8', { basic: true, transparent: true, opacity: 0.55 }); shGlass.position.set(0, 7, 7.7); head.add(shGlass);
-      // Mira telescópica
-      const scope = fps3dCyl(1.4, 1.4, 7, '#0f172a'); scope.rotation.x = Math.PI / 2; scope.position.set(0, 12.5, 2); head.add(scope);
-      const scopeLens = fps3dSph(1.1, '#1e3a8a', { basic: true }); scopeLens.position.set(0, 12.5, 5.6); head.add(scopeLens);
+      // Mirilla blindada abierta en el escudo (sin vidrio holográfico)
+      const shWin = fps3dBox(12, 4.6, 3.0, '#090d12'); shWin.position.set(0, 7.2, 6); head.add(shWin);
+      const shFrameT = fps3dBox(13.2, 0.8, 3.2, '#1f2937'); shFrameT.position.set(0, 9.7, 6); head.add(shFrameT);
+      const shFrameB = fps3dBox(13.2, 0.8, 3.2, '#1f2937'); shFrameB.position.set(0, 4.7, 6); head.add(shFrameB);
+      // Miras de hierro pesadas 3D de la torreta (alza de hoja trasera + anillo antiaéreo delantero)
+      const tRearBase = fps3dBox(3.6, 1.2, 2.2, '#181c24'); tRearBase.position.set(0, 6.6, -4.5); head.add(tRearBase);
+      for (const sx of [-1.2, 1.2]) {
+        const ear = fps3dBox(0.55, 3.2, 1.2, '#1f2630'); ear.position.set(sx, 8.6, -4.5); head.add(ear);
+      }
+      const tFrontRing = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.28, 10, 22), charMat('#1f2630', { shininess: 68 }));
+      tFrontRing.position.set(0, 8.6, 15.5); head.add(tFrontRing);
+      const tFrontPost = fps3dCyl(0.18, 0.24, 2.0, '#111827'); tFrontPost.position.set(0, 7.6, 15.5); head.add(tFrontPost);
       // UN SOLO CAÑÓN PESADO DE ALTA CADENCIA con camisa de refrigeración, aletas y freno de boca
       const jacket = fps3dCyl(3.3, 3.5, 18, '#3f4a57'); jacket.rotation.x = Math.PI / 2; jacket.position.set(0, 1.2, 14); head.add(jacket);
       for (let f = 0; f < 4; f++) {
@@ -15737,20 +16081,41 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         const dynGroup = new THREE.Group(); scene.add(dynGroup);
 
         const vmTurret = new THREE.Group();
-        const tRec = fps3dBox(5.4, 4.4, 10, '#1e293b'); tRec.position.set(0, -4.8, -10.5); vmTurret.add(tRec);
-        const tJacket = fps3dCyl(1.75, 1.85, 11, '#334155'); tJacket.rotation.x = Math.PI / 2; tJacket.position.set(0, -4.4, -17.5); vmTurret.add(tJacket);
+        const tGunMat = charMat('#272f3c', { map: create3DWeaponTexture('gunmetal_dark'), shininess: 68 });
+        const tMetalMat = charMat('#475569', { map: create3DWeaponTexture('gunmetal'), shininess: 78 });
+        // Receptor pesado con tapa de alimentación, remaches, camisa perforada y escudo blindado lateral
+        const tRec = new THREE.Mesh(fps3d.geo.box, tGunMat); tRec.scale.set(5.4, 4.4, 11.2); tRec.position.set(0, -5.1, -10.4); vmTurret.add(tRec);
+        const tLid = new THREE.Mesh(fps3d.geo.box, tMetalMat); tLid.scale.set(4.5, 0.85, 8.8); tLid.position.set(0, -2.65, -10.8); vmTurret.add(tLid);
+        for (let bz = -13.5; bz <= -7.8; bz += 1.15) {
+          const rBrass = fps3dCyl(0.26, 0.26, 2.0, '#eab308'); rBrass.rotation.z = Math.PI / 2; rBrass.position.set(-3.2, -4.4, bz); vmTurret.add(rBrass);
+        }
+        const tJacket = fps3dCyl(1.85, 1.95, 12.2, '#334155'); tJacket.rotation.x = Math.PI / 2; tJacket.position.set(0, -4.4, -18.0); vmTurret.add(tJacket);
+        for (let rz = -14.2; rz <= -22.2; rz -= 2.0) {
+          const cRing = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.14, 10, 24), tMetalMat);
+          cRing.position.set(0, -4.4, rz); vmTurret.add(cRing);
+        }
         const tBar = fps3dCyl(1.08, 1.18, 25, '#94a3b8'); tBar.rotation.x = Math.PI / 2; tBar.position.set(0, -4.4, -24.5); vmTurret.add(tBar);
-        const tBrake = fps3dCyl(1.55, 1.35, 3.0, '#181b20'); tBrake.rotation.x = Math.PI / 2; tBrake.position.set(0, -4.4, -37.2); vmTurret.add(tBrake);
-        const tShL = fps3dBox(7.2, 7.2, 1.0, '#365314'); tShL.position.set(-6.4, -5.8, -12.2); vmTurret.add(tShL);
-        const tShR = fps3dBox(7.2, 7.2, 1.0, '#365314'); tShR.position.set(6.4, -5.8, -12.2); vmTurret.add(tShR);
-        const tOptL = fps3dBox(0.32, 2.2, 0.8, '#0f172a'); tOptL.position.set(-1.35, -1.6, -13.5); vmTurret.add(tOptL);
-        const tOptR = fps3dBox(0.32, 2.2, 0.8, '#0f172a'); tOptR.position.set(1.35, -1.6, -13.5); vmTurret.add(tOptR);
-        const tOptT = fps3dBox(3.0, 0.32, 0.8, '#0f172a'); tOptT.position.set(0, -0.5, -13.5); vmTurret.add(tOptT);
-        const tOptGlass = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.38, 1.92),
-          new THREE.MeshBasicMaterial({ map: create3DReticleTexture('turret_holo'), transparent: true, depthWrite: false, side: THREE.DoubleSide })
-        );
-        tOptGlass.position.set(0, -1.6, -13.5); tOptGlass.renderOrder = 10; vmTurret.add(tOptGlass);
+        const tBrake = fps3dCyl(1.58, 1.38, 3.2, '#181b20'); tBrake.rotation.x = Math.PI / 2; tBrake.position.set(0, -4.4, -37.2); vmTurret.add(tBrake);
+        const tShL = fps3dBox(7.8, 7.6, 1.1, '#365314'); tShL.position.set(-6.6, -5.2, -13.4); vmTurret.add(tShL);
+        const tShR = fps3dBox(7.8, 7.6, 1.1, '#365314'); tShR.position.set(6.6, -5.2, -13.4); vmTurret.add(tShR);
+        // MIRA DE HIERRO PESADA 3D DE LA TORRETA (Alza trasera con diópter + poste delantero en anillo protector)
+        // 1) Alza trasera a y = -1.60, z = -11.6
+        const tRearBase = fps3dBox(2.8, 0.55, 1.6, '#181c24'); tRearBase.position.set(0, -2.15, -11.6); vmTurret.add(tRearBase);
+        const tRearRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.11, 12, 28), tGunMat);
+        tRearRing.position.set(0, -1.60, -11.6); vmTurret.add(tRearRing);
+        for (const sx of [-1, 1]) {
+          const ear = fps3dBox(0.28, 1.55, 0.95, '#1f2630'); ear.position.set(sx * 0.96, -1.55, -11.6); vmTurret.add(ear);
+          const knob = fps3dCyl(0.26, 0.26, 0.42, '#64748b'); knob.rotation.z = Math.PI / 2; knob.position.set(sx * 1.24, -1.92, -11.6); vmTurret.add(knob);
+        }
+        // 2) Mira delantera antiaérea / anillo spider con poste de hierro a y = -1.60, z = -23.6
+        const tFrontStem = fps3dBox(0.95, 1.65, 1.1, '#181c24'); tFrontStem.position.set(0, -2.85, -23.6); vmTurret.add(tFrontStem);
+        const tFrontRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.14, 12, 30), tGunMat);
+        tFrontRing.position.set(0, -1.60, -23.6); vmTurret.add(tFrontRing);
+        for (const sx of [-1, 1]) {
+          const spk = fps3dBox(0.65, 0.12, 0.18, '#272f3c'); spk.position.set(sx * 0.78, -1.60, -23.6); vmTurret.add(spk);
+        }
+        const tFrontPost = fps3dCyl(0.085, 0.115, 1.15, '#111827'); tFrontPost.position.set(0, -2.15, -23.6); vmTurret.add(tFrontPost);
+        const tFrontTip = fps3dSph(0.11, '#4ade80', { basic: true }); tFrontTip.position.set(0, -1.60, -23.6); vmTurret.add(tFrontTip);
         const tMuz = new THREE.Group();
         tMuz.add(fps3dSph(1.8, '#fef9c3', { basic: true }));
         for (let fi = 0; fi < 3; fi++) {
@@ -15925,23 +16290,39 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
       const makeVmArm = (hx, hy, hz, ax, ay, az, rx, ry, isLeft) => {
         const ag = new THREE.Group();
-        const palm = new THREE.Mesh(fps3d.geo.sph, gloveMat); palm.scale.set(1.55, 1.38, 1.88); palm.position.set(hx, hy, hz); ag.add(palm);
-        const knuck = new THREE.Mesh(fps3d.geo.box, knuckMat); knuck.scale.set(2.35, 0.55, 0.9); knuck.position.set(hx, hy + 0.95, hz - 0.6); ag.add(knuck);
-        const thumb = fps3dCyl(0.45, 0.52, 1.9, lk.outfit === 'hazmat' ? '#e5e7eb' : '#1c2026');
-        thumb.position.set(hx + (isLeft ? 0.95 : -0.95), hy + 0.58, hz - 0.5); thumb.rotation.set(1.1, 0, isLeft ? -0.5 : 0.5); ag.add(thumb);
-        const fore = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 2.18, 13.5, 16), sleeveMat);
+        const palm = new THREE.Mesh(fps3d.geo.sph, gloveMat); palm.scale.set(1.58, 1.38, 1.92); palm.position.set(hx, hy, hz); ag.add(palm);
+        const knuck = new THREE.Mesh(fps3d.geo.box, knuckMat); knuck.scale.set(2.42, 0.58, 0.92); knuck.position.set(hx, hy + 0.96, hz - 0.62); ag.add(knuck);
+        // 4 dedos curvados agarrando el arma + pulgar articulado
+        for (let fi = 0; fi < 4; fi++) {
+          const fOff = (fi - 1.5) * 0.52;
+          const fing = fps3dCyl(0.24, 0.28, 1.75, lk.outfit === 'hazmat' ? '#e5e7eb' : '#1c2026');
+          fing.position.set(hx + fOff * 0.85, hy - 0.22, hz - 1.48);
+          fing.rotation.set(1.25, 0, 0); ag.add(fing);
+        }
+        const thumb = fps3dCyl(0.42, 0.48, 2.0, lk.outfit === 'hazmat' ? '#e5e7eb' : '#1c2026');
+        thumb.position.set(hx + (isLeft ? 0.98 : -0.98), hy + 0.58, hz - 0.55); thumb.rotation.set(1.08, 0, isLeft ? -0.48 : 0.48); ag.add(thumb);
+        // Antebrazo esculpido con LatheGeometry (forma real de muñeca a antebrazo con manga doblada)
+        if (!fps3d.geo.vmFore) {
+          const pts = [[1.56, -6.8], [1.72, -4.5], [2.08, -1.0], [2.32, 3.2], [2.25, 6.8]].map(([r, y]) => new THREE.Vector2(r, y));
+          fps3d.geo.vmFore = new THREE.LatheGeometry(pts, 22);
+          fps3d.geo.vmFore.computeVertexNormals();
+        }
+        const fore = new THREE.Mesh(fps3d.geo.vmFore, sleeveMat);
         fore.rotation.set(Math.PI * 0.5 + rx, 0, -ry); fore.position.set(ax, ay, az); ag.add(fore);
+        const wristStrap = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.66, 0.9, 20), knuckMat);
+        wristStrap.rotation.set(Math.PI * 0.5 + rx, 0, -ry);
+        wristStrap.position.set(hx + (ax - hx) * 0.14, hy + (ay - hy) * 0.14, hz + (az - hz) * 0.14); ag.add(wristStrap);
         if (!isShortSl) {
-          const cuff = new THREE.Mesh(new THREE.CylinderGeometry(1.88, 1.84, 2.0, 16), cuffMat);
+          const cuff = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 1.88, 2.1, 20), cuffMat);
           cuff.rotation.set(Math.PI * 0.5 + rx, 0, -ry);
-          cuff.position.set(hx + (ax - hx) * 0.22, hy + (ay - hy) * 0.22, hz + (az - hz) * 0.22); ag.add(cuff);
+          cuff.position.set(hx + (ax - hx) * 0.25, hy + (ay - hy) * 0.25, hz + (az - hz) * 0.25); ag.add(cuff);
         }
         if (isLeft) {
           const wx = hx + (ax - hx) * 0.28, wy = hy + (ay - hy) * 0.28, wz = hz + (az - hz) * 0.28;
-          const band = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 1.94, 1.05, 16), charMat('#0f172a', { shininess: 40 }));
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(1.98, 1.98, 1.05, 20), charMat('#0f172a', { shininess: 48 }));
           band.rotation.set(Math.PI * 0.5 + rx, 0, -ry); band.position.set(wx, wy, wz); ag.add(band);
-          const face = fps3dBox(1.1, 0.35, 1.15, '#38bdf8', { basic: true });
-          face.position.set(wx, wy + 1.82, wz); ag.add(face);
+          const bezel = fps3dBox(1.32, 0.42, 1.38, '#1e293b'); bezel.position.set(wx, wy + 1.80, wz); ag.add(bezel);
+          const face = fps3dBox(1.02, 0.45, 1.08, '#38bdf8', { basic: true }); face.position.set(wx, wy + 1.84, wz); ag.add(face);
         }
         return ag;
       };
@@ -15997,7 +16378,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const cam = fps3d.camera;
       const curWObj = player ? getActiveWeapon() : makeWeaponObj('m9');
       const curOptic = (player && player.mountedTurret)
-        ? { kind: 'turret_holo', zoom: 1.8, label: 'Óptica Torreta 1.8x' }
+        ? { kind: 'iron', zoom: 1.28, label: 'Mira Hierro Torreta' }
         : getWeaponOpticInfo(curWObj);
       const baseFov = isMobilePerf ? 68 : 64;
       const effZoom = 1 + ((Math.min(8, curOptic.zoom || 1.16)) - 1) * adsB;
@@ -16349,7 +16730,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         if (player.mountedTurret) {
           fps3d.vmRoot.visible = false;
           fps3d.vmTurretGroup.visible = true;
-          fps3d.vmTurretGroup.position.set(0, adsB * 1.6, fpsState.recoil * 0.18 + adsB * 3.0);
+          fps3d.vmTurretGroup.position.set(0, adsB * 1.60, fpsState.recoil * 0.18 + adsB * 4.4);
           fps3d.vmTurretGroup.rotation.x = fpsState.recoil * 0.006 * (1 - adsB * 0.4);
           const tm = fps3d.vmTurretGroup.userData;
           if (tm) {
