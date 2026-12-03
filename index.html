@@ -561,6 +561,14 @@
       background: rgba(74, 222, 128, 0.58);
       border-color: #bbf7d0;
     }
+    #aimStick.firing {
+      border-color: rgba(239, 68, 68, 0.92);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), inset 0 0 12px rgba(239, 68, 68, 0.28);
+    }
+    #aimStick.firing .stick-knob {
+      background: rgba(239, 68, 68, 0.65);
+      border-color: #fecaca;
+    }
     #btnFire {
       width: 78px; height: 78px;
       border: 2px solid rgba(248, 113, 113, 0.78);
@@ -574,6 +582,9 @@
       box-shadow: 0 0 20px rgba(239, 68, 68, 0.65);
       transform: scale(0.93);
     }
+    /* 2.5D usa joystick derecho (#aimStick); Primera Persona usa botón normal (#btnFire) */
+    body:not(.fps-mode) #btnFire { display: none !important; }
+    body.fps-mode #aimStick { display: none !important; }
     .touch-stick-label {
       position:absolute; left:0; right:0; bottom:-16px; text-align:center;
       color:rgba(226, 232, 240, 0.72); font:700 9px 'Chakra Petch',sans-serif; letter-spacing:.08em;
@@ -1049,6 +1060,11 @@
     <div class="touch-item touch-stick" id="moveStick" data-ctrl="moveStick">
       <div class="stick-knob"></div>
       <span class="touch-stick-label" id="moveStickLabel">MOVER</span>
+    </div>
+
+    <div class="touch-item touch-stick" id="aimStick" data-ctrl="aimStick">
+      <div class="stick-knob"></div>
+      <span class="touch-stick-label">APUNTAR / DISPARAR</span>
     </div>
 
     <button class="touch-item touch-circle-btn" id="btnFire" data-ctrl="btnFire" data-action="fire">
@@ -1601,7 +1617,11 @@
         try { document.exitPointerLock(); } catch (e) {}
       }
     }
+    function syncTouchModeUI() {
+      document.body.classList.toggle('fps-mode', isFpsMode());
+    }
     function syncZoomBtnUI() {
+      syncTouchModeUI();
       const zb = document.getElementById('zoomBtn');
       if (!zb) return;
       zb.style.display = isFpsMode() ? 'none' : '';
@@ -5504,7 +5524,7 @@
       document.getElementById('swapPreviewCard').classList.remove('show');
       closeInventory(); closeMap(); closeShop();
       document.getElementById('shopPromptBanner').classList.remove('show');
-      document.body.classList.remove('in-game', 'editing-controls');
+      document.body.classList.remove('in-game', 'editing-controls', 'fps-mode');
       document.getElementById('gameOverScreen').classList.remove('hidden');
     }
 
@@ -5637,29 +5657,9 @@
         mouse.worldX = player.x + Math.cos(player.angle) * 140;
         mouse.worldY = player.y + Math.sin(player.angle) * 140;
       } else {
-        const recentManualTouch = isTouchDevice && (Date.now() - lastTouchAimAt < 1400);
-        if (isTouchDevice && !recentManualTouch && !player.dead && !player.pinnedBy) {
-          // Sin joystick derecho en celular: al disparar o moverse apunta automáticamente al enemigo más cercano o a tu dirección
-          let bestT = null, bestD = 540;
-          if (mouse.down) {
-            const pool = boss ? [...zombies, boss] : zombies;
-            for (const z of pool) {
-              const d = Math.hypot(z.x - player.x, z.y - player.y);
-              if (d < bestD) { bestD = d; bestT = z; }
-            }
-          }
-          if (bestT) {
-            player.angle = Math.atan2(bestT.y - player.y, bestT.x - player.x);
-          } else if (Math.hypot(mx, my) > 0.12) {
-            player.angle = lerpAngle(player.angle, Math.atan2(my, mx), Math.min(1, dt * 14));
-          }
-          mouse.worldX = player.x + Math.cos(player.angle) * 160;
-          mouse.worldY = player.y + Math.sin(player.angle) * 160;
-        } else {
-          mouse.worldX = camera.x + (mouse.x - canvas.width / 2) / camZoom;
-          mouse.worldY = camera.y + (mouse.y - canvas.height / 2) / camZoom;
-          if (!player.dead && !player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
-        }
+        mouse.worldX = camera.x + (mouse.x - canvas.width / 2) / camZoom;
+        mouse.worldY = camera.y + (mouse.y - canvas.height / 2) / camZoom;
+        if (!player.dead && !player.pinnedBy) player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
       }
 
       // Hover Bot Detection
@@ -9838,29 +9838,18 @@
       if (isFpsMode() && !isTouchDevice && !overlayOpen() && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
         try { canvas.requestPointerLock(); } catch (err) {}
       }
-      if (e.button === 0) { mouse.down = true; if (hoveredBot) selectedBot = hoveredBot; }
+      if (e.button === 0 && !isTouchDevice) { mouse.down = true; if (hoveredBot) selectedBot = hoveredBot; }
     });
-    // Tocar/deslizar sobre el canvas en celular: en 1ª Persona gira la cámara; en 2.5D apunta hacia tu dedo
+    // Deslizar el dedo sobre el canvas en 1ª Persona para girar la cámara (en 2.5D el joystick derecho apunta y dispara)
     canvas.addEventListener('pointerdown', (e) => {
-      if (gameState !== 'playing' || overlayOpen() || e.pointerType === 'mouse') return;
-      if (isFpsMode()) {
-        if (fpsState.dragId === null) { fpsState.dragId = e.pointerId; fpsState.dragX = e.clientX; fpsState.dragY = e.clientY; }
-      } else {
-        fpsState.dragId = e.pointerId;
-        mouse.x = e.clientX; mouse.y = e.clientY;
-        lastTouchAimAt = Date.now();
-      }
+      if (!isFpsMode() || gameState !== 'playing' || overlayOpen() || e.pointerType === 'mouse') return;
+      if (fpsState.dragId === null) { fpsState.dragId = e.pointerId; fpsState.dragX = e.clientX; fpsState.dragY = e.clientY; }
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (fpsState.dragId !== e.pointerId || gameState !== 'playing' || !player || player.dead) return;
-      if (isFpsMode()) {
-        const dx = e.clientX - fpsState.dragX, dy = e.clientY - fpsState.dragY;
-        fpsState.dragX = e.clientX; fpsState.dragY = e.clientY;
-        applyFpsLookDelta(dx * 0.0044, -dy * 1.18);
-      } else {
-        mouse.x = e.clientX; mouse.y = e.clientY;
-        lastTouchAimAt = Date.now();
-      }
+      if (fpsState.dragId !== e.pointerId || !isFpsMode() || gameState !== 'playing' || !player || player.dead) return;
+      const dx = e.clientX - fpsState.dragX, dy = e.clientY - fpsState.dragY;
+      fpsState.dragX = e.clientX; fpsState.dragY = e.clientY;
+      applyFpsLookDelta(dx * 0.0044, -dy * 1.18);
     });
     const endFpsDrag = (e) => { if (fpsState.dragId === e.pointerId) fpsState.dragId = null; };
     canvas.addEventListener('pointerup', endFpsDrag);
@@ -9906,7 +9895,7 @@
     // Sistema de controles táctiles inteligente: guarda coordenadas normalizadas (0..1) por separado para HORIZONTAL y VERTICAL
     // Al entrar a pantalla completa o rotar de vertical a horizontal, tus controles se restauran EXACTAMENTE en su sitio sin desconfigurarse.
     const LAYOUT_KEY = 'nxs_touch_layout_v5';
-    const CTRL_SIZES = { moveStick: 112, btnFire: 78 };
+    const CTRL_SIZES = { moveStick: 112, aimStick: 112, btnFire: 78 };
     const CTRL_MARGIN = 6;
     const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0.5));
 
@@ -9934,6 +9923,7 @@
       const H = isPort ? 780 : 400;
       const raw = isPort ? {
         moveStick:   { x: 16,      y: H - 146, scale: 0.96, opacity: 0.85 },
+        aimStick:    { x: W - 126, y: H - 146, scale: 0.96, opacity: 0.85 },
         btnFire:     { x: W - 98,  y: H - 134, scale: 1.02, opacity: 0.90 },
         btnReload:   { x: W - 64,  y: H - 208, scale: 0.90, opacity: 0.85 },
         btnShove:    { x: W - 122, y: H - 208, scale: 0.90, opacity: 0.85 },
@@ -9949,6 +9939,7 @@
         btnBot:      { x: 132,     y: H - 210, scale: 0.88, opacity: 0.85 }
       } : {
         moveStick:   { x: Math.round(W * 0.03 + 8),  y: Math.round(H - 128), scale: 1,    opacity: 0.85 },
+        aimStick:    { x: Math.round(W - 128),       y: Math.round(H - 128), scale: 1,    opacity: 0.85 },
         btnFire:     { x: Math.round(W - 104),       y: Math.round(H - 114), scale: 1.05, opacity: 0.90 },
         btnReload:   { x: Math.round(W - 66),        y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
         btnShove:    { x: Math.round(W - 124),       y: Math.round(H - 194), scale: 0.92, opacity: 0.85 },
@@ -10140,12 +10131,12 @@
       btnBot.classList.toggle('visible', nearBot);
     }
 
-    // Joystick de caminar (PC y Android): al tocar el borde del círculo corre automáticamente
-    function bindVirtualStick(stickId) {
+    // Joysticks táctiles: izquierdo mover (corre al tocar el borde), derecho en 2.5D apuntar y disparar al tocar el borde
+    function bindVirtualStick(stickId, mode) {
       const el = document.getElementById(stickId);
       if (!el) return;
       const knob = el.querySelector('.stick-knob');
-      const lbl = document.getElementById('moveStickLabel');
+      const lbl = mode === 'move' ? document.getElementById('moveStickLabel') : null;
       let pointerId = null, origin = null;
 
       function move(e) {
@@ -10160,28 +10151,46 @@
 
         if (knob) knob.style.transform = `translate(${x}px, ${y}px)`;
 
-        const nx = clamped > 6 ? (x / maxRadius) : 0;
-        const ny = clamped > 6 ? (y / maxRadius) : 0;
-        touchMoveVec.x = nx; touchMoveVec.y = ny;
-        keys.KeyA = nx < -0.25; keys.KeyD = nx > 0.25;
-        keys.KeyW = ny < -0.25; keys.KeyS = ny > 0.25;
+        if (mode === 'move') {
+          const nx = clamped > 6 ? (x / maxRadius) : 0;
+          const ny = clamped > 6 ? (y / maxRadius) : 0;
+          touchMoveVec.x = nx; touchMoveVec.y = ny;
+          keys.KeyA = nx < -0.25; keys.KeyD = nx > 0.25;
+          keys.KeyW = ny < -0.25; keys.KeyS = ny > 0.25;
 
-        // Si el joystick de caminar toca el borde del círculo (>= 84% del radio), corremos automáticamente
-        const touchingEdge = len >= maxRadius * 0.84;
-        touchMoveSprint = touchingEdge;
-        el.classList.toggle('sprinting', touchingEdge);
-        if (lbl) lbl.textContent = touchingEdge ? '🏃 CORRIENDO' : 'MOVER';
+          // Si el joystick de caminar toca el borde del círculo (>= 84% del radio), corremos automáticamente
+          const touchingEdge = len >= maxRadius * 0.84;
+          touchMoveSprint = touchingEdge;
+          el.classList.toggle('sprinting', touchingEdge);
+          if (lbl) lbl.textContent = touchingEdge ? '🏃 CORRIENDO' : 'MOVER';
+        } else {
+          if (len > 5) {
+            const aimDistance = Math.max(150, Math.min(260, canvas.width * 0.24));
+            mouse.x = Math.max(0, Math.min(canvas.width, canvas.width / 2 + Math.cos(ang) * aimDistance));
+            mouse.y = Math.max(0, Math.min(canvas.height, canvas.height / 2 + Math.sin(ang) * aimDistance));
+          }
+          // En 2.5D, si la bola toca el borde del joystick derecho (>= 85% del radio), dispara mientras apunta
+          const touchingEdge = len >= maxRadius * 0.85;
+          el.classList.toggle('firing', touchingEdge);
+          mouse.down = touchingEdge;
+          if (player) player.semiLocked = false;
+        }
       }
 
       function end(e) {
         if (pointerId !== e.pointerId) return;
         pointerId = null;
-        el.classList.remove('active', 'sprinting');
+        el.classList.remove('active', 'sprinting', 'firing');
         if (lbl) lbl.textContent = 'MOVER';
         if (knob) knob.style.transform = 'translate(0px, 0px)';
-        touchMoveVec.x = 0; touchMoveVec.y = 0;
-        touchMoveSprint = false;
-        keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false;
+        if (mode === 'move') {
+          touchMoveVec.x = 0; touchMoveVec.y = 0;
+          touchMoveSprint = false;
+          keys.KeyA = keys.KeyD = keys.KeyW = keys.KeyS = false;
+        } else {
+          mouse.down = false;
+          if (player) player.semiLocked = false;
+        }
       }
 
       el.addEventListener('pointerdown', e => {
@@ -10196,8 +10205,10 @@
       el.addEventListener('pointermove', e => { if (pointerId === e.pointerId) { e.preventDefault(); move(e); } });
       el.addEventListener('pointerup', end);
       el.addEventListener('pointercancel', end);
+      el.addEventListener('lostpointercapture', end);
     }
-    bindVirtualStick('moveStick');
+    bindVirtualStick('moveStick', 'move');
+    bindVirtualStick('aimStick', 'aim');
 
     // Botones circulares de acción (incluye botón normal de disparo #btnFire)
     document.querySelectorAll('#mobileControls [data-action]').forEach(btn => {
@@ -10355,7 +10366,8 @@
       editorBackupJson = JSON.stringify(touchLayouts);
       document.getElementById('pauseScreen').classList.add('hidden');
       document.body.classList.add('editing-controls');
-      selectEditorItem(document.getElementById('btnFire'));
+      syncTouchModeUI();
+      selectEditorItem(document.getElementById(isFpsMode() ? 'btnFire' : 'aimStick'));
     }
     function closeControlsEditor(saveChanges) {
       if (saveChanges) {
@@ -10410,7 +10422,7 @@
       document.getElementById('pauseScreen').classList.add('hidden');
       document.getElementById('gameOverScreen').classList.add('hidden');
       document.getElementById('hudLayer').classList.add('hidden');
-      document.body.classList.remove('in-game', 'editing-controls');
+      document.body.classList.remove('in-game', 'editing-controls', 'fps-mode');
       document.getElementById('swapPreviewCard').classList.remove('show');
       closeInventory(); closeMap(); closeShop();
       document.getElementById('shopPromptBanner').classList.remove('show');
@@ -10438,6 +10450,7 @@
       touchMoveSprint = false; touchMoveVec.x = 0; touchMoveVec.y = 0;
       camZoom = isFpsMode() ? 1.0 : ZOOM_LEVELS[zoomIdx].scale;
       syncZoomBtnUI();
+      applyTouchLayout();
       initGame();
       if (takeover && player) {
         player.x = takeover.x; player.y = takeover.y;
