@@ -734,6 +734,53 @@
       .bcm-btn { padding: 5px; font-size: 10px; }
     }
 
+    /* ===== PANEL DE CONSTRUCCIÓN DE BARRICADAS Y VISTA PREVIA ===== */
+    .build-card {
+      background: rgba(11, 15, 23, 0.97); border: 1.5px solid #d97706; border-radius: 14px;
+      padding: 14px 16px; width: min(620px, 92vw); max-height: 82vh; overflow-y: auto;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.88);
+    }
+    .build-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 10px;
+    }
+    .build-title { font-family: 'Chakra Petch', sans-serif; font-size: 17px; font-weight: 700; color: #fbbf24; }
+    .wood-pill {
+      background: rgba(180, 83, 9, 0.28); border: 1px solid #f59e0b; color: #fde68a;
+      font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 7px;
+    }
+    .build-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 9px; margin-bottom: 10px; }
+    .build-item {
+      background: linear-gradient(160deg, rgba(30, 24, 18, 0.9), rgba(14, 18, 28, 0.96));
+      border: 1.5px solid rgba(217, 119, 6, 0.35); border-radius: 10px; padding: 9px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .build-item.locked { opacity: 0.52; border-color: rgba(255, 255, 255, 0.12); }
+    .build-item-name { font-family: 'Chakra Petch', sans-serif; font-size: 13px; font-weight: 700; color: #fef3c7; }
+    .build-item-cost { font-family: 'Chakra Petch', sans-serif; font-size: 12px; font-weight: 700; color: #fbbf24; }
+    .build-item-desc { font-size: 10.5px; color: #cbd5e1; line-height: 1.35; flex: 1; }
+    .build-preview-bar {
+      display: none; position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%);
+      z-index: 26; background: rgba(10, 14, 22, 0.95); border: 1.5px solid #22c55e;
+      border-radius: 12px; padding: 8px 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+      align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 94vw;
+      font-family: 'Chakra Petch', sans-serif; font-size: 11.5px; color: #f8fafc; pointer-events: auto;
+    }
+    .build-preview-bar.show { display: flex; }
+    .build-preview-bar.invalid { border-color: #ef4444; }
+    .bp-btn {
+      padding: 6px 11px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.25);
+      font-family: 'Chakra Petch', sans-serif; font-size: 11.5px; font-weight: 700; cursor: pointer; color: #fff;
+    }
+    .bp-btn.ok { background: #15803d; border-color: #4ade80; }
+    .bp-btn.ok:disabled { opacity: 0.4; cursor: not-allowed; background: #334155; border-color: #64748b; }
+    .bp-btn.rot { background: #1d4ed8; border-color: #60a5fa; }
+    .bp-btn.cancel { background: #991b1b; border-color: #f87171; }
+    @media (max-width: 900px), (pointer: coarse) {
+      .build-preview-bar { bottom: 148px; padding: 6px 9px; font-size: 10px; }
+      .bp-btn { padding: 5px 8px; font-size: 10px; }
+    }
+
     /* ===== Inventario grande tipo DayZ ===== */
     .inv-card { width: min(980px, 96vw); padding: 20px; }
     .inv-cols { gap: 18px; }
@@ -1061,7 +1108,7 @@
             <div class="consumable-pill" id="medkitPill" title="Tocar para usar botiquín"><span>🩹 CURAR <span class="key">[H]</span></span><span id="medkitCount">1</span></div>
             <div class="consumable-pill" id="antiviralPill" title="Tocar para usar vacuna"><span>💉 VAC <span class="key">[Q]</span></span><span id="antiviralCount">1</span></div>
             <div class="consumable-pill" id="defibPill" title="Desfibrilador: revive aliados muertos [E]"><span>⚡ DESF</span><span id="defibCount">0</span></div>
-            <div class="consumable-pill" id="barricadePill" title="Colocar Barricada con Púas [C]"><span>🪵 BARR <span class="key">[C]</span></span><span id="barricadeCount">0</span></div>
+            <div class="consumable-pill" id="barricadePill" title="Abrir Panel de Construcción [C]"><span>🪵 MADERA <span class="key">[C]</span></span><span id="barricadeCount">0</span></div>
           </div>
           <div class="hud-traits-bar" id="hudTraitsBar"></div>
         </div>
@@ -1180,8 +1227,8 @@
     <button class="touch-item touch-circle-btn ctx-btn danger-accent" id="btnDrop" data-ctrl="btnDrop" data-action="drop">
       <span class="t-ic">⬇</span><span>SOLTAR</span>
     </button>
-    <button class="touch-item touch-circle-btn ctx-btn barr-accent" id="btnBarricade" data-ctrl="btnBarricade" data-action="barricade">
-      <span class="t-ic">🪵</span><span id="btnBarricadeLbl">BARR</span>
+    <button class="touch-item touch-circle-btn barr-accent" id="btnBarricade" data-ctrl="btnBarricade" data-action="barricade">
+      <span class="t-ic">🪵</span><span id="btnBarricadeLbl">CONSTR</span>
     </button>
     <button class="touch-item touch-circle-btn ctx-btn" id="btnBot" data-ctrl="btnBot" data-action="bot">
       <span class="t-ic">🤖</span><span>BOT</span>
@@ -1239,6 +1286,30 @@
   </div>
 
   <div id="shopPromptBanner">🛒 [E] ABRIR TIENDA TÁCTICA</div>
+
+  <!-- PANEL DE CONSTRUCCIÓN DE BARRICADAS (C) -->
+  <div id="buildScreen" class="overlay-screen hidden">
+    <div class="build-card">
+      <div class="build-head">
+        <div class="build-title">🪵 PANEL DE CONSTRUCCIÓN DE BARRICADAS</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="wood-pill" id="buildWoodText">🪵 Madera: 0</div>
+          <button class="inv-close-btn" id="buildCloseBtn" type="button">✕ CERRAR</button>
+        </div>
+      </div>
+      <div class="build-grid" id="buildGrid"></div>
+      <div class="inv-note">Mata zombis para recoger madera 🪵 · Al elegir una barricada verás su molde en el mapa (se pone rojo si atraviesa una pared u obstáculo y se conecta automáticamente a otras barricadas).</div>
+    </div>
+  </div>
+
+  <!-- BARRA FLOTANTE AL COLOCAR MOLDE DE BARRICADA -->
+  <div class="build-preview-bar" id="buildPreviewBar">
+    <span id="bpStatusText">🪵 MOLDE LISTO · [CLIC / COLOCAR]</span>
+    <button type="button" class="bp-btn ok" id="bpConfirmBtn">✔ COLOCAR</button>
+    <button type="button" class="bp-btn rot" id="bpRotLBtn">↺ -15°</button>
+    <button type="button" class="bp-btn rot" id="bpRotRBtn">↻ +15°</button>
+    <button type="button" class="bp-btn cancel" id="bpCancelBtn">✕ CANCELAR</button>
+  </div>
 
   <!-- TIENDA (E / T en la zona de tienda) -->
   <div id="shopScreen" class="overlay-screen hidden">
@@ -2411,7 +2482,8 @@
         gw: groundWeapons.map(g => ({ id: g.id, x: r1(g.x), y: r1(g.y), weapon: g.weapon })),
         ad: airDrops.map(d => ({ id: d.id, x: r1(d.x), y: r1(d.y), altitude: r1(d.altitude), landed: d.landed, weapon: d.weapon, bonus: d.bonus, suppliesTaken: d.suppliesTaken, pulse: r2(d.pulse || 0) })),
         pk: pickups.map(p => ({ id: p.id, x: r1(p.x), y: r1(p.y), type: p.type, life: r1(p.life) })),
-        bar: barricades.map(br => ({ id: br.id, x: r1(br.x), y: r1(br.y), angle: r2(br.angle), hp: r1(br.hp), maxHp: br.maxHp, len: br.len }))
+        bar: barricades.map(br => ({ id: br.id, kind: br.kind || 'spiked', x: r1(br.x), y: r1(br.y), angle: r2(br.angle), hp: r1(br.hp), maxHp: br.maxHp, len: br.len })),
+        tw: watchtower ? { x: watchtower.x, y: watchtower.y, w: watchtower.w, h: watchtower.h, rampSide: watchtower.rampSide, rampLen: watchtower.rampLen, deckZ: watchtower.deckZ } : null
       };
     }
 
@@ -2899,6 +2971,9 @@
           airDrops = msg.ad.map(d => Object.assign({ smokeTimer: 0 }, d));
           pickups = msg.pk;
           if (Array.isArray(msg.bar)) barricades = msg.bar;
+          if (msg.tw && (!watchtower || watchtower.x !== msg.tw.x || watchtower.y !== msg.tw.y)) {
+            setWatchtowerData(msg.tw);
+          }
           break;
         }
         /* acciones que el host valida y aplica sobre los bots y el mundo */
@@ -2918,7 +2993,11 @@
         case 'drop_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.weapon = null; } break;
         case 'supply_take': if (host) { const d = airDrops.find(a => a.id === msg.id); if (d) d.suppliesTaken = true; } break;
         case 'pk_take': if (host) { const i = pickups.findIndex(p => p.id === msg.id); if (i > -1) pickups.splice(i, 1); } break;
-        case 'barricade_place': if (host && Number.isFinite(msg.x) && Number.isFinite(msg.y)) { barricades.push({ id: msg.id || uid(), x: msg.x, y: msg.y, angle: msg.angle || 0, hp: 650, maxHp: 650, len: 112, ownerId: msg.senderId }); sfx.playCrateLand(); } break;
+        case 'barricade_place': if (host && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+          const bDef = BARRICADE_TYPES[msg.kind] || BARRICADE_TYPES.spiked;
+          barricades.push({ id: msg.id || uid(), kind: bDef.id, x: msg.x, y: msg.y, angle: msg.angle || 0, hp: bDef.hp, maxHp: bDef.hp, len: bDef.len, ownerId: msg.senderId });
+          sfx.playCrateLand();
+        } break;
         /* acciones dirigidas a otro jugador */
         case 'p_heal':
           if (player && !player.downed) { player.hp = Math.min(player.maxHp, player.hp + (msg.amt || 60)); addFloater(player.x, player.y - 50, '+60 HP', '#4ade80'); ripple(player.x, player.y, '#4ade80'); sfx.playPickup(); pushFeed('🩹 Un compañero te curó'); }
@@ -4934,7 +5013,15 @@
     }
 
     function initMapSpecialFeatures(rawMapId) {
-      turrets = []; barrels = []; medStation = null; generator = null;
+      turrets = []; barrels = []; medStation = null; generator = null; watchtower = null;
+      const towerSpots = {
+        port:     { x: 1200, y: 690, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
+        hospital: { x: 1200, y: 690, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
+        forest:   { x: 1200, y: 495, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
+        dark:     { x: 1200, y: 740, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
+        fps:      { x: 1200, y: 505, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 }
+      };
+      setWatchtowerData(towerSpots[rawMapId] || towerSpots.port);
       if (rawMapId === 'forest' || rawMapId === 'fps') {
         // Solo 1 torreta pesada por partida, ubicada aleatoriamente cerca de la tienda
         const shopCx = shopZone.x + shopZone.w * 0.5, shopCy = shopZone.y + shopZone.h * 0.5;
@@ -5013,7 +5100,89 @@
     let player = null, bots = [], zombies = [], boss = null, bossProjectiles = [], zombieProjectiles = [];
     let shopZone = { x: 1135, y: 1290, w: 130, h: 74, zH: 50, interactR: 155 }, nearShop = false;
     let turrets = [], barrels = [], barricades = [], medStation = null, generator = null, explosions = [];
+    let watchtower = null;
     let nearTurret = null, nearGenerator = false;
+
+    const BARRICADE_TYPES = {
+      wood:   { id: 'wood',   name: 'Barricada de Madera',     wood: 3, hp: 560,  len: 112, slow: 0.42, thorns: 4,  desc: 'Tablones reforzados con postes. Frenan a los zombis y bloquean el paso.' },
+      spiked: { id: 'spiked', name: 'Barricada con Púas',      wood: 5, hp: 860,  len: 116, slow: 0.28, thorns: 15, desc: 'Madera gruesa con alambre y púas metálicas que hieren continuamente.' },
+      heavy:  { id: 'heavy',  name: 'Muro Fortificado Pesado', wood: 8, hp: 1450, len: 132, slow: 0.20, thorns: 24, desc: 'Doble empalizada con refuerzos de hierro. Máxima resistencia y daño.' }
+    };
+    const buildUI = { open: false, ghostKind: null, ghostRotOffset: 0, ghostState: null };
+
+    function setWatchtowerData(tw) {
+      if (!tw) { watchtower = null; return; }
+      const halfW = tw.w * 0.5, halfH = tw.h * 0.5;
+      const deckZ = tw.deckZ || 68;
+      const rampLen = tw.rampLen || 136;
+      const rampSide = tw.rampSide || 'south';
+      const deckRect = { x: tw.x - halfW, y: tw.y - halfH, w: tw.w, h: tw.h };
+      const rampRect = { x: tw.x - 34, y: tw.y + halfH, w: 68, h: rampLen };
+      const towerZone = { x: deckRect.x, y: deckRect.y, w: deckRect.w, h: deckRect.h + rampLen };
+      const pSz = 14;
+      const pillars = [
+        { x: deckRect.x + 2, y: deckRect.y + 2, w: pSz, h: pSz, zH: deckZ + 28, type: 'tower_pillar' },
+        { x: deckRect.x + deckRect.w - pSz - 2, y: deckRect.y + 2, w: pSz, h: pSz, zH: deckZ + 28, type: 'tower_pillar' },
+        { x: deckRect.x + 2, y: deckRect.y + deckRect.h - pSz - 2, w: pSz, h: pSz, zH: deckZ + 28, type: 'tower_pillar' },
+        { x: deckRect.x + deckRect.w - pSz - 2, y: deckRect.y + deckRect.h - pSz - 2, w: pSz, h: pSz, zH: deckZ + 28, type: 'tower_pillar' }
+      ];
+      watchtower = {
+        x: tw.x, y: tw.y, w: tw.w, h: tw.h, deckZ, rampSide, rampLen,
+        deckRect, rampRect, towerZone, pillars,
+        rampEntry: { x: tw.x, y: rampRect.y + rampRect.h - 14 },
+        rampTop: { x: tw.x, y: deckRect.y + deckRect.h - 16 }
+      };
+      if (typeof fps3d !== 'undefined') fps3d.worldDirty = true;
+    }
+
+    function computeEntityElevation(ent) {
+      if (!watchtower || !ent) { if (ent) { ent.zElev = 0; ent.onTower = false; } return 0; }
+      const wt = watchtower;
+      const dr = wt.deckRect, rr = wt.rampRect;
+      const inDeck = ent.x >= dr.x + 6 && ent.x <= dr.x + dr.w - 6 && ent.y >= dr.y + 6 && ent.y <= dr.y + dr.h - 6;
+      const inRamp = ent.x >= rr.x + 4 && ent.x <= rr.x + rr.w - 4 && ent.y >= rr.y - 6 && ent.y <= rr.y + rr.h + 4;
+      let z = 0;
+      if (inDeck) z = wt.deckZ;
+      else if (inRamp) {
+        const t = Math.max(0, Math.min(1, 1 - (ent.y - rr.y) / rr.h));
+        z = t * wt.deckZ;
+      }
+      ent.zElev = z;
+      ent.onTower = z > wt.deckZ * 0.45;
+      return z;
+    }
+
+    function constrainTowerMovement(ent, prevX, prevY) {
+      if (!watchtower || !ent) return;
+      const wt = watchtower;
+      const dr = wt.deckRect, rr = wt.rampRect;
+      const pad = Math.max(8, (ent.radius || 15) * 0.65);
+      const wasHigh = (ent.zElev || 0) > 12;
+      const inRampBand = ent.x >= rr.x + 4 && ent.x <= rr.x + rr.w - 4 && ent.y >= rr.y - 10 && ent.y <= rr.y + rr.h + 4;
+      const inDeckBand = ent.x >= dr.x + pad && ent.x <= dr.x + dr.w - pad && ent.y >= dr.y + pad && ent.y <= dr.y + dr.h - pad;
+
+      if (wasHigh) {
+        if (!inDeckBand && !inRampBand) {
+          if (prevY < rr.y) {
+            ent.x = Math.max(dr.x + pad, Math.min(dr.x + dr.w - pad, ent.x));
+            ent.y = Math.max(dr.y + pad, Math.min(dr.y + dr.h - 4, ent.y));
+            if (ent.x >= rr.x + 6 && ent.x <= rr.x + rr.w - 6 && prevY >= dr.y + dr.h - 22) {
+              ent.y = Math.min(rr.y + rr.h, prevY + Math.max(0, ent.y - prevY));
+            }
+          } else {
+            ent.x = Math.max(rr.x + 6, Math.min(rr.x + rr.w - 6, ent.x));
+            ent.y = Math.max(rr.y - 4, Math.min(rr.y + rr.h + 6, ent.y));
+          }
+        }
+      } else {
+        for (const p of wt.pillars) resolveCircleRect(ent, p);
+        if (ent.y >= rr.y && ent.y <= rr.y + rr.h * 0.62) {
+          const sideBox = { x: rr.x - 4, y: rr.y, w: rr.w + 8, h: rr.h * 0.58 };
+          if (prevX < sideBox.x || prevX > sideBox.x + sideBox.w) resolveCircleRect(ent, sideBox);
+        }
+      }
+      computeEntityElevation(ent);
+    }
     let bullets = [], particles = [], decals = [], shells = [], toxicPuddles = [];
     let airDrops = [], groundWeapons = [], pickups = [], planes = [];
     let wave = 1, zombiesToSpawn = 0, spawnTimer = 0, waveDelayTimer = 0, kills = 0, periodicDropTimer = 34;
@@ -5131,7 +5300,7 @@
       selectedBot = null; lastHudWeaponId = null;
       document.getElementById('bossBarWrap').classList.remove('show');
       document.getElementById('frostVignette').style.opacity = '0';
-      closeInventory(); closeMap(); closeShop();
+      closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview();
       document.getElementById('pinnedOverlay').classList.remove('show');
 
       document.getElementById('deadSpectateBanner').classList.remove('show');
@@ -5144,7 +5313,7 @@
         baseSpeed: 232, sprintBonus: 62,
         slots: { 1: null, 2: makeWeaponObj('m9') },
         activeSlot: 2,
-        medkits: 1, antivirals: 1, defibs: 0, barricades: 0,
+        medkits: 1, antivirals: 1, defibs: 0, wood: 0, barricades: 0, zElev: 0, onTower: false,
         fireCooldown: 0, shoveCooldown: 0, shoveAnim: 0,
         reloading: false, reloadTimer: 0, reloadTotal: 0,
         channel: null, // { type:'medkit'|'vaccine'|'revive'|'defib', target?, timer, total, label }
@@ -5577,25 +5746,226 @@
       updateHUD();
     }
 
-    function placeBarricade() {
-      if (!player || player.downed || player.dead || player.pinnedBy) return;
-      if ((player.barricades || 0) <= 0) {
-        pushFeed('🪵 No tienes barricadas — cómpralas en la Tienda ($1500)');
+    function openBuildMenu() {
+      if (gameState !== 'playing' || !player || player.downed || player.dead || player.pinnedBy) return;
+      if (invUI.open) closeInventory();
+      if (mapUI.open) closeMap();
+      if (shopUI.open) closeShop();
+      releaseFpsPointerLock();
+      buildUI.open = true;
+      mouse.down = false;
+      document.getElementById('buildScreen').classList.remove('hidden');
+      renderBuildMenu();
+    }
+    function closeBuildMenu() {
+      buildUI.open = false;
+      document.getElementById('buildScreen').classList.add('hidden');
+    }
+    function renderBuildMenu() {
+      if (!buildUI.open || !player) return;
+      const wCount = player.wood || 0;
+      document.getElementById('buildWoodText').textContent = `🪵 Madera: ${wCount}`;
+      const grid = document.getElementById('buildGrid');
+      grid.innerHTML = Object.values(BARRICADE_TYPES).map(b => {
+        const canAfford = wCount >= b.wood;
+        return `<div class="build-item ${canAfford ? '' : 'locked'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="build-item-name">🪵 ${b.name}</span>
+            <span class="build-item-cost">${b.wood} 🪵</span>
+          </div>
+          <div style="font-size:10px;color:#fbbf24;">Resistencia: <b>${b.hp} HP</b> · Daño púas: <b>${b.thorns}</b></div>
+          <div class="build-item-desc">${b.desc}</div>
+          <button type="button" class="shop-buy-btn" ${canAfford ? '' : 'disabled'} onclick="startBarricadePreview('${b.id}')">${canAfford ? '📐 USAR MOLDE' : `FALTAN ${b.wood - wCount} 🪵`}</button>
+        </div>`;
+      }).join('');
+    }
+    window.startBarricadePreview = function (kind) {
+      const bDef = BARRICADE_TYPES[kind];
+      if (!bDef || !player) return;
+      if ((player.wood || 0) < bDef.wood) {
+        showToast(`🪵 Necesitas ${bDef.wood} de madera (tienes ${player.wood || 0})`);
         return;
       }
-      const dist = 62;
-      const bx = Math.max(WALL_T + 56, Math.min(WORLD_W - WALL_T - 56, player.x + Math.cos(player.angle) * dist));
-      const by = Math.max(WALL_T + 56, Math.min(WORLD_H - WALL_T - 56, player.y + Math.sin(player.angle) * dist));
-      const barAng = player.angle + Math.PI / 2;
-      const bar = { id: uid(), x: bx, y: by, angle: barAng, hp: 650, maxHp: 650, len: 112, ownerId: userProfile.id };
-      player.barricades--;
+      buildUI.ghostKind = kind;
+      buildUI.ghostRotOffset = 0;
+      closeBuildMenu();
+      updateBarricadeGhost();
+      document.getElementById('buildPreviewBar').classList.add('show');
+      if (!isTouchDevice && isFpsMode() && canvas.requestPointerLock) {
+        try { canvas.requestPointerLock(); } catch (e) {}
+      }
+    };
+    function cancelBarricadePreview() {
+      buildUI.ghostKind = null;
+      buildUI.ghostState = null;
+      const bar = document.getElementById('buildPreviewBar');
+      if (bar) bar.classList.remove('show', 'invalid');
+    }
+    function rotateBarricadeGhost(deltaRad) {
+      if (!buildUI.ghostKind) return;
+      buildUI.ghostRotOffset += deltaRad;
+      updateBarricadeGhost();
+    }
+    function getBarricadeEndpoints(x, y, angle, len) {
+      const half = len * 0.5;
+      const ca = Math.cos(angle), sa = Math.sin(angle);
+      return [
+        { x: x - ca * half, y: y - sa * half },
+        { x: x + ca * half, y: y + sa * half }
+      ];
+    }
+    function segmentIntersectsRect(x1, y1, x2, y2, r, pad = 0) {
+      const minX = r.x - pad, maxX = r.x + r.w + pad, minY = r.y - pad, maxY = r.y + r.h + pad;
+      const steps = 10;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+        if (px >= minX && px <= maxX && py >= minY && py <= maxY) return true;
+      }
+      return false;
+    }
+    function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+      const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+      return (ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy)) &&
+             (ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy));
+    }
+    function updateBarricadeGhost() {
+      if (!buildUI.ghostKind || !player || player.downed || player.dead) {
+        if (buildUI.ghostKind) cancelBarricadePreview();
+        return;
+      }
+      const bDef = BARRICADE_TYPES[buildUI.ghostKind];
+      const len = bDef.len;
+      const half = len * 0.5;
+      let aimX, aimY;
+      if (isFpsMode() || isTouchDevice) {
+        const dist = 76;
+        aimX = player.x + Math.cos(player.angle) * dist;
+        aimY = player.y + Math.sin(player.angle) * dist;
+      } else {
+        const dx = mouse.worldX - player.x, dy = mouse.worldY - player.y;
+        const d = Math.max(48, Math.min(135, Math.hypot(dx, dy) || 76));
+        const a = Math.atan2(dy, dx);
+        aimX = player.x + Math.cos(a) * d;
+        aimY = player.y + Math.sin(a) * d;
+      }
+      let ang = player.angle + Math.PI * 0.5 + buildUI.ghostRotOffset;
+      let gx = aimX, gy = aimY;
+      let snapped = false, snapPt = null;
+
+      let bestSnapDist = 34;
+      for (const br of barricades) {
+        const bEnds = getBarricadeEndpoints(br.x, br.y, br.angle || 0, br.len || 112);
+        const gEnds = getBarricadeEndpoints(gx, gy, ang, len);
+        for (let gi = 0; gi < 2; gi++) {
+          for (let bi = 0; bi < 2; bi++) {
+            const d = Math.hypot(gEnds[gi].x - bEnds[bi].x, gEnds[gi].y - bEnds[bi].y);
+            if (d < bestSnapDist) {
+              bestSnapDist = d;
+              let diff = Math.atan2(Math.sin(ang - (br.angle || 0)), Math.cos(ang - (br.angle || 0)));
+              if (Math.abs(diff) < 0.48) ang = br.angle || 0;
+              else if (Math.abs(Math.abs(diff) - Math.PI) < 0.48) ang = (br.angle || 0) + Math.PI;
+              const sign = gi === 0 ? 1 : -1;
+              gx = bEnds[bi].x + Math.cos(ang) * half * sign;
+              gy = bEnds[bi].y + Math.sin(ang) * half * sign;
+              snapped = true;
+              snapPt = { x: bEnds[bi].x, y: bEnds[bi].y };
+            }
+          }
+        }
+      }
+
+      const ends = getBarricadeEndpoints(gx, gy, ang, len);
+      let valid = true;
+      let reason = '';
+
+      const wallPad = WALL_T + 10;
+      if (ends[0].x < wallPad || ends[0].x > WORLD_W - wallPad || ends[0].y < wallPad || ends[0].y > WORLD_H - wallPad ||
+          ends[1].x < wallPad || ends[1].x > WORLD_W - wallPad || ends[1].y < wallPad || ends[1].y > WORLD_H - wallPad) {
+        valid = false; reason = 'ATRAVIESA PARED';
+      }
+      if (valid) {
+        for (const ob of obstacles) {
+          if (segmentIntersectsRect(ends[0].x, ends[0].y, ends[1].x, ends[1].y, ob, 8)) {
+            valid = false; reason = 'ATRAVIESA OBSTÁCULO'; break;
+          }
+        }
+      }
+      if (valid && watchtower) {
+        for (const p of watchtower.pillars) {
+          if (segmentIntersectsRect(ends[0].x, ends[0].y, ends[1].x, ends[1].y, p, 6)) {
+            valid = false; reason = 'ATRAVIESA PILAR'; break;
+          }
+        }
+      }
+      if (valid) {
+        for (const br of barricades) {
+          const oEnds = getBarricadeEndpoints(br.x, br.y, br.angle || 0, br.len || 112);
+          const midDist = distPointToBarricade(gx, gy, br);
+          if (midDist < 16 || segmentsCross(ends[0].x, ends[0].y, ends[1].x, ends[1].y, oEnds[0].x, oEnds[0].y, oEnds[1].x, oEnds[1].y)) {
+            valid = false; reason = 'SUPERPUESTA A OTRA BARRICADA'; break;
+          }
+        }
+      }
+      if (valid) {
+        const humans = getAliveHumans();
+        for (const h of humans) {
+          if (distPointToBarricade(h.x, h.y, { x: gx, y: gy, angle: ang, len }) < (h.radius || 16) + 8) {
+            valid = false; reason = 'BLOQUEADO POR SUPERVIVIENTE'; break;
+          }
+        }
+      }
+      if (valid && (player.wood || 0) < bDef.wood) {
+        valid = false; reason = `FALTA MADERA (${bDef.wood} 🪵)`;
+      }
+
+      buildUI.ghostState = { kind: bDef.id, x: gx, y: gy, angle: ang, len, valid, reason, snapped, snapPt };
+
+      const barEl = document.getElementById('buildPreviewBar');
+      const stEl = document.getElementById('bpStatusText');
+      const okBtn = document.getElementById('bpConfirmBtn');
+      if (barEl && stEl && okBtn) {
+        barEl.classList.toggle('invalid', !valid);
+        okBtn.disabled = !valid;
+        if (!valid) stEl.textContent = `🚫 ${reason}`;
+        else if (snapped) stEl.textContent = `🔗 CONECTADA A BARRICADA (${bDef.wood} 🪵)`;
+        else stEl.textContent = `🪵 ${bDef.name} (${bDef.wood} 🪵) · Rueda/Botones para rotar`;
+      }
+    }
+    function confirmBarricadePlacement() {
+      if (!buildUI.ghostKind) return;
+      updateBarricadeGhost();
+      const gs = buildUI.ghostState;
+      const bDef = BARRICADE_TYPES[buildUI.ghostKind];
+      if (!gs || !bDef || !gs.valid) {
+        sfx.playDryClick();
+        showToast(gs && gs.reason ? `🚫 ${gs.reason}` : '🚫 Posición no válida');
+        return;
+      }
+      if ((player.wood || 0) < bDef.wood) {
+        showToast(`🪵 Necesitas ${bDef.wood} de madera`);
+        cancelBarricadePreview();
+        return;
+      }
+      player.wood -= bDef.wood;
+      const bar = { id: uid(), kind: bDef.id, x: gs.x, y: gs.y, angle: gs.angle, hp: bDef.hp, maxHp: bDef.hp, len: bDef.len, ownerId: userProfile.id };
       if (isGuest()) {
-        sendMpMessage({ type: 'barricade_place', id: bar.id, x: r1(bx), y: r1(by), angle: r2(barAng) });
+        sendMpMessage({ type: 'barricade_place', id: bar.id, kind: bDef.id, x: r1(gs.x), y: r1(gs.y), angle: r2(gs.angle) });
       }
       barricades.push(bar);
       sfx.playCrateLand();
-      pushFeed('🪵 ¡Barricada con púas desplegada! Ralentiza y daña zombis');
+      pushFeed(gs.snapped ? `🔗 ¡${bDef.name} conectada! (-${bDef.wood} 🪵)` : `🪵 ¡${bDef.name} construida! (-${bDef.wood} 🪵)`);
       updateHUD();
+      if ((player.wood || 0) < bDef.wood) cancelBarricadePreview();
+      else updateBarricadeGhost();
+    }
+    function placeBarricade() {
+      if (!player || player.downed || player.dead || player.pinnedBy) return;
+      if (buildUI.ghostKind) {
+        confirmBarricadePlacement();
+      } else {
+        openBuildMenu();
+      }
     }
 
     function distPointToBarricade(px, py, br) {
@@ -5898,7 +6268,7 @@
       }).join('');
 
       document.getElementById('swapPreviewCard').classList.remove('show');
-      closeInventory(); closeMap(); closeShop();
+      closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview();
       document.getElementById('shopPromptBanner').classList.remove('show');
       document.body.classList.remove('in-game', 'editing-controls', 'fps-mode', 'fps-3d-ready');
       document.getElementById('gameOverScreen').classList.remove('hidden');
@@ -5998,7 +6368,10 @@
       if (!player.dead) {
         player.x += mx * spd * dt; player.y += my * spd * dt;
         for (const ob of obstacles) resolveCircleRect(player, ob);
+        constrainTowerMovement(player, prevPx, prevPy);
         keepInBounds(player);
+      } else {
+        computeEntityElevation(player);
       }
       const invDt = dt > 0.001 ? 1 / dt : 60;
       player.vx = (player.x - prevPx) * invDt;
@@ -6257,7 +6630,13 @@
         if (!player.downed && !(pk.id && takenSup.has(pk.id)) && Math.hypot(pk.x - player.x, pk.y - player.y) < 34) {
           if (pk.id) { takenSup.add(pk.id); if (isGuest()) sendMpMessage({ type: 'pk_take', id: pk.id }); }
           sfx.playPickup();
-          if (pk.type === 'ammo') {
+          if (pk.type === 'wood') {
+            const wAmt = pk.amount || 2;
+            player.wood = (player.wood || 0) + wAmt;
+            addFloater(pk.x, pk.y - 20, `+${wAmt} 🪵`, '#fbbf24');
+            pushFeed(`🪵 +${wAmt} Madera recogida (Total: ${player.wood})`);
+            if (buildUI.open) renderBuildMenu();
+          } else if (pk.type === 'ammo') {
             const w1 = player.slots[1] || player.slots[2];
             if (!WEAPONS[w1.id].melee) { const add = Math.round(WEAPONS[w1.id].mag * (hasTrait('bandolier') ? 3 : 2)); w1.reserve += add; pushFeed(`📦 +${add} balas`); }
           } else if (pk.type === 'antiviral') { player.antivirals++; pushFeed('💉 +1 Vacuna'); }
@@ -6474,6 +6853,7 @@
         }
       }
 
+      if (buildUI.ghostKind) updateBarricadeGhost();
       updateHUD();
     }
 
@@ -6633,6 +7013,7 @@
         const prevBx = b.x, prevBy = b.y;
         b.x += vx * dt; b.y += vy * dt;
         for (const ob of obstacles) resolveCircleRect(b, ob);
+        constrainTowerMovement(b, prevBx, prevBy);
         keepInBounds(b);
         const invBDt = dt > 0.001 ? 1 / dt : 60;
         b.vx = (b.x - prevBx) * invBDt; b.vy = (b.y - prevBy) * invBDt;
@@ -6668,23 +7049,32 @@
         let aura = false;
         if (z.type !== 'shrieker') for (const o of zombies) if (o !== z && o.type === 'shrieker' && o.hp > 0 && Math.hypot(o.x - z.x, o.y - z.y) < 170) { aura = true; break; }
         z.speed = z.baseSpeed * (aura ? 1.35 : 1);
-        // Barricadas con púas: ralentizan fuertemente (32% velocidad) y causan daño continuo a zombis
+        // Barricadas de madera/púas/pesadas: bloquean el avance hasta destruirlas y causan daño de púas
         if (barricades.length) {
           if (z.barrTick > 0) z.barrTick -= dt;
           for (let bi = barricades.length - 1; bi >= 0; bi--) {
             const br = barricades[bi];
-            if (distPointToBarricade(z.x, z.y, br) < z.radius + 22) {
-              z.speed *= 0.32;
-              br.hp -= 18 * dt;
+            const bDef = BARRICADE_TYPES[br.kind] || BARRICADE_TYPES.spiked;
+            const dBar = distPointToBarricade(z.x, z.y, br);
+            if (dBar < z.radius + 18) {
+              z.speed *= (bDef.slow || 0.32);
+              const bAng = br.angle || 0;
+              const nx = -Math.sin(bAng), ny = Math.cos(bAng);
+              const side = ((z.x - br.x) * nx + (z.y - br.y) * ny) >= 0 ? 1 : -1;
+              if (dBar < z.radius + 11) {
+                z.x += nx * side * (z.radius + 11 - dBar) * 0.75;
+                z.y += ny * side * (z.radius + 11 - dBar) * 0.75;
+              }
+              br.hp -= (18 + (z.damage || 10) * 0.65) * dt;
               if (!z.barrTick || z.barrTick <= 0) {
-                z.barrTick = 0.36;
-                damageZombie(z, 13, 0, 0, false, 'melee', br.ownerId || userProfile.id);
+                z.barrTick = 0.38;
+                if (bDef.thorns > 0) damageZombie(z, bDef.thorns, 0, 0, false, 'melee', br.ownerId || userProfile.id);
               }
               if (br.hp <= 0) {
                 spawnBlood(br.x, br.y, 10, '#92400e');
                 sfx.playShove();
                 barricades.splice(bi, 1);
-                pushFeed('🪵 Una barricada fue destruida por los zombis');
+                pushFeed(`🪵 ${bDef.name} destruida por los zombis`);
               }
               break;
             }
@@ -6727,8 +7117,11 @@
           if (z.type === 'pyro' || z.type === 'bomber') explodeAt(z.x, z.y, z.type === 'bomber' ? 190 : 175, z.type === 'bomber' ? 95 : 75, true);
 
           const r = Math.random();
-          if (r < 0.22) pickups.push({ x: z.x, y: z.y, type: 'ammo', life: 22 });
-          else if (r < 0.28) pickups.push({ x: z.x, y: z.y, type: (z.type === 'toxic' || z.type === 'spitter') ? 'antiviral' : 'medkit', life: 22 });
+          if (r < 0.34) {
+            const wAmt = z.type === 'walker' ? (Math.random() < 0.65 ? 1 : 2) : (2 + Math.floor(Math.random() * 2));
+            pickups.push({ x: z.x + (Math.random() - 0.5) * 14, y: z.y + (Math.random() - 0.5) * 14, type: 'wood', amount: wAmt, life: 32 });
+          } else if (r < 0.52) pickups.push({ x: z.x, y: z.y, type: 'ammo', life: 22 });
+          else if (r < 0.58) pickups.push({ x: z.x, y: z.y, type: (z.type === 'toxic' || z.type === 'spitter') ? 'antiviral' : 'medkit', life: 22 });
           zombies.splice(i, 1); continue;
         }
 
@@ -6809,13 +7202,29 @@
           }
         }
 
-        const dx = target.x - z.x, dy = target.y - z.y, dist = Math.hypot(dx, dy) || 1;
+        computeEntityElevation(z);
+        if (target && target.zElev === undefined) computeEntityElevation(target);
+        let navX = target.x, navY = target.y;
+        if (watchtower && (target.zElev || 0) > 22 && (z.zElev || 0) < 16) {
+          const re = watchtower.rampEntry;
+          const distEntry = Math.hypot(re.x - z.x, re.y - z.y);
+          if (distEntry > 26 && z.y < watchtower.rampRect.y + watchtower.rampRect.h - 8) {
+            navX = re.x; navY = re.y;
+          } else {
+            navX = watchtower.rampTop.x; navY = watchtower.rampTop.y;
+          }
+        }
+        const prevZx = z.x, prevZy = z.y;
+        const dx = navX - z.x, dy = navY - z.y, dist = Math.hypot(dx, dy) || 1;
         z.angle = Math.atan2(dy, dx); z.wobble += dt * 7;
         z.vx += ((dx / dist) * z.speed - z.vx) * Math.min(1, dt * 6);
         z.vy += ((dy / dist) * z.speed - z.vy) * Math.min(1, dt * 6);
         z.x += z.vx * dt; z.y += z.vy * dt;
         for (const ob of obstacles) resolveCircleRect(z, ob);
+        constrainTowerMovement(z, prevZx, prevZy);
         keepInBounds(z);
+        const targetDist = Math.hypot(target.x - z.x, target.y - z.y);
+        const zDiff = Math.abs((target.zElev || 0) - (z.zElev || 0));
 
         // SPITTER: dispara ácido a distancia
         if (z.type === 'spitter') {
@@ -6845,7 +7254,7 @@
           particles.push({ x: z.x + (Math.random() - 0.5) * 14, y: z.y - 12, vx: (Math.random() - 0.5) * 20, vy: -30, size: 3.5, color: '#f97316', life: 0.3, maxLife: 0.3 });
         }
 
-        if (dist < target.radius + z.radius + 6 && z.attackCd <= 0) {
+        if (targetDist < target.radius + z.radius + 6 && zDiff < 24 && z.attackCd <= 0) {
           z.attackCd = (z.type === 'runner' || z.type === 'stalker') ? 0.62 : 0.95;
           let atkDmg = z.damage;
           if (z.type === 'pyro' && target === player && hasTrait('warmblood')) atkDmg *= 0.65;
@@ -6877,6 +7286,9 @@
         showAlert(`🏆 ¡JEFE ${boss.name} DERROTADO! +$${bossCash} Y 2 PAQUETES DE ÉLITE`, 5.0);
         spawnAirDrop(true, false, true);
         spawnAirDrop(false, false, true);
+        for (let wi = 0; wi < 3; wi++) {
+          pickups.push({ x: boss.x + (wi - 1) * 28, y: boss.y + 18, type: 'wood', amount: 4, life: 45 });
+        }
         boss = null;
         document.getElementById('bossBarWrap').classList.remove('show');
         return;
@@ -6984,7 +7396,7 @@
       setTextCached('med', HUD_EL.medkitCount, player.medkits);
       setTextCached('vac', HUD_EL.antiviralCount, player.antivirals);
       setTextCached('defib', HUD_EL.defibCount, player.defibs || 0);
-      setTextCached('barr', HUD_EL.barricadeCount, player.barricades || 0);
+      setTextCached('barr', HUD_EL.barricadeCount, player.wood || 0);
       setTextCached('wave', HUD_EL.waveText, wave);
       setTextCached('zleft', HUD_EL.zombiesLeftText, zombies.length + zombiesToSpawn + (boss ? 1 : 0));
       setTextCached('kills', HUD_EL.killsText, kills);
@@ -7083,7 +7495,7 @@
     const mapUI = { open: false };
     const TAU = Math.PI * 2;
     const shopUI = { open: false, tab: 'primary' };
-    function overlayOpen() { return invUI.open || mapUI.open || shopUI.open; }
+    function overlayOpen() { return invUI.open || mapUI.open || shopUI.open || buildUI.open; }
 
     function openShop() {
       if (gameState !== 'playing' || !player || player.downed) return;
@@ -7161,7 +7573,7 @@
           { id: 'medkit', ic: '🩹', name: 'Botiquín Táctico', desc: 'Añade +1 Botiquín a tu inventario (+75 HP).', price: 120, dis: false },
           { id: 'antiviral', ic: '💉', name: 'Vacuna Antiviral', desc: 'Añade +1 Vacuna para eliminar 100% de infección.', price: 140, dis: false },
           { id: 'defib', ic: '⚡', name: 'Desfibrilador', desc: 'Revive a un compañero muerto de forma definitiva (acércate a su cuerpo y mantén [E] / REVIVIR).', price: 950, dis: false },
-          { id: 'barricade', ic: '🪵', name: 'Barricada con Púas', desc: 'Colócala con [C] o tocando 🪵: ralentiza mucho a los zombis y les hace daño continuo al tocar las púas.', price: 1500, dis: false },
+          { id: 'wood_pack', ic: '🪵', name: 'Lote de Madera (+6 🪵)', desc: 'Añade +6 de madera para construir barricadas desde el panel [C].', price: 320, dis: false },
           { id: 'fullheal', ic: '❤️', name: 'Curación Instantánea', desc: 'Restaura toda tu salud y limpia toda tu infección ahora mismo.', price: 210, dis: player.hp >= player.maxHp && player.infection <= 0 },
           { id: 'squad_aid', ic: '🤖', name: 'Soporte al Escuadrón', desc: 'Cura y levanta a los bots abatidos (no revive muertos definitivos).', price: 260, dis: bots.filter(b => !b.dead).length === 0 }
         ];
@@ -7217,13 +7629,13 @@
     window.buyShopSupply = function (kind) {
       if (!player) return;
       if (kind === 'ammo_active') { buyShopAmmo(getActiveWeapon().id); return; }
-      const prices = { medkit: 120, antiviral: 140, defib: 950, barricade: 1500, fullheal: 210, squad_aid: 260 };
+      const prices = { medkit: 120, antiviral: 140, defib: 950, wood_pack: 320, fullheal: 210, squad_aid: 260 };
       const cost = prices[kind]; if (!cost || (player.coins || 0) < cost) return;
       player.coins -= cost;
       if (kind === 'medkit') { player.medkits++; pushFeed('🩹 Compraste +1 Botiquín'); }
       else if (kind === 'antiviral') { player.antivirals++; pushFeed('💉 Compraste +1 Vacuna'); }
       else if (kind === 'defib') { player.defibs = (player.defibs || 0) + 1; pushFeed(isTouchDevice ? '⚡ Compraste +1 Desfibrilador' : '⚡ Compraste +1 Desfibrilador (acércate al cuerpo y mantén [E])'); }
-      else if (kind === 'barricade') { player.barricades = (player.barricades || 0) + 1; pushFeed(isTouchDevice ? '🪵 Compraste +1 Barricada con Púas (toca 🪵 para colocarla)' : '🪵 Compraste +1 Barricada con Púas (pulsa [C] para colocarla)'); }
+      else if (kind === 'wood_pack') { player.wood = (player.wood || 0) + 6; pushFeed('🪵 Compraste +6 de Madera (pulsa [C] para construir)'); if (buildUI.open) renderBuildMenu(); }
       else if (kind === 'fullheal') { player.hp = player.maxHp; player.infection = 0; player.infectionRate = 0; pushFeed('❤️ Salud y purificación al 100%'); }
       else if (kind === 'squad_aid') {
         bots.forEach(b => { if (!b.dead) { b.downed = false; b.hp = b.maxHp; b.infection = 0; b.infectionRate = 0; } });
@@ -7569,11 +7981,17 @@
         ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(WORLD_W - WALL_T, gy0, 3, gy1 - gy0);
       }
 
-      // Barricadas con púas colocadas por jugadores
+      // Torre de vigilancia (base y rampa)
+      if (watchtower) drawWatchtowerBase25D(ctx, watchtower);
+
+      // Barricadas colocadas por jugadores + molde de vista previa
       for (let i = 0; i < barricades.length; i++) {
         const br = barricades[i];
-        if (br.x + 80 < viewL || br.x - 80 > viewR || br.y + 80 < viewT || br.y - 80 > viewB) continue;
+        if (br.x + 90 < viewL || br.x - 90 > viewR || br.y + 90 < viewT || br.y - 90 > viewB) continue;
         drawBarricade25D(ctx, br);
+      }
+      if (buildUI.ghostKind && buildUI.ghostState) {
+        drawBarricadeGhost25D(ctx, buildUI.ghostState);
       }
 
       // Decals (culled)
@@ -7719,7 +8137,7 @@
         renderList.push({ y: rs.y + 10, k: 6, o: rs });
       }
       if (player) renderList.push({ y: player.y + player.radius * 0.5, k: 7, o: player });
-      renderList.sort((a, b) => a.y - b.y);
+      renderList.sort((a, b) => ((a.o && a.o.zElev ? a.o.zElev * 4 : 0) + a.y) - ((b.o && b.o.zElev ? b.o.zElev * 4 : 0) + b.y));
       for (let i = 0; i < renderList.length; i++) {
         const it = renderList[i];
         switch (it.k) {
@@ -11793,17 +12211,85 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       return g;
     }
 
-    function build3DBarricadeMesh(len = 112) {
+    function build3DBarricadeMesh(len = 112, kind = 'spiked', ghostMode = null) {
       const g = new THREE.Group();
-      for (const py of [12, 25]) {
-        const plank = fps3dBox(len, 8.5, 4.5, py === 12 ? '#92400e' : '#78350f'); plank.position.set(0, py, 0); g.add(plank);
+      const isGhost = !!ghostMode;
+      const gOpts = isGhost ? { transparent: true, opacity: 0.56, noCache: true } : null;
+      const cMain = isGhost ? (ghostMode === 'valid' ? '#22c55e' : '#ef4444')
+                  : (kind === 'heavy' ? '#5c2d16' : (kind === 'wood' ? '#9a5226' : '#78350f'));
+      const cTop  = isGhost ? (ghostMode === 'valid' ? '#4ade80' : '#f87171')
+                  : (kind === 'heavy' ? '#7c3f1d' : (kind === 'wood' ? '#b46532' : '#92400e'));
+      const cPost = isGhost ? (ghostMode === 'valid' ? '#16a34a' : '#dc2626') : '#3b1806';
+      const cMetal = isGhost ? (ghostMode === 'valid' ? '#86efac' : '#fca5a5') : '#cbd5e1';
+
+      const rows = kind === 'heavy' ? [9, 20, 31] : [11, 24];
+      const depth = kind === 'heavy' ? 6.5 : 4.8;
+      for (let i = 0; i < rows.length; i++) {
+        const plank = fps3dBox(len, 8.8, depth, i % 2 === 0 ? cTop : cMain, gOpts);
+        plank.position.set(0, rows[i], 0);
+        g.add(plank);
       }
-      for (const px of [-len * 0.42, 0, len * 0.42]) {
-        const post = fps3dCyl(3.8, 4.2, 37, '#451a03'); post.position.set(px, 18.5, 0); g.add(post);
+      for (const sx of [-len * 0.24, len * 0.24]) {
+        const br1 = fps3dBox(len * 0.44, 3.0, depth + 1.2, cPost, gOpts);
+        br1.position.set(sx, 18, 0); br1.rotation.z = 0.44; g.add(br1);
       }
-      for (let x = -len * 0.42; x <= len * 0.42; x += 12) {
-        const sp1 = fps3dBox(1.8, 13.5, 1.8, '#cbd5e1'); sp1.position.set(x, 34, 0); sp1.rotation.z = 0.62; g.add(sp1);
-        const sp2 = fps3dBox(1.8, 13.5, 1.8, '#cbd5e1'); sp2.position.set(x, 34, 0); sp2.rotation.z = -0.62; g.add(sp2);
+      const posts = kind === 'heavy' ? [-len * 0.46, -len * 0.16, len * 0.16, len * 0.46] : [-len * 0.46, 0, len * 0.46];
+      const postH = kind === 'heavy' ? 42 : 36;
+      for (const px of posts) {
+        const post = fps3dCyl(3.8, 4.3, postH, cPost, gOpts);
+        post.position.set(px, postH * 0.5, 0); g.add(post);
+      }
+      for (const ex of [-len * 0.5, len * 0.5]) {
+        const joint = fps3dCyl(3.2, 3.2, postH - 4, cMetal, gOpts);
+        joint.position.set(ex, postH * 0.5, 0); g.add(joint);
+      }
+      if (kind !== 'wood') {
+        const spY = kind === 'heavy' ? 40 : 34;
+        for (let x = -len * 0.43; x <= len * 0.43; x += 11) {
+          const sp1 = fps3dBox(1.8, 13.5, 1.8, cMetal, gOpts); sp1.position.set(x, spY, 0); sp1.rotation.z = 0.62; g.add(sp1);
+          const sp2 = fps3dBox(1.8, 13.5, 1.8, cMetal, gOpts); sp2.position.set(x, spY, 0); sp2.rotation.z = -0.62; g.add(sp2);
+        }
+      }
+      return g;
+    }
+
+    function build3DWatchtowerMesh(wt) {
+      const g = new THREE.Group();
+      const dr = wt.deckRect, rr = wt.rampRect;
+      const deckZ = wt.deckZ || 68;
+      for (const p of wt.pillars) {
+        const cx = p.x + p.w * 0.5, cz = p.y + p.h * 0.5;
+        const post = fps3dBox(p.w, deckZ + 38, p.h, '#451a03');
+        post.position.set(cx, (deckZ + 38) * 0.5, cz); g.add(post);
+      }
+      const deck = fps3dBox(dr.w, 6, dr.h, '#78350f');
+      deck.position.set(wt.x, deckZ - 3, wt.y); g.add(deck);
+      for (let pz = dr.y + 12; pz < dr.y + dr.h - 6; pz += 14) {
+        const plank = fps3dBox(dr.w - 4, 1.2, 11, '#92400e');
+        plank.position.set(wt.x, deckZ + 0.5, pz); g.add(plank);
+      }
+      const railH = 22;
+      const rNorth = fps3dBox(dr.w, railH, 5, '#5c2d16'); rNorth.position.set(wt.x, deckZ + railH * 0.5, dr.y + 2.5); g.add(rNorth);
+      const rWest  = fps3dBox(5, railH, dr.h, '#5c2d16'); rWest.position.set(dr.x + 2.5, deckZ + railH * 0.5, wt.y); g.add(rWest);
+      const rEast  = fps3dBox(5, railH, dr.h, '#5c2d16'); rEast.position.set(dr.x + dr.w - 2.5, deckZ + railH * 0.5, wt.y); g.add(rEast);
+      const gapL = rr.x - dr.x, gapR = (dr.x + dr.w) - (rr.x + rr.w);
+      if (gapL > 0) { const sL = fps3dBox(gapL, railH, 5, '#5c2d16'); sL.position.set(dr.x + gapL * 0.5, deckZ + railH * 0.5, dr.y + dr.h - 2.5); g.add(sL); }
+      if (gapR > 0) { const sR = fps3dBox(gapR, railH, 5, '#5c2d16'); sR.position.set(rr.x + rr.w + gapR * 0.5, deckZ + railH * 0.5, dr.y + dr.h - 2.5); g.add(sR); }
+      const roof = new THREE.Mesh(fps3d.geo.cone, fps3dMat('#3f230d'));
+      roof.scale.set(dr.w * 0.82, 26, dr.h * 0.82); roof.position.set(wt.x, deckZ + 50, wt.y); roof.rotation.y = Math.PI / 4; g.add(roof);
+
+      const rampSlopeLen = Math.hypot(rr.h, deckZ);
+      const rampPitch = Math.atan2(deckZ, rr.h);
+      const rampMesh = fps3dBox(rr.w, 5, rampSlopeLen, '#78350f');
+      rampMesh.position.set(wt.x, deckZ * 0.5 - 2, rr.y + rr.h * 0.5);
+      rampMesh.rotation.x = rampPitch;
+      g.add(rampMesh);
+      const steps = 9;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const step = fps3dBox(rr.w - 4, 2.2, 5, '#b46532');
+        step.position.set(wt.x, t * deckZ + 0.8, rr.y + rr.h * (1 - t));
+        g.add(step);
       }
       return g;
     }
@@ -11828,7 +12314,12 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
     function build3DPickupMesh(type) {
       const g = new THREE.Group();
-      if (type === 'ammo') {
+      if (type === 'wood') {
+        const p1 = fps3dBox(22, 4.5, 7, '#9a5226'); p1.position.set(0, -2, -3.5); g.add(p1);
+        const p2 = fps3dBox(22, 4.5, 7, '#b46532'); p2.position.set(0, -2, 3.5); g.add(p2);
+        const p3 = fps3dBox(21, 4.5, 7, '#78350f'); p3.position.set(0, 2.5, 0); g.add(p3);
+        const band = fps3dBox(3, 10, 15, '#334155'); band.position.set(0, 0, 0); g.add(band);
+      } else if (type === 'ammo') {
         g.add(fps3dBox(18, 12, 12, '#d97706'));
         const top = fps3dBox(19, 3, 13, '#78350f'); top.position.y = 6.5; g.add(top);
       } else if (type === 'antiviral') {
@@ -12070,6 +12561,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           bg.position.set(pr.x, 0, pr.y); wg.add(bg);
         }
       }
+      if (watchtower) wg.add(build3DWatchtowerMesh(watchtower));
       fps3d.worldDirty = false;
     }
 
@@ -12133,7 +12625,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const eyeX = eyeEnt ? eyeEnt.x : WORLD_W * 0.5;
       const eyeY = eyeEnt ? eyeEnt.y : WORLD_H * 0.5;
       const eyeAng = eyeEnt ? (eyeEnt.angle || 0) : 0;
-      const eyeZ = (player && player.downed) ? 18 : 38;
+      const eyeZ = ((player && player.downed) ? 18 : 38) + (eyeEnt ? (eyeEnt.zElev || 0) : 0);
       const bobY = Math.sin(fpsState.bob) * 1.8 * (fpsState.bobAmp || 0);
 
       const cam = fps3d.camera;
@@ -12173,7 +12665,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         zSeen.add(zid);
         let mesh = fps3d.maps.zombies.get(zid);
         if (!mesh) { mesh = build3DZombieMesh(z); fps3d.maps.zombies.set(zid, mesh); dyn.add(mesh); }
-        mesh.position.set(z.x, 0, z.y);
+        mesh.position.set(z.x, z.zElev || 0, z.y);
         mesh.rotation.y = Math.PI * 0.5 - (z.angle || 0);
         animate3DZombie(mesh, z, nowSec, eyeX, eyeY);
         const ud = mesh.userData;
@@ -12225,7 +12717,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           const nw = build3DWeaponMesh(bw, false); nw.scale.set(0.84, 0.84, 0.84);
           mesh.userData.wepHolder.add(nw); mesh.userData.wepMesh = nw; mesh.userData.weaponId = bw;
         }
-        mesh.position.set(b.x, 0, b.y);
+        mesh.position.set(b.x, b.zElev || 0, b.y);
         mesh.rotation.y = Math.PI * 0.5 - (b.angle || 0);
         const ph = phaseOf(b.id, b.x, b.y);
         const bSpd = Math.hypot(b.vx || 0, b.vy || 0);
@@ -12276,15 +12768,28 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       for (const [k, m] of fps3d.maps.turrets) { if (!tSeen.has(k)) { dyn.remove(m); fps3d.maps.turrets.delete(k); } }
 
-      // 6) Barricadas 3D
+      // 6) Barricadas 3D + Molde 3D en tiempo real
       const barSeen = new Set();
       for (const br of barricades) {
         const bid = br.id || (br.id = uid());
         barSeen.add(bid);
         let mesh = fps3d.maps.barricades.get(bid);
-        if (!mesh) { mesh = build3DBarricadeMesh(br.len || 112); fps3d.maps.barricades.set(bid, mesh); dyn.add(mesh); }
+        if (!mesh) { mesh = build3DBarricadeMesh(br.len || 112, br.kind || 'spiked'); fps3d.maps.barricades.set(bid, mesh); dyn.add(mesh); }
         mesh.position.set(br.x, 0, br.y);
         mesh.rotation.y = -(br.angle || 0);
+      }
+      if (buildUI.ghostKind && buildUI.ghostState) {
+        const gs = buildUI.ghostState;
+        const gKey = `ghost_${gs.kind}_${gs.valid ? 'ok' : 'bad'}`;
+        barSeen.add(gKey);
+        let gMesh = fps3d.maps.barricades.get(gKey);
+        if (!gMesh) {
+          gMesh = build3DBarricadeMesh(gs.len, gs.kind, gs.valid ? 'valid' : 'invalid');
+          fps3d.maps.barricades.set(gKey, gMesh);
+          dyn.add(gMesh);
+        }
+        gMesh.position.set(gs.x, 0, gs.y);
+        gMesh.rotation.y = -(gs.angle || 0);
       }
       for (const [k, m] of fps3d.maps.barricades) { if (!barSeen.has(k)) { dyn.remove(m); fps3d.maps.barricades.delete(k); } }
 
@@ -13266,34 +13771,117 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       if (nowM - lastMinimapTime >= 80) { lastMinimapTime = nowM; drawMinimap(); }
     }
 
-    function drawBarricade25D(c, br) {
-      const half = (br.len || 112) * 0.5;
+    function drawBarricadeShape25D(c, x, y, angle, len, kind, ghostOpts = null) {
+      const half = len * 0.5;
+      const isGhost = !!ghostOpts;
+      const isValid = ghostOpts ? ghostOpts.valid : true;
+      const plankMain = isGhost ? (isValid ? 'rgba(34, 197, 94, 0.42)' : 'rgba(239, 68, 68, 0.46)')
+                      : (kind === 'heavy' ? '#5c2d16' : (kind === 'wood' ? '#9a5226' : '#78350f'));
+      const plankTop  = isGhost ? (isValid ? 'rgba(74, 222, 128, 0.58)' : 'rgba(248, 113, 113, 0.62)')
+                      : (kind === 'heavy' ? '#7c3f1d' : (kind === 'wood' ? '#b46532' : '#92400e'));
+      const postCol   = isGhost ? (isValid ? 'rgba(22, 163, 74, 0.65)' : 'rgba(220, 38, 38, 0.68)') : '#3b1806';
+      const strokeCol = isGhost ? (isValid ? '#4ade80' : '#f87171') : '#090d12';
+
       c.save();
-      c.translate(br.x, br.y);
-      c.rotate(br.angle || 0);
-      c.fillStyle = 'rgba(0,0,0,0.42)';
-      c.fillRect(-half + 3, -9, br.len, 22);
-      c.fillStyle = '#78350f'; c.strokeStyle = '#090d12'; c.lineWidth = 1.6;
-      c.fillRect(-half, -10, br.len, 18); c.strokeRect(-half, -10, br.len, 18);
-      c.fillStyle = '#92400e';
-      c.fillRect(-half + 2, -8, br.len - 4, 6);
-      c.fillStyle = '#451a03';
-      for (const px of [-half + 10, 0, half - 10]) {
-        c.fillRect(px - 4, -14, 8, 26); c.strokeRect(px - 4, -14, 8, 26);
+      c.translate(x, y);
+      c.rotate(angle || 0);
+      if (!isGhost) {
+        c.fillStyle = 'rgba(0,0,0,0.44)';
+        c.fillRect(-half + 4, -8, len, 22);
       }
-      c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.4;
-      c.beginPath();
-      for (let x = -half + 6; x <= half - 6; x += 12) {
-        c.moveTo(x - 4, -12); c.lineTo(x + 4, 10);
-        c.moveTo(x + 4, -12); c.lineTo(x - 4, 10);
+      const thick = kind === 'heavy' ? 22 : 18;
+      c.fillStyle = plankMain; c.strokeStyle = strokeCol; c.lineWidth = isGhost ? 2 : 1.6;
+      c.fillRect(-half, -thick * 0.5, len, thick);
+      c.strokeRect(-half, -thick * 0.5, len, thick);
+
+      c.fillStyle = plankTop;
+      c.fillRect(-half + 2, -thick * 0.5 + 2, len - 4, thick * 0.36);
+      c.strokeStyle = isGhost ? strokeCol : 'rgba(15, 10, 5, 0.55)'; c.lineWidth = 1.1;
+      c.beginPath(); c.moveTo(-half + 2, 0); c.lineTo(half - 2, 0); c.stroke();
+
+      c.fillStyle = postCol; c.strokeStyle = strokeCol; c.lineWidth = 1.3;
+      const posts = kind === 'heavy' ? [-half + 6, -half * 0.35, half * 0.35, half - 6] : [-half + 7, 0, half - 7];
+      for (const px of posts) {
+        c.fillRect(px - 4.5, -thick * 0.5 - 4, 9, thick + 8);
+        c.strokeRect(px - 4.5, -thick * 0.5 - 4, 9, thick + 8);
       }
-      c.stroke();
+      for (const ex of [-half, half]) {
+        c.fillStyle = isGhost ? strokeCol : '#64748b';
+        c.beginPath(); c.arc(ex, 0, 3.6, 0, Math.PI * 2); c.fill();
+      }
+      if (kind !== 'wood') {
+        c.strokeStyle = isGhost ? strokeCol : (kind === 'heavy' ? '#e2e8f0' : '#cbd5e1');
+        c.lineWidth = kind === 'heavy' ? 1.8 : 1.4;
+        c.beginPath();
+        for (let sx = -half + 8; sx <= half - 8; sx += 11) {
+          c.moveTo(sx - 4, -thick * 0.5 - 3); c.lineTo(sx + 4, thick * 0.5 + 3);
+          c.moveTo(sx + 4, -thick * 0.5 - 3); c.lineTo(sx - 4, thick * 0.5 + 3);
+        }
+        c.stroke();
+      }
       c.restore();
+    }
+
+    function drawBarricade25D(c, br) {
+      drawBarricadeShape25D(c, br.x, br.y, br.angle || 0, br.len || 112, br.kind || 'spiked', null);
       if (br.hp < br.maxHp) {
         const bw = 54;
         c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(br.x - bw * 0.5, br.y - 26, bw, 4.5);
         c.fillStyle = '#f59e0b'; c.fillRect(br.x - bw * 0.5, br.y - 26, bw * Math.max(0, br.hp / br.maxHp), 4.5);
       }
+    }
+
+    function drawBarricadeGhost25D(c, gs) {
+      drawBarricadeShape25D(c, gs.x, gs.y, gs.angle, gs.len, gs.kind, { valid: gs.valid });
+      if (gs.snapped && gs.snapPt) {
+        c.save();
+        c.strokeStyle = '#38bdf8'; c.lineWidth = 2.5;
+        c.beginPath(); c.arc(gs.snapPt.x, gs.snapPt.y, 10, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#38bdf8';
+        c.beginPath(); c.arc(gs.snapPt.x, gs.snapPt.y, 4, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    }
+
+    function drawWatchtowerBase25D(c, wt) {
+      const dr = wt.deckRect, rr = wt.rampRect;
+      c.save();
+      c.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      c.fillRect(dr.x + 14, dr.y + 14, dr.w, dr.h);
+      c.fillRect(rr.x + 10, rr.y + 8, rr.w, rr.h);
+
+      const rGrd = c.createLinearGradient(0, rr.y, 0, rr.y + rr.h);
+      rGrd.addColorStop(0, '#78350f');
+      rGrd.addColorStop(1, '#451a03');
+      c.fillStyle = rGrd; c.strokeStyle = '#090d12'; c.lineWidth = 1.6;
+      c.fillRect(rr.x, rr.y, rr.w, rr.h); c.strokeRect(rr.x, rr.y, rr.w, rr.h);
+      c.strokeStyle = '#92400e'; c.lineWidth = 2;
+      for (let ry = rr.y + 12; ry < rr.y + rr.h - 6; ry += 14) {
+        c.beginPath(); c.moveTo(rr.x + 4, ry); c.lineTo(rr.x + rr.w - 4, ry); c.stroke();
+      }
+
+      c.fillStyle = '#6b3410'; c.strokeStyle = '#090d12'; c.lineWidth = 2;
+      c.fillRect(dr.x, dr.y, dr.w, dr.h); c.strokeRect(dr.x, dr.y, dr.w, dr.h);
+      c.strokeStyle = '#451a03'; c.lineWidth = 1.2;
+      for (let py = dr.y + 14; py < dr.y + dr.h; py += 14) {
+        c.beginPath(); c.moveTo(dr.x + 3, py); c.lineTo(dr.x + dr.w - 3, py); c.stroke();
+      }
+
+      c.fillStyle = '#92400e'; c.strokeStyle = '#090d12'; c.lineWidth = 1.5;
+      c.fillRect(dr.x, dr.y, dr.w, 8); c.strokeRect(dr.x, dr.y, dr.w, 8);
+      c.fillRect(dr.x, dr.y, 8, dr.h); c.strokeRect(dr.x, dr.y, 8, dr.h);
+      c.fillRect(dr.x + dr.w - 8, dr.y, 8, dr.h); c.strokeRect(dr.x + dr.w - 8, dr.y, 8, dr.h);
+      const gapL = rr.x - dr.x, gapR = (dr.x + dr.w) - (rr.x + rr.w);
+      if (gapL > 0) { c.fillRect(dr.x, dr.y + dr.h - 8, gapL, 8); c.strokeRect(dr.x, dr.y + dr.h - 8, gapL, 8); }
+      if (gapR > 0) { c.fillRect(rr.x + rr.w, dr.y + dr.h - 8, gapR, 8); c.strokeRect(rr.x + rr.w, dr.y + dr.h - 8, gapR, 8); }
+
+      for (const p of wt.pillars) {
+        c.fillStyle = '#3b1806'; c.strokeStyle = '#090d12'; c.lineWidth = 1.5;
+        c.fillRect(p.x, p.y, p.w, p.h); c.strokeRect(p.x, p.y, p.w, p.h);
+      }
+      c.fillStyle = '#fde68a'; c.font = 'bold 10px Chakra Petch'; c.textAlign = 'center';
+      c.fillText('🗼 TORRE DE VIGILANCIA', wt.x, dr.y - 6);
+      c.restore();
     }
 
     function drawObstacle(ob) {
@@ -13440,6 +14028,16 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     function drawPickup(pk) {
       const bob = Math.sin(performance.now() * 0.006) * 3;
       ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(pk.x, pk.y + 4, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
+      if (pk.type === 'wood') {
+        ctx.save(); ctx.translate(pk.x, pk.y - 8 + bob);
+        ctx.fillStyle = '#9a5226'; ctx.strokeStyle = '#090d12'; ctx.lineWidth = 1.5;
+        ctx.fillRect(-12, -5, 24, 5); ctx.strokeRect(-12, -5, 24, 5);
+        ctx.fillStyle = '#b46532';
+        ctx.fillRect(-11, 0, 22, 5); ctx.strokeRect(-11, 0, 22, 5);
+        ctx.fillStyle = '#334155'; ctx.fillRect(-5, -5.5, 2.5, 11); ctx.fillRect(3, -5.5, 2.5, 11);
+        ctx.restore();
+        return;
+      }
       ctx.fillStyle = pk.type === 'ammo' ? '#f59e0b' : (pk.type === 'antiviral' ? '#84cc16' : '#ef4444');
       ctx.strokeStyle = '#090d12'; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(pk.x, pk.y - 8 + bob, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -13473,7 +14071,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const TAU = Math.PI * 2;
       const sc = z.radius / 16;
       const flash = z.hitFlash > 0;
-      const cx = z.x, cy = z.y;
+      const cx = z.x, cy = z.y - (z.zElev || 0) * 0.42;
       const fa = z.angle || 0;
       const wob = z.wobble || 0;
       const crouch = (z.type === 'hunter' && z.state === 'crouch') ? -5 : 0;
@@ -14061,7 +14659,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       const w = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
       const bLook = b.look || (b.look = pickRandomBotLook());
-      drawHuman(ctx, b.x, b.y, b.angle || 0, bLook, w,
+      drawHuman(ctx, b.x, b.y - (b.zElev || 0) * 0.42, b.angle || 0, bLook, w,
         { phase: ph, downed: b.downed, dead: b.dead, muzzle: b.muzzle > 0, tag: b.name, tagColor: b.dead ? '#94a3b8' : b.color, hp: b.hp, maxHp: b.maxHp });
       if (b.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
@@ -14092,7 +14690,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         ctx.beginPath(); ctx.arc(player.x, player.y - 14, 42, player.angle - 1.0, player.angle + 1.0); ctx.stroke();
       }
       const hurt = player.hurtTimer > 0 && !player.dead;
-      drawHuman(ctx, player.x, player.y, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
+      drawHuman(ctx, player.x, player.y - (player.zElev || 0) * 0.42, player.angle, hurt ? Object.assign({}, userProfile.look, { body: '#ef4444' }) : userProfile.look, getActiveWeapon().id,
         { phase: phaseOf('me', player.x, player.y), downed: player.downed, dead: player.dead, muzzle: !player.dead && player.muzzleFlash > 0 && !def.isFlame, swing: player.meleeAnim, tag: userProfile.tag, tagColor: player.dead ? '#94a3b8' : '#fff', chat: (player.chatUntil && Date.now() < player.chatUntil) ? player.chatText : null });
       if (player.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
@@ -14108,6 +14706,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       for (const z of zombies) { mctx.fillStyle = z.type === 'toxic' ? '#a3e635' : '#ef4444'; mctx.fillRect(z.x * sx - 1, z.y * sy - 1, 2.5, 2.5); }
       if (boss) { mctx.fillStyle = '#f97316'; mctx.beginPath(); mctx.arc(boss.x * sx, boss.y * sy, 4.5, 0, Math.PI * 2); mctx.fill(); }
       for (const tu of turrets) { mctx.fillStyle = '#38bdf8'; mctx.fillRect(tu.x * sx - 3, tu.y * sy - 3, 6, 6); }
+      if (watchtower) { mctx.fillStyle = '#a16207'; mctx.fillRect(watchtower.deckRect.x * sx, watchtower.deckRect.y * sy, watchtower.deckRect.w * sx, watchtower.deckRect.h * sy); }
       for (const br of barricades) { mctx.fillStyle = '#d97706'; mctx.fillRect(br.x * sx - 4, br.y * sy - 2, 8, 4); }
       if (medStation) { mctx.fillStyle = '#4ade80'; mctx.beginPath(); mctx.arc(medStation.x * sx, medStation.y * sy, 4, 0, Math.PI * 2); mctx.fill(); }
       if (generator) { mctx.fillStyle = '#fde047'; mctx.fillRect(generator.x * sx - 3, generator.y * sy - 3, 6, 6); }
@@ -14174,8 +14773,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       if (gameState === 'playing' && overlayOpen()) {
         if (e.code === 'KeyB') { invUI.open ? closeInventory() : openInventory(); }
         else if (e.code === 'KeyM') { mapUI.open ? closeMap() : openMap(); }
+        else if (e.code === 'KeyC') { buildUI.open ? closeBuildMenu() : openBuildMenu(); }
         else if (e.code === 'KeyT' || (e.code === 'KeyE' && shopUI.open)) { shopUI.open ? closeShop() : openShop(); }
-        else if (e.code === 'Escape') { closeInventory(); closeMap(); closeShop(); }
+        else if (e.code === 'Escape') { closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview(); closeBuildMenu(); }
         return;
       }
       if (gameState === 'playing') {
@@ -14194,11 +14794,18 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         if (e.code === 'KeyQ' || e.code === 'Digit4') startChannel('vaccine');
         if (e.code === 'KeyC') placeBarricade();
         if (e.code === 'KeyU') { e.preventDefault(); const cb = document.getElementById('inGameChatBox'); cb.classList.add('show'); document.getElementById('inGameChatInput').focus(); }
+        if (e.code === 'KeyQ' && buildUI.ghostKind) { rotateBarricadeGhost(-Math.PI / 12); return; }
+        if (e.code === 'KeyE' && buildUI.ghostKind) { confirmBarricadePlacement(); return; }
+        if (e.code === 'Escape' && buildUI.ghostKind) { cancelBarricadePreview(); return; }
         if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
       } else if (gameState === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) togglePause();
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-    window.addEventListener('wheel', () => { if (gameState === 'playing') switchSlot(player.activeSlot === 1 ? 2 : 1); });
+    window.addEventListener('wheel', (e) => {
+      if (gameState !== 'playing') return;
+      if (buildUI.ghostKind) { rotateBarricadeGhost((e.deltaY > 0 ? 1 : -1) * (Math.PI / 12)); return; }
+      switchSlot(player.activeSlot === 1 ? 2 : 1);
+    });
 
     canvas.addEventListener('mousemove', (e) => {
       if (isFpsMode() && gameState === 'playing' && !overlayOpen() && document.pointerLockElement === canvas) {
@@ -14215,7 +14822,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       if (isFpsMode() && !isTouchDevice && !overlayOpen() && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
         try { canvas.requestPointerLock(); } catch (err) {}
       }
-      if (e.button === 0 && !isTouchDevice) { mouse.down = true; if (hoveredBot) selectedBot = hoveredBot; }
+      if (e.button === 0 && !isTouchDevice) {
+        if (buildUI.ghostKind) { confirmBarricadePlacement(); return; }
+        mouse.down = true; if (hoveredBot) selectedBot = hoveredBot;
+      }
     });
     // Deslizar el dedo sobre el canvas en 1ª Persona para girar la cámara (en 2.5D el joystick derecho apunta y dispara)
     canvas.addEventListener('pointerdown', (e) => {
@@ -14233,6 +14843,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     canvas.addEventListener('pointercancel', endFpsDrag);
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
+      if (gameState === 'playing' && buildUI.ghostKind) { cancelBarricadePreview(); return; }
       if (gameState === 'playing' && !overlayOpen()) healTeammateAt(mouse.worldX, mouse.worldY);
     });
     window.addEventListener('mouseup', (e) => { if (e.button === 0) { mouse.down = false; if (player) player.semiLocked = false; } });
@@ -14514,10 +15125,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
 
       const btnBarr = document.getElementById('btnBarricade');
       if (btnBarr) {
-        const hasBarr = !player.downed && !player.dead && !player.pinnedBy && (player.barricades || 0) > 0;
-        btnBarr.classList.toggle('visible', hasBarr);
+        const canBuild = !player.downed && !player.dead && !player.pinnedBy;
+        btnBarr.style.display = canBuild ? 'flex' : 'none';
         const bLbl = document.getElementById('btnBarricadeLbl');
-        if (bLbl) bLbl.textContent = hasBarr ? `BARR(${player.barricades})` : 'BARR';
+        if (bLbl) bLbl.textContent = `🪵 ${player.wood || 0}`;
       }
 
       // ¿Hay un bot vivo cerca?
@@ -14823,7 +15434,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       document.getElementById('hudLayer').classList.add('hidden');
       document.body.classList.remove('in-game', 'editing-controls', 'fps-mode', 'fps-3d-ready');
       document.getElementById('swapPreviewCard').classList.remove('show');
-      closeInventory(); closeMap(); closeShop();
+      closeInventory(); closeMap(); closeShop(); closeBuildMenu(); cancelBarricadePreview();
       document.getElementById('shopPromptBanner').classList.remove('show');
       document.getElementById('lobbyScreen').classList.remove('hidden');
       ensureLobbyBotSkins(true);
@@ -14948,6 +15559,11 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     document.getElementById('pauseFsBtn').onclick = toggleFullscreen;
     document.getElementById('invCloseBtn').onclick = closeInventory;
     document.getElementById('shopCloseBtn').onclick = closeShop;
+    document.getElementById('buildCloseBtn').onclick = closeBuildMenu;
+    document.getElementById('bpConfirmBtn').onclick = confirmBarricadePlacement;
+    document.getElementById('bpRotLBtn').onclick = () => rotateBarricadeGhost(-Math.PI / 12);
+    document.getElementById('bpRotRBtn').onclick = () => rotateBarricadeGhost(Math.PI / 12);
+    document.getElementById('bpCancelBtn').onclick = cancelBarricadePreview;
     document.getElementById('shopPromptBanner').onclick = () => { interactTapE(); };
     document.querySelectorAll('#shopTabs .shop-tab').forEach(tabBtn => {
       tabBtn.onclick = () => { shopUI.tab = tabBtn.dataset.tab; renderShop(); };
