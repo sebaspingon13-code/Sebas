@@ -22,6 +22,7 @@
     #fps3dCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: none; pointer-events: none; }
     #gameCanvas { position: fixed; inset: 0; z-index: 1; display: block; width: 100vw; height: 100vh; cursor: crosshair; background: #0d1117; }
     body.in-game.fps-mode.fps-3d-ready #fps3dCanvas { display: block; }
+    body.in-game.fps-mode #gameCanvas, body.in-game.fps-mode #fps3dCanvas { cursor: none !important; }
     body.in-game.fps-mode.fps-3d-ready #gameCanvas { background: transparent; }
     body.touch-device #shopPromptBanner, body.touch-device #swapPromptText, body.touch-device #flashHint, body.touch-device .consumable-pill span.key { display: none !important; }
 
@@ -1767,7 +1768,23 @@
     </div>
   </div>
 
-  <script>
+<script>
+    // Diagnóstico: muestra en pantalla cualquier error de JavaScript (para depurar sin consola)
+    (function () {
+      const show = (msg) => {
+        let box = document.getElementById('errDiag');
+        if (!box) {
+          box = document.createElement('div'); box.id = 'errDiag';
+          box.style.cssText = 'position:fixed;left:8px;bottom:8px;max-width:70vw;z-index:99999;background:rgba(127,29,29,.95);color:#fff;font:12px/1.35 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;pointer-events:auto;cursor:pointer';
+          box.title = 'Clic para ocultar';
+          box.onclick = () => box.remove();
+          document.body.appendChild(box);
+        }
+        box.textContent = 'ERROR: ' + msg + '\n(toca para ocultar)';
+      };
+      window.addEventListener('error', (e) => show((e.message || 'desconocido') + ' @ línea ' + (e.lineno || '?') + ':' + (e.colno || '?')));
+      window.addEventListener('unhandledrejection', (e) => show('promesa: ' + ((e.reason && e.reason.message) || e.reason)));
+    })();
     /*************************************************************************
      * NXS viruz zombie — DEFINITIVE EDITION
      *************************************************************************/
@@ -2905,7 +2922,7 @@
           if (player && !player.downed) {
             if (msg.kbX || msg.kbY) {
               player.x += msg.kbX; player.y += msg.kbY;
-              for (const ob of obstacles) resolveCircleRect(player, ob);
+              for (const ob of obstacles) for (const s of obSolids(ob)) resolveCircleRect(player, s);
               keepInBounds(player);
             }
             applyDamageToHuman(player, msg.dmg || 10, !!msg.isToxic);
@@ -2932,17 +2949,20 @@
                   id: nz.id, type, x: nz.x, y: nz.y, angle: ang,
                   hp: nz.hp, maxHp: nz.mhp || nz.maxHp || def.hp,
                   radius: nz.radius || def.r, color: nz.color || def.col, skin: nz.skin || def.skin, zH: nz.zH || def.zH,
-                  hitFlash: nz.hf || nz.hitFlash || 0, wobble: Math.random() * 6, state: nz.st || nz.state || 'chase'
+                  hitFlash: nz.hf || nz.hitFlash || 0, wobble: Math.random() * 6, state: nz.st || nz.state || 'chase',
+                  lost: nz.lb || 0
                 };
               } else {
                 zObj.hp = nz.hp; zObj.maxHp = nz.mhp || nz.maxHp || zObj.maxHp;
                 if ((nz.hf || nz.hitFlash || 0) > zObj.hitFlash) zObj.hitFlash = nz.hf || nz.hitFlash || 0;
                 zObj.state = nz.st || nz.state || 'chase';
+                zObj.lost = nz.lb || 0;
               }
               pushSnapshot(zObj, nz.x, nz.y, nz.vx || 0, nz.vy || 0, ang, msg.ts);
               nextZ.push(zObj);
             }
             zombies = nextZ;
+            for (const [oid, oz] of oldMap) if (!nextZ.some(nzz => nzz.id === oid)) corpseFromZombie(oz);
             wave = msg.wave;
             if (msg.boss) {
               const nb = msg.boss;
@@ -5012,15 +5032,15 @@
           { x:1980, y:1000, w:110, h:28, zH:26, type:'barricade', color:'#52525b', top:'#71717a' },
         ];
       } else {
-        const tentH = mapId === 'fps' ? 74 : 36;
+        const tentH = mapId === 'fps' ? 140 : 60;
         const tentZH = mapId === 'fps' ? 58 : 28;
         const tentCol = mapId === 'fps' ? '#364d24' : '#78716c';
         const tentTop = mapId === 'fps' ? '#4a6630' : '#a8a29e';
         obstacles = [
-          { x:860, y:650, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
-          { x:1410, y:650, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
-          { x:860, y:1110, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
-          { x:1410, y:1110, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:860, y:650, w:240, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:1410, y:650, w:240, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:860, y:1110, w:240, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:1410, y:1110, w:240, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
           { x:460, y:820, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
           { x:1760, y:840, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
           { x:380, y:340, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
@@ -5032,7 +5052,7 @@
           { x:700, y:1500, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
           { x:1990, y:800, w:64, h:64, zH:68, type:'pine', color:'#14532d', top:'#166534' },
           { x:1100, y:1460, w:165, h:72, zH:52, type:'truck', color:'#365314', top:'#4d7c0f' },
-          { x:440, y:1095, w:134, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
+          { x:440, y:1095, w:240, h:tentH, zH:tentZH, type:'bunker', color:tentCol, top:tentTop },
         ];
       }
       // Tienda Táctica fija en cada mapa
@@ -5052,7 +5072,7 @@
         hospital: { x: 1200, y: 690, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
         forest:   { x: 1200, y: 495, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
         dark:     { x: 1200, y: 740, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 },
-        fps:      { x: 1200, y: 505, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 }
+        fps:      { x: 560, y: 380, w: 128, h: 128, rampSide: 'south', rampLen: 136, deckZ: 68 }
       };
       setWatchtowerData(towerSpots[rawMapId] || towerSpots.port);
       if (rawMapId === 'forest' || rawMapId === 'fps') {
@@ -5131,6 +5151,7 @@
      * GAME STATE & ENTITIES
      *************************************************************************/
     let player = null, bots = [], zombies = [], boss = null, bossProjectiles = [], zombieProjectiles = [];
+    let corpses = [], limbDebris = [];
     let shopZone = { x: 1135, y: 1290, w: 130, h: 74, zH: 50, interactR: 155 }, nearShop = false;
     let turrets = [], barrels = [], barricades = [], medStation = null, generator = null, explosions = [];
     let watchtower = null;
@@ -5172,14 +5193,43 @@
       if (!watchtower || !ent) { if (ent) { ent.zElev = 0; ent.onTower = false; } return 0; }
       const wt = watchtower;
       const dr = wt.deckRect, rr = wt.rampRect;
+      const isPlayer = ent === player;
+      const prevZ = ent.zElev || 0;
       const inDeck = ent.x >= dr.x + 6 && ent.x <= dr.x + dr.w - 6 && ent.y >= dr.y + 6 && ent.y <= dr.y + dr.h - 6;
       const inRamp = ent.x >= rr.x + 4 && ent.x <= rr.x + rr.w - 4 && ent.y >= rr.y - 6 && ent.y <= rr.y + rr.h + 4;
       let z = 0;
-      if (inDeck) z = wt.deckZ;
-      else if (inRamp) {
+      if (inRamp) {
         const t = Math.max(0, Math.min(1, 1 - (ent.y - rr.y) / rr.h));
         z = t * wt.deckZ;
+        ent.onDeck = z >= wt.deckZ * 0.5;
+      } else if (inDeck) {
+        // Sobre la plataforma solo si subiste por la rampa o saltaste al borde; debajo sigues en el suelo
+        if (ent.onDeck || prevZ > wt.deckZ * 0.5) { ent.onDeck = true; z = wt.deckZ; }
+        else { ent.onDeck = false; z = 0; }
+      } else {
+        ent.onDeck = false;
       }
+
+      // Techo: si estás debajo de la plataforma y saltas, la cabeza choca con el piso de arriba
+      if (inDeck && !ent.onDeck && (ent.jumpZ || 0) > 0) {
+        const maxJ = wt.deckZ - 40 - z;
+        if (ent.jumpZ > maxJ) { ent.jumpZ = Math.max(0, maxJ); if ((ent.jumpVz || 0) > 0) ent.jumpVz = -60; }
+      }
+
+      if (isPlayer && !inRamp && !inDeck) {
+        // Al salir de la plataforma (salto o paso al vacío) caes desde su altura, sin teletransporte
+        if (prevZ > 0 && z < prevZ) ent.jumpZ = (ent.jumpZ || 0) + (prevZ - z);
+        // Salto al borde: si subes con suficiente altura cerca de la plataforma, te subes
+        if ((ent.jumpZ || 0) >= wt.deckZ - 24) {
+          const cxn = Math.max(dr.x, Math.min(dr.x + dr.w, ent.x)), cyn = Math.max(dr.y, Math.min(dr.y + dr.h, ent.y));
+          if (Math.hypot(ent.x - cxn, ent.y - cyn) <= (ent.radius || 15) + 14) {
+            ent.x = Math.max(dr.x + 10, Math.min(dr.x + dr.w - 10, ent.x));
+            ent.y = Math.max(dr.y + 10, Math.min(dr.y + dr.h - 10, ent.y));
+            ent.onDeck = true; ent.jumpZ = 0; ent.jumpVz = 0; z = wt.deckZ;
+          }
+        }
+      }
+
       ent.zElev = z;
       ent.onTower = z > wt.deckZ * 0.45;
       return z;
@@ -5190,7 +5240,7 @@
       const wt = watchtower;
       const dr = wt.deckRect, rr = wt.rampRect;
       const pad = Math.max(8, (ent.radius || 15) * 0.65);
-      const wasHigh = (ent.zElev || 0) > 12;
+      const wasHigh = (ent.zElev || 0) > 12 && !(ent === player && (ent.jumpZ || 0) > 2);
       const inRampBand = ent.x >= rr.x + 4 && ent.x <= rr.x + rr.w - 4 && ent.y >= rr.y - 10 && ent.y <= rr.y + rr.h + 4;
       const inDeckBand = ent.x >= dr.x + pad && ent.x <= dr.x + dr.w - pad && ent.y >= dr.y + pad && ent.y <= dr.y + dr.h - pad;
 
@@ -5324,7 +5374,7 @@
 
     function initGame() {
       generateMap(selectedMap);
-      zombies = []; boss = null; bossProjectiles = []; zombieProjectiles = []; bullets = []; particles = []; decals = []; explosions = []; barricades = [];
+      zombies = []; boss = null; bossProjectiles = []; zombieProjectiles = []; bullets = []; particles = []; decals = []; explosions = []; barricades = []; corpses = []; limbDebris = [];
       shells = []; toxicPuddles = []; airDrops = []; groundWeapons = []; pickups = []; planes = [];
       wave = 1; kills = 0; matchStats = {}; periodicDropTimer = 9999; heartbeatTimer = 0; nearbySwapTarget = null; nearShop = false;
       sessionOpen = true;
@@ -5542,13 +5592,29 @@
         angle: 0, attackCd: 0, hitFlash: 0, burnT: 0, burnTick: 0, stunT: 0,
         wobble: Math.random() * 6, puddleT: 1.5,
         // Special states
-        state: 'chase', stateT: 0, targetRef: null, pinnedRemoteId: null, pounceVx: 0, pounceVy: 0
+        state: 'chase', stateT: 0, targetRef: null, pinnedRemoteId: null, pounceVx: 0, pounceVy: 0,
+        lost: 0
       });
     }
 
     /*************************************************************************
      * COLLISION & COMBAT HELPERS
      *************************************************************************/
+    // Carpas (type 'bunker') son huecas: paredes con una entrada al frente
+    function bunkerDoorW(ob) { return Math.min(64, ob.w * 0.27); }
+    function obSolids(ob) {
+      if (ob.type !== 'bunker') return [ob];
+      if (ob._solids) return ob._solids;
+      const T = 9, dw = bunkerDoorW(ob), cx = ob.x + ob.w * 0.5;
+      ob._solids = [
+        { x: ob.x, y: ob.y, w: ob.w, h: T },
+        { x: ob.x, y: ob.y, w: T, h: ob.h },
+        { x: ob.x + ob.w - T, y: ob.y, w: T, h: ob.h },
+        { x: ob.x + T, y: ob.y + ob.h - T, w: (cx - dw * 0.5) - (ob.x + T), h: T },
+        { x: cx + dw * 0.5, y: ob.y + ob.h - T, w: (ob.x + ob.w - T) - (cx + dw * 0.5), h: T }
+      ];
+      return ob._solids;
+    }
     function resolveCircleRect(e, r) {
       const cx = Math.max(r.x, Math.min(e.x, r.x + r.w));
       const cy = Math.max(r.y, Math.min(e.y, r.y + r.h));
@@ -5557,6 +5623,67 @@
         const d = Math.sqrt(d2) || 0.001;
         e.x += (dx / d) * (e.radius - d); e.y += (dy / d) * (e.radius - d);
       }
+    }
+    /* ===== IA anti-atasco (zombies y bots): sondeo anticipado, rodeo y recuperación ===== */
+    function navPointFree(x, y, r) {
+      if (x < WALL_T + r || x > WORLD_W - WALL_T - r || y < WALL_T + r || y > WORLD_H - WALL_T - r) return false;
+      for (const ob of obstacles) for (const s of obSolids(ob)) {
+        const cx = Math.max(s.x, Math.min(x, s.x + s.w)), cy = Math.max(s.y, Math.min(y, s.y + s.h));
+        const ddx = x - cx, ddy = y - cy;
+        if (ddx * ddx + ddy * ddy < r * r) return false;
+      }
+      return true;
+    }
+    function navAdjust(e, ux, uy, speed, dt, distToGoal) {
+      if (!e.nav) e.nav = { lastX: e.x, lastY: e.y, stuckT: 0, detourT: 0, detourA: 0, side: Math.random() < 0.5 ? 1 : -1, cool: 0 };
+      const nav = e.nav;
+      const PROBE = 30 + e.radius * 0.5;
+      const reset = () => { nav.stuckT = 0; nav.detourT = 0; nav.cool = 0; nav.lastX = e.x; nav.lastY = e.y; };
+      if (distToGoal < 40 || speed < 30) { reset(); return { x: ux, y: uy }; }
+      // Atacando una barricada no es atasco: se deja que la IA la destruya
+      for (const br of barricades) if (distPointToBarricade(e.x, e.y, br) < e.radius + 18) { reset(); return { x: ux, y: uy }; }
+      const base = Math.atan2(uy, ux);
+      const freeAt = (a) => navPointFree(e.x + Math.cos(a) * PROBE, e.y + Math.sin(a) * PROBE, e.radius);
+
+      // 1) Medición de progreso: si casi no se mueve pese a querer avanzar, acumula "atasco"
+      nav.cool -= dt;
+      if (nav.cool <= 0) {
+        const moved = Math.hypot(e.x - nav.lastX, e.y - nav.lastY);
+        nav.stuckT = moved < speed * 0.35 * 0.3 ? nav.stuckT + 0.35 : 0;
+        nav.lastX = e.x; nav.lastY = e.y; nav.cool = 0.35;
+      }
+
+      // 2) Rodeo en curso: se mantiene hasta que el camino directo vuelve a estar libre
+      if (nav.detourT > 0) {
+        nav.detourT -= dt;
+        if (nav.detourT < 0.45 && freeAt(base)) nav.detourT = 0;
+        if (nav.detourT > 0) return { x: Math.cos(nav.detourA), y: Math.sin(nav.detourA) };
+      }
+
+      // 3) Atasco confirmado: buscar un rodeo libre, alternando el lado
+      if (nav.stuckT >= 0.7) {
+        nav.stuckT = 0;
+        nav.side = -nav.side;
+        let a = null;
+        for (const off of [1.2, 1.9, 2.6, 3.1]) {
+          for (const sd of [nav.side, -nav.side]) { const c = base + off * sd; if (freeAt(c)) { a = c; break; } }
+          if (a !== null) break;
+        }
+        if (a === null) a = base + Math.PI;
+        nav.detourA = a; nav.detourT = 0.9;
+        return { x: Math.cos(a), y: Math.sin(a) };
+      }
+
+      // 4) Sondeo anticipado: si el camino directo está bloqueado, gira antes de chocar con la pared
+      if (!freeAt(base)) {
+        for (const off of [0.5, 0.9, 1.3, 1.8, 2.4]) {
+          for (const sd of [nav.side, -nav.side]) {
+            const c = base + off * sd;
+            if (freeAt(c)) return { x: Math.cos(c), y: Math.sin(c) };
+          }
+        }
+      }
+      return { x: ux, y: uy };
     }
     function keepInBounds(e) {
       e.x = Math.max(WALL_T + e.radius, Math.min(WORLD_W - WALL_T - e.radius, e.x));
@@ -6201,6 +6328,188 @@
       return Math.abs(dx * uy - dy * ux);
     }
 
+    /*************************************************************************
+     * FÍSICAS DE MUERTE: cadáveres que caen y extremidades que se desprenden
+     * lost (bitmask zombi): 1=brazo izq, 2=brazo der, 4=pierna izq, 8=pierna der
+     *************************************************************************/
+    const LIMB_BITS = { armL: 1, armR: 2, legL: 4, legR: 8 };
+
+    function pushCorpse(o) {
+      const maxC = isMobilePerf ? 40 : 90;
+      if (corpses.length >= maxC) corpses.shift();
+      corpses.push(Object.assign({ x: 0, y: 0, angle: 0, fallDir: 0, fall: 0, fallT: 0.32, vx: 0, vy: 0, life: 24, lost: 0, headGone: false, radius: 16, kind: 'zombie', color: '#7f1d1d', skin: '#94a3b8', ref: null }, o));
+    }
+
+    function corpseFromZombie(z) {
+      const kx = z.lastKbX || 0, ky = z.lastKbY || 0;
+      const sp = Math.hypot(kx, ky);
+      let dx, dy;
+      if (sp > 1) { dx = kx / sp; dy = ky / sp; }
+      else { const a = (z.angle || 0) + Math.PI; dx = Math.cos(a); dy = Math.sin(a); }
+      pushCorpse({
+        kind: 'zombie', x: z.x, y: z.y, radius: z.radius || 16,
+        color: z.color || '#7f1d1d', skin: z.skin || '#94a3b8',
+        lost: z.lost || 0, headGone: !!z.headGone, maxHp: z.maxHp, limbHp: {},
+        fallDir: (dx * Math.cos(z.angle || 0) + dy * Math.sin(z.angle || 0)) >= 0 ? (z.angle || 0) : (z.angle || 0) + Math.PI,
+        vx: dx * 60, vy: dy * 60
+      });
+    }
+
+    // Supervivientes (bots y jugador) que mueren: quedan tendidos en el suelo
+    function corpseFromHuman(h) {
+      const isP = h === player;
+      const look = isP && userProfile.look ? userProfile.look : null;
+      const a = h.angle || 0;
+      pushCorpse({
+        kind: 'human', x: h.x, y: h.y, radius: h.radius || 14,
+        color: (look && look.body) || h.color || '#0ea5e9',
+        skin: (look && look.head) || '#e2e8f0', ref: h,
+        fallDir: a + Math.PI, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, fallT: 0.4, life: 60
+      });
+    }
+
+    function spawnLimbPiece(x, y, vx, vy, kind, skin) {
+      if (limbDebris.length >= 60) limbDebris.shift();
+      limbDebris.push({
+        x, y, z: 14, vz: 180 + Math.random() * 120, vx, vy,
+        rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 16, kind, life: 7, landed: false,
+        col: kind.indexOf('leg') === 0 ? '#262626' : (skin || '#6b8f5e')
+      });
+    }
+
+    function limbSpeedMul(z) {
+      const lost = z.lost || 0;
+      const legs = ((lost & 4) ? 1 : 0) + ((lost & 8) ? 1 : 0);
+      return legs === 2 ? 0.35 : (legs === 1 ? 0.6 : 1);
+    }
+
+    // Zona del cuerpo que recibió el disparo: piernas, brazo izq/der o torso
+    function hitZoneOf(z) {
+      const p = z.hitPt;
+      if (!p) return null;
+      // Impacto medido por pieza del modelo 3D
+      if (p.part) {
+        if (p.part === 'armL' || p.part === 'armR' || p.part === 'legL' || p.part === 'legR') return p.part;
+        return 'torso';
+      }
+      const zH = z.zH || 28, r = z.radius || 16;
+      const fa = z.angle || 0;
+      const dx = p.x - z.x, dy = p.y - z.y;
+      const lat = -dx * Math.sin(fa) + dy * Math.cos(fa);
+      const side = lat >= 0 ? 'R' : 'L';
+      // 3D: altura real del impacto. 2.5D: lo que está más abajo en pantalla cuenta como más bajo
+      const h = (typeof p.h === 'number') ? (p.h - (z.zElev || 0)) : (0.5 * zH - (p.y - z.y));
+      if (h < zH * 0.55) return 'leg' + side;
+      if (Math.abs(lat) > r * 0.4) return 'arm' + side;
+      return 'torso';
+    }
+
+    function tryDismember(z, dmg, hitKind) {
+      let zone = hitZoneOf(z);
+      if (!zone) {
+        // Melee y explosiones no tienen punto de impacto: golpe a una extremidad al azar
+        if (hitKind !== 'melee' && hitKind !== 'explosive') return;
+        const all = ['armL', 'armR', 'legL', 'legR'];
+        zone = all[Math.floor(Math.random() * all.length)];
+      }
+      if (zone === 'torso') return;
+      const bit = LIMB_BITS[zone];
+      if (z.lost & bit) return;
+      // Cada extremidad aguanta cierto daño antes de romperse
+      if (!z.limbHp) z.limbHp = {};
+      if (z.limbHp[zone] === undefined) z.limbHp[zone] = (z.maxHp || 30) * (zone.indexOf('arm') === 0 ? 0.25 : 0.3);
+      z.limbHp[zone] -= dmg * (hitKind === 'explosive' ? 0.8 : 1);
+      if (z.limbHp[zone] > 0) return;
+      z.lost = (z.lost || 0) | bit;
+      const isLeg = zone.indexOf('leg') === 0;
+      if (!isLeg) z.damage *= 0.7;
+      const sc = (z.radius || 16) / 16;
+      const kx = z.lastKbX || 0, ky = z.lastKbY || 0;
+      const sp = Math.hypot(kx, ky) || 1;
+      const side = zone.charAt(zone.length - 1) === 'L' ? -1 : 1;
+      const ang = (z.angle || 0) + side * 1.2;
+      const py = isLeg ? 4 : -8;
+      spawnLimbPiece(z.x, z.y + py * sc, (kx / sp) * 140 + Math.cos(ang) * 90, (ky / sp) * 140 + Math.sin(ang) * 90, zone, z.skin);
+      spawnBlood(z.x, z.y - 6, 10, (z.type === 'toxic' || z.type === 'spitter') ? '#84cc16' : '#991b1b');
+      if (floaters.length < 44) addFloater(z.x, z.y - z.radius - 30, isLeg ? '🦵 ¡PIERNA!' : '💪 ¡BRAZO!', '#fbbf24');
+      sfx.playHit();
+    }
+
+    function updateDebris(dt) {
+      for (let i = corpses.length - 1; i >= 0; i--) {
+        const cp = corpses[i];
+        if (cp.ref && !cp.ref.dead) { corpses.splice(i, 1); continue; } // revivido: ya no es cadáver
+        if (cp.fall < 1) cp.fall = Math.min(1, cp.fall + dt / cp.fallT);
+        const sl = Math.max(0, 1 - 4.5 * dt);
+        cp.x += cp.vx * dt; cp.y += cp.vy * dt; cp.vx *= sl; cp.vy *= sl;
+        cp.life -= dt;
+        if (cp.life <= 0) corpses.splice(i, 1);
+      }
+      for (let i = limbDebris.length - 1; i >= 0; i--) {
+        const l = limbDebris[i];
+        l.vz -= 900 * dt; l.z += l.vz * dt;
+        l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.spin * dt;
+        if (l.z <= 0) {
+          l.z = 0;
+          if (!l.landed) { l.landed = true; spawnBlood(l.x, l.y, 3, '#991b1b'); }
+          l.vz = -l.vz * 0.35; l.spin *= 0.6;
+          if (Math.abs(l.vz) < 40) l.vz = 0;
+        }
+        const sl = Math.max(0, 1 - 3.5 * dt);
+        l.vx *= sl; l.vy *= sl;
+        l.life -= dt;
+        if (l.life <= 0) limbDebris.splice(i, 1);
+      }
+    }
+
+    function drawCorpse(cp) {
+      const c = ctx, TAU = Math.PI * 2;
+      const sc = (cp.radius || 16) / 16;
+      const f = cp.fall;
+      const fadeA = cp.life < 4 ? Math.max(0, cp.life / 4) : 1;
+      const pants = cp.kind === 'human' ? '#1f2937' : '#262626';
+      const outline = '#090d12', stump = '#7f1d1d';
+      const lost = cp.lost || 0;
+      const seg = (x1, y1, x2, y2, w, col) => {
+        c.strokeStyle = outline; c.lineWidth = w + 2;
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+        c.strokeStyle = col; c.lineWidth = w;
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      };
+      c.save();
+      c.globalAlpha = fadeA;
+      c.fillStyle = 'rgba(0,0,0,0.35)';
+      c.beginPath(); c.ellipse(cp.x, cp.y + 2, 20 * sc, 9 * sc, cp.fallDir, 0, TAU); c.fill();
+      c.translate(cp.x, cp.y); c.rotate(cp.fallDir);
+      c.scale(0.45 + 0.55 * f, 1); // se estira hasta tenderse al caer
+      c.lineCap = 'round';
+      // Piernas
+      if (lost & 4) { c.fillStyle = stump; c.beginPath(); c.arc(-8 * sc, -4 * sc, 2.6 * sc, 0, TAU); c.fill(); }
+      else seg(-6 * sc, -4 * sc, -22 * sc, -5 * sc, 6 * sc, pants);
+      if (lost & 8) { c.fillStyle = stump; c.beginPath(); c.arc(-8 * sc, 4 * sc, 2.6 * sc, 0, TAU); c.fill(); }
+      else seg(-6 * sc, 4 * sc, -22 * sc, 5 * sc, 6 * sc, pants);
+      // Brazos
+      if (lost & 1) { c.fillStyle = stump; c.beginPath(); c.arc(3 * sc, -7 * sc, 2.4 * sc, 0, TAU); c.fill(); }
+      else seg(3 * sc, -7 * sc, 12 * sc, -13 * sc, 4.6 * sc, cp.skin);
+      if (lost & 2) { c.fillStyle = stump; c.beginPath(); c.arc(3 * sc, 7 * sc, 2.4 * sc, 0, TAU); c.fill(); }
+      else seg(3 * sc, 7 * sc, 12 * sc, 13 * sc, 4.6 * sc, cp.skin);
+      // Torso y cabeza
+      c.fillStyle = cp.color; c.strokeStyle = outline; c.lineWidth = 1.6;
+      c.beginPath(); c.ellipse(0, 0, 11 * sc, 8.5 * sc, 0, 0, TAU); c.fill(); c.stroke();
+      if (!cp.headGone) { c.fillStyle = cp.skin; c.beginPath(); c.arc(13 * sc, 0, 7.5 * sc, 0, TAU); c.fill(); c.stroke(); }
+      c.restore();
+    }
+
+    function drawLimbPiece(l) {
+      const c = ctx, TAU = Math.PI * 2;
+      if (l.z > 0.5) { c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(l.x, l.y + 1, 6, 2.5, 0, 0, TAU); c.fill(); }
+      c.save(); c.translate(l.x, l.y - l.z); c.rotate(l.rot);
+      c.fillStyle = l.col; c.strokeStyle = '#090d12'; c.lineWidth = 1.2;
+      c.beginPath(); c.ellipse(0, 0, 7.5, 3.4, 0, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = '#7f1d1d'; c.beginPath(); c.arc(-7.5, 0, 2.2, 0, TAU); c.fill();
+      c.restore();
+    }
+
     function damageZombie(z, dmg, kbX, kbY, isFire, hitKind = 'bullet', attackerId = null) {
       const isHead = hitKind === 'headshot';
       if (z.type === 'pyro' && isFire && hitKind !== 'explosive') dmg *= 0.2;
@@ -6213,6 +6522,11 @@
         keepInBounds(z); ripple(z.x, z.y, '#a855f7');
       }
       z.hp -= dmg; z.hitFlash = isHead ? 0.16 : 0.1; z.sinceHit = 0; z.lastHitKind = hitKind;
+      if (isHead && z !== boss && z.hp <= 0) {
+        z.headGone = true;
+        const headMesh = z.id ? fps3d.maps.zombies.get(z.id) : null;
+        if (headMesh && headMesh.userData && headMesh.userData.headG) headMesh.userData.headG.visible = false;
+      }
       if (attackerId === userProfile.id && isFpsMode()) {
         fpsState.hitMarker = 0.16;
         if (isHead) fpsState.headMarker = 0.26;
@@ -6227,6 +6541,8 @@
       }
       z.vx += kbX * (z === boss ? 0.15 : (z.type === 'juggernaut' ? 0.3 : 1));
       z.vy += kbY * (z === boss ? 0.15 : (z.type === 'juggernaut' ? 0.3 : 1));
+      z.lastKbX = kbX; z.lastKbY = kbY;
+      if (hitKind !== 'headshot' && z !== boss && z.hp > 0) tryDismember(z, dmg, hitKind);
       const bloodCol = (z.type === 'toxic' || z.type === 'spitter') ? '#84cc16' : (z.type === 'freezer' ? '#38bdf8' : '#dc2626');
       if (isFire && z !== boss && z.type !== 'pyro') z.burnT = 3.0;
       else if (isHead) {
@@ -6316,6 +6632,7 @@
     function markPlayerDead(cause) {
       if (!player || player.dead) return;
       player.dead = true; player.downed = true; player.hp = 0; player.bleedTimer = 0;
+      corpseFromHuman(player);
       player.channel = null; player.reloading = false; player.mountedTurret = null; player.pinnedBy = null;
       if (cause === 'infection') player.infection = 100;
       document.getElementById('infectionVignette').style.opacity = '0';
@@ -6530,7 +6847,7 @@
           }
         }
         player.x += mx * spd * dt; player.y += my * spd * dt;
-        for (const ob of obstacles) resolveCircleRect(player, ob);
+        for (const ob of obstacles) for (const s of obSolids(ob)) resolveCircleRect(player, s);
         for (const br of barricades) resolveCircleBarricade(player, br);
         constrainTowerMovement(player, prevPx, prevPy);
         keepInBounds(player);
@@ -6816,14 +7133,15 @@
       const fps3DPhys = isFpsMode();
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
+        b.px = b.x; b.py = b.y; b.pz = b.z ?? 26;   // posición previa para comprobar la trayectoria completa
         b.x += b.vx * dt; b.y += b.vy * dt;
         b.z = (b.z ?? 26) + (b.vz || 0) * dt;
         b.life -= dt;
-        const hitFloor = fps3DPhys && b.z <= 1;
+        const hitFloor = fps3DPhys && b.z <= 1 && !(b.z > -6 && corpseNearXY(b.x, b.y));
         let hitWall = hitFloor || ((b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T) && (!fps3DPhys || b.z <= 86));
         if (!hitWall) {
           for (const ob of obstacles) {
-            if (ptInRect(b.x, b.y, ob)) {
+            if (obSolids(ob).some(s => ptInRect(b.x, b.y, s))) {
               if (fps3DPhys) {
                 const obTop = ob.type === 'bunker' ? 58 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
                 if (b.z > obTop) continue; // La bala pasa por encima de obstáculos bajos si apuntas arriba
@@ -6859,17 +7177,24 @@
         for (const z of targets) {
           if (b.hitIds.has(z)) continue;
           const baseZ = z.zElev || 0;
-          let hitNow = false, isHeadshot = false;
+          let hitNow = false, isHeadshot = false, hitPart = null;
           if (fps3DPhys) {
             const zTop = (z === boss) ? (baseZ + 124) : (baseZ + (z.zH || 28) * 1.88);
-            if (b.z < baseZ - 4 || b.z > zTop) continue;
-            const hDist = Math.hypot(b.x - z.x, b.y - z.y);
+            const zLo = Math.min(b.pz ?? b.z, b.z), zHi = Math.max(b.pz ?? b.z, b.z);
+            if (zHi < baseZ - 4 || zLo > zTop) continue;
+            // Trayectoria completa del frame (no solo el punto final) para no atravesar piernas a alta velocidad
+            const hDist = segDist2D(z.x, z.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
             if (hDist < z.radius + (b.isFlame ? 14 : 6)) {
               hitNow = true;
               if (!b.isFlame && !b.isExplosive) {
-                const headMinZ = (z === boss) ? (baseZ + 80) : (baseZ + (z.zH || 28) * 1.38);
-                const headMaxR = (z === boss) ? 30 : Math.max(10, z.radius * 0.85);
-                if (b.z >= headMinZ && hDist <= headMaxR) isHeadshot = true;
+                const part = (z === boss) ? undefined : zombiePartHit(z, b);
+                if (part === null) hitNow = false;          // la bala pasó entre las piernas o al lado del cuerpo
+                else if (part !== undefined) { hitPart = part; if (part === 'headG') isHeadshot = true; }
+                else {
+                  const headMinZ = (z === boss) ? (baseZ + 80) : (baseZ + (z.zH || 28) * 1.38);
+                  const headMaxR = (z === boss) ? 30 : Math.max(10, z.radius * 0.85);
+                  if (b.z >= headMinZ && hDist <= headMaxR) isHeadshot = true;
+                }
               }
             }
           } else {
@@ -6895,9 +7220,49 @@
             z.lastWepId = b.wepId;
             const finalDmg = isHeadshot ? (b.dmg * 2.2) : b.dmg;
             const hitKind = isHeadshot ? 'headshot' : (b.isRail ? 'rail' : (b.isCrit ? 'crit' : 'bullet'));
+            z.hitPt = { x: b.x, y: b.y, h: (typeof b.z === 'number' ? b.z : null), part: hitPart };
             damageZombie(z, finalDmg, (b.vx / sp) * b.kb, (b.vy / sp) * b.kb, b.isFlame, hitKind, b.ownerId);
+            z.hitPt = null;
             b.pierce--; if (b.pierce <= 0) { bullets.splice(i, 1); break; }
           }
+        }
+        // Cadáveres de zombis: se siguen destruyendo extremidades hasta que quedan en charco
+        if (bullets[i] === b) for (const rec of (isFpsMode() ? fps3d.corpses3d : corpses)) {
+          if (rec.kind !== 'zombie' || rec.life <= 0 || rec.lost === 15 || b.hitIds.has(rec)) continue;
+          const v = corpseView(rec);
+          if (rec.pivot && rec.mesh && rec.mesh.userData && rec.mesh.userData.legL) {
+            // 3D: el impacto se mide contra la geometría real del cuerpo tendido (altura incluida)
+            const sd = segDist2D(v.x, v.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y);
+            if (sd > 16 * v.sc) continue;
+            rec.pivot.updateMatrixWorld(true);
+            let part = partHitMesh(rec.mesh, b, 14);
+            if (!part) {
+              // Sitio de una extremidad ya perdida: el daño lo recibe el cuerpo
+              const zn = corpseZoneOf(v, b.x, b.y), bitN = LIMB_BITS[zn];
+              if (bitN && (rec.lost & bitN) && (b.z ?? 0) <= 45 * v.sc) part = 'lostLimb';
+              else continue;
+            }
+            b.hitIds.add(rec);
+            const shotgun = ['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId);
+            if (part === 'lostLimb') {
+              rec.bodyHp = (rec.bodyHp ?? (rec.maxHp || 30) * 0.6) - b.dmg * (shotgun ? 3 : 1);
+              spawnBlood(b.x, b.y, 4, '#991b1b');
+              if (rec.bodyHp <= 0) shatterCorpse3D(rec, v, b.ownerId);
+            }
+            else if (part === 'armL' || part === 'armR' || part === 'legL' || part === 'legR') corpseLimbHit(rec, b.x, b.y, b.dmg * (shotgun ? 3 : 1), part);
+            else if (shotgun) shatterCorpse3D(rec, v, b.ownerId);   // escopeta al pecho o cabeza: destrucción total
+            else spawnBlood(b.x, b.y, 3, '#991b1b');     // resto de armas: solo sangre
+            break;
+          }
+          if (corpseHitDist(v, b.x, b.y) > 6 + 8 * v.sc) continue;
+          b.hitIds.add(rec);
+          if (['sawedoff', 'spas12', 'm1014', 'ksg', 'aa12'].includes(b.wepId)) {
+            spawnBlood(v.x, v.y, 5, '#991b1b');
+            rec.life = 0;
+            decals.push({ x: v.x, y: v.y, r: 22 * v.sc, col: 'rgba(127,29,29,0.62)' });
+            if (decals.length > (isMobilePerf ? 42 : 110)) decals.shift();
+          } else corpseLimbHit(rec, b.x, b.y, b.dmg);
+          break;
         }
       }
 
@@ -6919,12 +7284,13 @@
         if (boss) updateBoss(dt);
       }
 
+      updateDebris(dt);
       // Zombie Projectiles (Spitter Acid)
       for (let i = zombieProjectiles.length - 1; i >= 0; i--) {
         const zp = zombieProjectiles[i];
         zp.x += zp.vx * dt; zp.y += zp.vy * dt; zp.life -= dt;
         let hit = zp.life <= 0 || zp.x < WALL_T || zp.x > WORLD_W - WALL_T || zp.y < WALL_T || zp.y > WORLD_H - WALL_T;
-        if (!hit) for (const ob of obstacles) if (ptInRect(zp.x, zp.y, ob)) { hit = true; break; }
+        if (!hit) for (const ob of obstacles) if (obSolids(ob).some(s => ptInRect(zp.x, zp.y, s))) { hit = true; break; }
         if (!hit && (gameMode === 'solo' || mpState.isHost)) {
           for (const h of getAliveHumans()) {
             if (Math.hypot(zp.x - h.x, zp.y - h.y) < h.radius + 9) {
@@ -7023,7 +7389,7 @@
                   id: z.id, t: z.type, x: r1(z.x), y: r1(z.y),
                   vx: r1(zvx || 0), vy: r1(zvy || 0),
                   hp: r1(z.hp), mhp: r1(z.maxHp), a: r2(z.angle || 0),
-                  hf: z.hitFlash > 0 ? 0.1 : 0, st: z.state
+                  hf: z.hitFlash > 0 ? 0.1 : 0, st: z.state, lb: z.lost || 0
                 };
               }
               const bPack = boss ? {
@@ -7076,6 +7442,7 @@
           b.infection = Math.min(100, b.infection + b.infectionRate * 0.5 * dt);
           if (b.infection >= 100) {
             b.downed = true; b.dead = true; b.hp = 0; b.bleedTimer = 0;
+            corpseFromHuman(b);
             pushFeed(`☠ ${b.name} murió por infección (requiere ⚡ Desfibrilador)`);
             continue;
           }
@@ -7205,9 +7572,11 @@
 
         const spd = Math.hypot(vx, vy);
         if (spd > 215) { vx = (vx / spd) * 215; vy = (vy / spd) * 215; }
+        const sp2 = Math.hypot(vx, vy);
+        if (sp2 > 1) { const bSteer = navAdjust(b, vx / sp2, vy / sp2, sp2, dt, gd); vx = bSteer.x * sp2; vy = bSteer.y * sp2; }
         const prevBx = b.x, prevBy = b.y;
         b.x += vx * dt; b.y += vy * dt;
-        for (const ob of obstacles) resolveCircleRect(b, ob);
+        for (const ob of obstacles) for (const s of obSolids(ob)) resolveCircleRect(b, s);
         for (const br of barricades) resolveCircleBarricade(b, br);
         constrainTowerMovement(b, prevBx, prevBy);
         keepInBounds(b);
@@ -7244,7 +7613,7 @@
         if (z.type === 'regen' && z.hp > 0 && z.hp < z.maxHp && z.sinceHit > 3) z.hp = Math.min(z.maxHp, z.hp + 5 * dt);
         let aura = false;
         if (z.type !== 'shrieker') for (const o of zombies) if (o !== z && o.type === 'shrieker' && o.hp > 0 && Math.hypot(o.x - z.x, o.y - z.y) < 170) { aura = true; break; }
-        z.speed = z.baseSpeed * (aura ? 1.35 : 1);
+        z.speed = z.baseSpeed * (aura ? 1.35 : 1) * limbSpeedMul(z);
         // Barricadas de madera/púas/pesadas: bloquean el avance hasta destruirlas y causan daño de púas
         if (barricades.length) {
           if (z.barrTick > 0) z.barrTick -= dt;
@@ -7305,13 +7674,19 @@
           if (['sawedoff', 'spas12', 'm1014', 'aa12'].includes(z.lastWepId)) sess.shotgunKills = (sess.shotgunKills || 0) + 1;
 
           if (z.state === 'pinning') releaseHunterPin(z);
+          if (z.lastHitKind === 'headshot') {
+            z.headGone = true;
+            const headMesh = z.id ? fps3d.maps.zombies.get(z.id) : null;
+            if (headMesh && headMesh.userData && headMesh.userData.headG) headMesh.userData.headG.visible = false;
+          }
           spawnBlood(z.x, z.y, 9, (z.type === 'toxic' || z.type === 'spitter') ? '#84cc16' : (z.type === 'freezer' ? '#38bdf8' : '#991b1b'));
           decals.push({ x: z.x, y: z.y, r: z.radius * 0.9, col: (z.type === 'toxic' || z.type === 'spitter') ? 'rgba(101,163,13,0.45)' : 'rgba(127,29,29,0.45)' });
           const maxDecals = isMobilePerf ? 42 : 110;
           if (decals.length > maxDecals) decals.shift();
+          corpseFromZombie(z);
+          if (isFpsMode()) spawnBloodPuddle3D(z.x, z.y, (z.radius || 16) / 16, 25);
           if (z.type === 'toxic' || z.type === 'spitter') toxicPuddles.push({ x: z.x, y: z.y, radius: z.type === 'toxic' ? 68 : 48, life: 9.0, maxLife: 9.0 });
-          if (z.type === 'bloater') explodeAt(z.x, z.y, 160, 80, true);
-          if (z.type === 'pyro' || z.type === 'bomber') explodeAt(z.x, z.y, z.type === 'bomber' ? 190 : 175, z.type === 'bomber' ? 95 : 75, true);
+          // Los zombis no generan explosiones al morir.
 
           const r = Math.random();
           if (r < 0.34) {
@@ -7413,11 +7788,12 @@
         }
         const prevZx = z.x, prevZy = z.y;
         const dx = navX - z.x, dy = navY - z.y, dist = Math.hypot(dx, dy) || 1;
-        z.angle = Math.atan2(dy, dx); z.wobble += dt * 7;
-        z.vx += ((dx / dist) * z.speed - z.vx) * Math.min(1, dt * 6);
-        z.vy += ((dy / dist) * z.speed - z.vy) * Math.min(1, dt * 6);
+        const zSteer = navAdjust(z, dx / dist, dy / dist, z.speed, dt, dist);
+        z.angle = Math.atan2(zSteer.y, zSteer.x); z.wobble += dt * 7;
+        z.vx += (zSteer.x * z.speed - z.vx) * Math.min(1, dt * 6);
+        z.vy += (zSteer.y * z.speed - z.vy) * Math.min(1, dt * 6);
         z.x += z.vx * dt; z.y += z.vy * dt;
-        for (const ob of obstacles) resolveCircleRect(z, ob);
+        for (const ob of obstacles) for (const s of obSolids(ob)) resolveCircleRect(z, s);
         constrainTowerMovement(z, prevZx, prevZy);
         keepInBounds(z);
         const targetDist = Math.hypot(target.x - z.x, target.y - z.y);
@@ -8326,14 +8702,16 @@
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         if (b.x < viewL || b.x > viewR || b.y < viewT || b.y > viewB) continue;
-        renderList.push({ y: b.y + b.radius * 0.5, k: 5, o: b });
+        if (!b.dead) renderList.push({ y: b.y + b.radius * 0.5, k: 5, o: b });
       }
       for (const rid in mpState.remoteStates) {
         const rs = mpState.remoteStates[rid];
         if (rs.x < viewL || rs.x > viewR || rs.y < viewT || rs.y > viewB) continue;
         renderList.push({ y: rs.y + 10, k: 6, o: rs });
       }
-      if (player) renderList.push({ y: player.y + player.radius * 0.5, k: 7, o: player });
+      if (player && !player.dead) renderList.push({ y: player.y + player.radius * 0.5, k: 7, o: player });
+      for (const cp of corpses) drawCorpse(cp);
+      for (const lp of limbDebris) drawLimbPiece(lp);
       renderList.sort((a, b) => ((a.o && a.o.zElev ? a.o.zElev * 4 : 0) + a.y) - ((b.o && b.o.zElev ? b.o.zElev * 4 : 0) + b.y));
       for (let i = 0; i < renderList.length; i++) {
         const it = renderList[i];
@@ -9066,67 +9444,69 @@
         }
       }
 
-      // 4. Cabeza (espalda: nuca/cabello/casco completo sin ojos; frente: rostro, ojos y mandíbula)
-      const headR = Math.max(3.5, bh * 0.158);
-      const headY = -bh - stepBob + headR * 1.02;
-      const headBase = isBack ? shade(skinHex, -16) : skinHex;
-      const headG = flash ? '#ffffff' : c.createRadialGradient(-headR * 0.28, headY - headR * 0.28, headR * 0.12, 0, headY, headR * 1.05);
-      if (!flash) { headG.addColorStop(0, shade(headBase, 24)); headG.addColorStop(0.65, headBase); headG.addColorStop(1, shade(headBase, -40)); }
-      c.fillStyle = headG; c.strokeStyle = outline; c.lineWidth = lw;
-      c.beginPath(); c.ellipse(0, headY, headR * 0.96, headR * 1.04, 0, 0, TAU); c.fill(); c.stroke();
+      if (!z.headGone) {
+        // 4. Cabeza (espalda: nuca/cabello/casco completo sin ojos; frente: rostro, ojos y mandíbula)
+        const headR = Math.max(3.5, bh * 0.158);
+        const headY = -bh - stepBob + headR * 1.02;
+        const headBase = isBack ? shade(skinHex, -16) : skinHex;
+        const headG = flash ? '#ffffff' : c.createRadialGradient(-headR * 0.28, headY - headR * 0.28, headR * 0.12, 0, headY, headR * 1.05);
+        if (!flash) { headG.addColorStop(0, shade(headBase, 24)); headG.addColorStop(0.65, headBase); headG.addColorStop(1, shade(headBase, -40)); }
+        c.fillStyle = headG; c.strokeStyle = outline; c.lineWidth = lw;
+        c.beginPath(); c.ellipse(0, headY, headR * 0.96, headR * 1.04, 0, 0, TAU); c.fill(); c.stroke();
 
-      if (isBack) {
-        if (z.type === 'hunter') {
-          c.fillStyle = flash ? '#fff' : '#1e1b4b';
-          c.beginPath(); c.arc(0, headY, headR * 1.18, 0, TAU); c.fill(); c.stroke();
-        } else if (z.type === 'armored') {
-          c.fillStyle = flash ? '#fff' : '#475569';
-          c.beginPath(); c.arc(0, headY - headR * 0.06, headR * 1.16, 0, TAU); c.fill(); c.stroke();
-          if (!flash) { c.fillStyle = '#1e293b'; c.fillRect(-headR * 0.65, headY + headR * 0.40, headR * 1.30, headR * 0.26); }
-        } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
-          c.fillStyle = flash ? '#fff' : '#1c1917';
-          c.beginPath(); c.arc(0, headY - headR * 0.10, headR * 1.02, Math.PI * 0.82, Math.PI * 2.18); c.closePath(); c.fill();
-        }
-      } else {
-        const fx = -sideShift * headR * 0.24;
-        if (z.type === 'hunter') {
-          c.fillStyle = flash ? '#fff' : '#1e1b4b';
-          c.beginPath(); c.arc(0, headY - headR * 0.04, headR * 1.22, Math.PI * 0.80, Math.PI * 2.20); c.closePath(); c.fill(); c.stroke();
-          if (!flash) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.arc(fx * 0.5, headY - headR * 0.06, headR * 0.84, Math.PI, TAU); c.fill(); }
-        } else if (z.type === 'armored') {
-          c.fillStyle = flash ? '#fff' : '#475569';
-          c.beginPath(); c.arc(0, headY - headR * 0.12, headR * 1.18, Math.PI * 0.90, Math.PI * 2.10); c.closePath(); c.fill(); c.stroke();
-          c.fillStyle = '#0f172a'; c.fillRect(fx - headR * 0.72, headY - headR * 0.24, headR * 1.44, headR * 0.44);
-        } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
-          c.fillStyle = flash ? '#fff' : '#1c1917';
-          c.beginPath(); c.arc(0, headY - headR * 0.22, headR * 1.02, Math.PI * 1.02, Math.PI * 1.98); c.fill();
-        }
-        const eyeC = z.type === 'hunter' ? '#ef4444' : (z.type === 'toxic' || z.type === 'spitter') ? '#bef264' : z.type === 'freezer' ? '#e0f2fe' : z.type === 'pyro' ? '#fef08a' : z.type === 'necromancer' ? '#e879f9' : z.type === 'stalker' ? '#38bdf8' : z.type === 'charger' ? '#fbbf24' : z.type === 'shrieker' ? '#f5d0fe' : z.type === 'regen' ? '#a3e635' : z.type === 'volt' ? '#38bdf8' : z.type === 'phantom' ? '#c084fc' : '#dc2626';
-        const er = Math.max(1.3, headR * 0.20);
-        if (!flash) {
-          c.fillStyle = 'rgba(0,0,0,0.65)';
+        if (isBack) {
+          if (z.type === 'hunter') {
+            c.fillStyle = flash ? '#fff' : '#1e1b4b';
+            c.beginPath(); c.arc(0, headY, headR * 1.18, 0, TAU); c.fill(); c.stroke();
+          } else if (z.type === 'armored') {
+            c.fillStyle = flash ? '#fff' : '#475569';
+            c.beginPath(); c.arc(0, headY - headR * 0.06, headR * 1.16, 0, TAU); c.fill(); c.stroke();
+            if (!flash) { c.fillStyle = '#1e293b'; c.fillRect(-headR * 0.65, headY + headR * 0.40, headR * 1.30, headR * 0.26); }
+          } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
+            c.fillStyle = flash ? '#fff' : '#1c1917';
+            c.beginPath(); c.arc(0, headY - headR * 0.10, headR * 1.02, Math.PI * 0.82, Math.PI * 2.18); c.closePath(); c.fill();
+          }
+        } else {
+          const fx = -sideShift * headR * 0.24;
+          if (z.type === 'hunter') {
+            c.fillStyle = flash ? '#fff' : '#1e1b4b';
+            c.beginPath(); c.arc(0, headY - headR * 0.04, headR * 1.22, Math.PI * 0.80, Math.PI * 2.20); c.closePath(); c.fill(); c.stroke();
+            if (!flash) { c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.arc(fx * 0.5, headY - headR * 0.06, headR * 0.84, Math.PI, TAU); c.fill(); }
+          } else if (z.type === 'armored') {
+            c.fillStyle = flash ? '#fff' : '#475569';
+            c.beginPath(); c.arc(0, headY - headR * 0.12, headR * 1.18, Math.PI * 0.90, Math.PI * 2.10); c.closePath(); c.fill(); c.stroke();
+            c.fillStyle = '#0f172a'; c.fillRect(fx - headR * 0.72, headY - headR * 0.24, headR * 1.44, headR * 0.44);
+          } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
+            c.fillStyle = flash ? '#fff' : '#1c1917';
+            c.beginPath(); c.arc(0, headY - headR * 0.22, headR * 1.02, Math.PI * 1.02, Math.PI * 1.98); c.fill();
+          }
+          const eyeC = z.type === 'hunter' ? '#ef4444' : (z.type === 'toxic' || z.type === 'spitter') ? '#bef264' : z.type === 'freezer' ? '#e0f2fe' : z.type === 'pyro' ? '#fef08a' : z.type === 'necromancer' ? '#e879f9' : z.type === 'stalker' ? '#38bdf8' : z.type === 'charger' ? '#fbbf24' : z.type === 'shrieker' ? '#f5d0fe' : z.type === 'regen' ? '#a3e635' : z.type === 'volt' ? '#38bdf8' : z.type === 'phantom' ? '#c084fc' : '#dc2626';
+          const er = Math.max(1.3, headR * 0.20);
+          if (!flash) {
+            c.fillStyle = 'rgba(0,0,0,0.65)';
+            c.beginPath();
+            c.ellipse(fx - headR * 0.32, headY - headR * 0.04, er * 1.5, er * 1.2, 0, 0, TAU);
+            c.ellipse(fx + headR * 0.32, headY - headR * 0.04, er * 1.5, er * 1.2, 0, 0, TAU);
+            c.fill();
+          }
+          c.fillStyle = eyeC;
           c.beginPath();
-          c.ellipse(fx - headR * 0.32, headY - headR * 0.04, er * 1.5, er * 1.2, 0, 0, TAU);
-          c.ellipse(fx + headR * 0.32, headY - headR * 0.04, er * 1.5, er * 1.2, 0, 0, TAU);
+          c.arc(fx - headR * 0.32, headY - headR * 0.04, er, 0, TAU);
+          c.arc(fx + headR * 0.32, headY - headR * 0.04, er, 0, TAU);
           c.fill();
-        }
-        c.fillStyle = eyeC;
-        c.beginPath();
-        c.arc(fx - headR * 0.32, headY - headR * 0.04, er, 0, TAU);
-        c.arc(fx + headR * 0.32, headY - headR * 0.04, er, 0, TAU);
-        c.fill();
 
-        if (!flash && z.type !== 'armored') {
-          const mw = headR * ((z.type === 'shrieker' || z.type === 'spitter') ? 0.42 : 0.34);
-          const mh = headR * ((z.type === 'shrieker' || z.type === 'spitter') ? 0.32 : 0.20);
-          c.fillStyle = z.type === 'spitter' ? '#365314' : (z.type === 'shrieker' ? '#4a044e' : '#3b0a0a');
-          c.beginPath(); c.ellipse(fx, headY + headR * 0.44, mw, mh, 0, 0, TAU); c.fill();
-          if (bh > 52) {
-            c.fillStyle = '#e7e5e4';
-            const tw = Math.max(1, mw * 0.26);
-            c.fillRect(fx - mw * 0.65, headY + headR * 0.34, tw, mh * 0.55);
-            c.fillRect(fx - tw * 0.5, headY + headR * 0.34, tw, mh * 0.60);
-            c.fillRect(fx + mw * 0.35, headY + headR * 0.34, tw, mh * 0.55);
+          if (!flash && z.type !== 'armored') {
+            const mw = headR * ((z.type === 'shrieker' || z.type === 'spitter') ? 0.42 : 0.34);
+            const mh = headR * ((z.type === 'shrieker' || z.type === 'spitter') ? 0.32 : 0.20);
+            c.fillStyle = z.type === 'spitter' ? '#365314' : (z.type === 'shrieker' ? '#4a044e' : '#3b0a0a');
+            c.beginPath(); c.ellipse(fx, headY + headR * 0.44, mw, mh, 0, 0, TAU); c.fill();
+            if (bh > 52) {
+              c.fillStyle = '#e7e5e4';
+              const tw = Math.max(1, mw * 0.26);
+              c.fillRect(fx - mw * 0.65, headY + headR * 0.34, tw, mh * 0.55);
+              c.fillRect(fx - tw * 0.5, headY + headR * 0.34, tw, mh * 0.60);
+              c.fillRect(fx + mw * 0.35, headY + headR * 0.34, tw, mh * 0.55);
+            }
           }
         }
       }
@@ -9925,6 +10305,7 @@
       worldGroup: null, dynGroup: null,
       muzzleLight: null,
       geo: {}, matCache: {}, texCache: {}, lookTexCache: {},
+      corpses3d: [], debris3d: [], puddles3d: [], debrisLastT: 0,
       maps: {
         zombies: new Map(), bots: new Map(), remotes: new Map(),
         turrets: new Map(), barricades: new Map(), barrels: new Map(),
@@ -9965,7 +10346,7 @@
       const cfg = Object.assign({ color: colorHex }, opts || {});
       const m = cfg.basic
         ? new THREE.MeshBasicMaterial({ color: cfg.color, transparent: !!cfg.transparent, opacity: cfg.opacity ?? 1, side: cfg.side ?? THREE.FrontSide, depthWrite: cfg.depthWrite ?? true })
-        : new THREE.MeshLambertMaterial({ color: cfg.color, emissive: cfg.emissive || 0x000000, emissiveIntensity: cfg.emissiveIntensity || 0, transparent: !!cfg.transparent, opacity: cfg.opacity ?? 1, side: cfg.side ?? THREE.FrontSide, map: cfg.map || null, flatShading: !!cfg.flat });
+        : new THREE.MeshLambertMaterial({ color: cfg.color, emissive: cfg.emissive || 0x000000, emissiveIntensity: cfg.emissiveIntensity || 0, transparent: !!cfg.transparent, opacity: cfg.opacity ?? 1, side: cfg.side ?? THREE.FrontSide, map: cfg.map || null, });
       fps3d.matCache[k] = m;
       return m;
     }
@@ -12164,6 +12545,332 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     }
 
     // ANIMADOR HUMANO REALISTA + POSES DE LOBBY ESTILO FORTNITE/FREE FIRE CON AGARRE IK EXACTO
+    /*************************************************************************
+     * FÍSICAS 3D: extremidades que se desprenden, cadáveres que caen, escombros
+     *************************************************************************/
+    const LIMB3D_BITS = { armL: 1, armR: 2, legL: 4, legR: 8 };
+
+    function applyLimbs3D(mesh, z) {
+      const ud = mesh.userData;
+      if (!ud || !ud.upperG) return;
+      const lost = z.lost || 0;
+      if (!ud.limbGone) ud.limbGone = 0;
+      const pairs = [['armL', ud.armL], ['armR', ud.armR], ['legL', ud.legL], ['legR', ud.legR]];
+      for (const [key, pivot] of pairs) {
+        const bit = LIMB3D_BITS[key];
+        if (!pivot || !(lost & bit) || (ud.limbGone & bit)) continue;
+        ud.limbGone |= bit;
+        pivot.visible = false;
+        // Muñón sangriento en el punto de unión
+        fps3dEnsureGeo();
+        const stump = new THREE.Mesh(fps3d.geo.sph, fps3dMat('#7f1d1d'));
+        const k = 3.4 * (ud.s || 1);
+        stump.scale.set(k, k, k);
+        stump.position.copy(pivot.position);
+        pivot.parent.add(stump);
+        // Extremidad que sale volando
+        const wp = new THREE.Vector3();
+        pivot.getWorldPosition(wp);
+        spawnLimbDebris3D(wp, key, z.skin, z.lastKbX || 0, z.lastKbY || 0);
+      }
+    }
+
+    function spawnLimbDebris3D(pos, kind, skin, kbX, kbY) {
+      fps3dEnsureGeo();
+      const isLeg = kind.indexOf('leg') === 0;
+      const m = new THREE.Mesh(fps3d.geo.box, fps3dMat(isLeg ? '#262626' : (skin || '#6b8f5e')));
+      m.scale.set(9, 3, 3.2);
+      m.position.copy(pos);
+      fps3d.dynGroup.add(m);
+      const sp = Math.hypot(kbX, kbY) || 1;
+      const a = Math.random() * 6.28;
+      fps3d.debris3d.push({
+        m, vx: (kbX / sp) * 120 + Math.cos(a) * 60, vz: (kbY / sp) * 120 + Math.sin(a) * 60,
+        vy: 160 + Math.random() * 120,
+        spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14),
+        life: 8
+      });
+    }
+
+    // Convierte un zombi/superviviente en cadáver 3D que se desploma en la dirección del golpe
+    function toCorpse3D(mesh, dirX, dirZ, ref) {
+      const dyn = fps3d.dynGroup;
+      const ud = mesh.userData || {};
+      const px = mesh.position.x, pz = mesh.position.z;
+      dyn.remove(mesh);
+      let dx = dirX, dz = dirZ;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.5) { const a = Math.random() * 6.28; dx = Math.cos(a); dz = Math.sin(a); }
+      else { dx /= len; dz /= len; }
+      const fa = ud.facing || 0, Fx = Math.cos(fa), Fz = Math.sin(fa);
+      const sign = (dx * Fx + dz * Fz) >= 0 ? 1 : -1; // +1 = cae de cara, -1 = de espaldas
+      const pivot = new THREE.Group();
+      pivot.rotation.y = Math.atan2(Fx, Fz);
+      mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0);
+      pivot.add(mesh);
+      const lift = 3.5 * (ud.s || 1);
+      pivot.position.set(px, 0, pz);
+      dyn.add(pivot);
+      // Coloca el cadáver directamente tumbado y ajusta su altura usando
+      // los vértices reales del modelo para que repose sobre el suelo.
+      mesh.rotation.x = sign * (Math.PI * 0.5);
+      pivot.updateMatrixWorld(true);
+      const groundOffset = corpseMinY(pivot);
+      pivot.position.y -= groundOffset;
+      pivot.updateMatrixWorld(true);
+      fps3d.corpses3d.push({ pivot, mesh, ref: ref || null, kind: ref ? 'human' : 'zombie', lost: ud.lost || 0, maxHp: ud.maxHp || 30, limbHp: {}, t: 0, fallT: 0.38, life: 24, lift, sign, vx: dx * 12, vz: dz * 12, ang: Math.PI * 0.5, angV: 0, vy: 0, landed: true, settleLost: ud.lost || 0 });
+    }
+
+    function updateFps3dDebris(nowMs) {
+      const dt = Math.min(0.05, Math.max(0, (nowMs - (fps3d.debrisLastT || nowMs)) / 1000));
+      fps3d.debrisLastT = nowMs;
+      const dyn = fps3d.dynGroup;
+      for (let i = fps3d.corpses3d.length - 1; i >= 0; i--) {
+        const r = fps3d.corpses3d[i];
+        if (r.ref && !r.ref.dead) { dyn.remove(r.pivot); fps3d.corpses3d.splice(i, 1); continue; } // revivido
+        // Física de caída: gravedad + contacto con el suelo medido con los vértices reales del cuerpo
+        const HALF_PI = Math.PI * 0.5;
+        if (!r.landed) {
+          if (r.vy === 0 && r.ang < HALF_PI) r.angV = Math.max(r.angV, 3.5);   // el peso vuelca el cuerpo
+          r.angV += (10 + 8 * Math.abs(Math.sin(r.ang))) * dt * (r.vy === 0 ? 0.3 : 1);
+          r.ang = Math.min(HALF_PI, r.ang + r.angV * dt);
+          r.mesh.rotation.x = r.sign * r.ang;
+          r.vy -= 900 * dt;
+          r.pivot.position.y += r.vy * dt;
+          const minY = corpseMinY(r.pivot);
+          if (minY < 0) {
+            r.pivot.position.y -= minY;
+            if (Math.abs(r.vy) > 80) { r.vy = -r.vy * 0.3; r.angV *= 0.4; }
+            else {
+              r.vy = 0;
+              if (r.ang >= HALF_PI - 0.001) { r.landed = true; r.settleLost = r.lost; }
+            }
+          }
+        } else {
+          // Ya en el suelo: solo se vuelve a apoyar cuando cambia el número de extremidades (evita el temblor)
+          if (r.settleLost !== r.lost) {
+            r.settleLost = r.lost;
+            r.pivot.position.y -= corpseMinY(r.pivot);
+          }
+          if (r.life < 2.5) r.pivot.position.y -= r.lift * 0.6 * dt;   // se hunde en el charco al final
+        }
+        r.pivot.position.x += r.vx * dt; r.pivot.position.z += r.vz * dt;
+        const sl = Math.max(0, 1 - 4 * dt); r.vx *= sl; r.vz *= sl;
+        r.life -= dt;
+        applyLimbs3D(r.mesh, r);
+        if (r.life <= 0) { dyn.remove(r.pivot); fps3d.corpses3d.splice(i, 1); }
+      }
+      for (let i = fps3d.debris3d.length - 1; i >= 0; i--) {
+        const d = fps3d.debris3d[i];
+        d.vy -= 700 * dt;
+        d.m.position.x += d.vx * dt; d.m.position.z += d.vz * dt; d.m.position.y += d.vy * dt;
+        if (d.m.position.y <= 1.5) {
+          d.m.position.y = 1.5;
+          d.vy = -d.vy * 0.3; if (Math.abs(d.vy) < 30) d.vy = 0;
+          d.vx *= 0.8; d.vz *= 0.8;
+        }
+        const air = d.vy !== 0 ? 1 : 0;
+        d.m.rotation.x += d.spin.x * dt; d.m.rotation.y += d.spin.y * dt; d.m.rotation.z += d.spin.z * dt;
+        if (!air) d.spin.multiplyScalar(Math.max(0, 1 - 5 * dt));
+        const sl = Math.max(0, 1 - 3 * dt); d.vx *= sl; d.vz *= sl;
+        d.life -= dt;
+        if (d.life <= 0) { dyn.remove(d.m); fps3d.debris3d.splice(i, 1); }
+      }
+      for (let i = fps3d.puddles3d.length - 1; i >= 0; i--) {
+        const pd = fps3d.puddles3d[i];
+        pd.life -= dt;
+        if (pd.life < 4) pd.m.scale.y = Math.max(0.001, 0.04 * pd.life / 4);
+        if (pd.life <= 0) { dyn.remove(pd.m); fps3d.puddles3d.splice(i, 1); }
+      }
+    }
+
+    function corpseNearXY(x, y) {
+      for (const rec of fps3d.corpses3d) {
+        if (rec.kind !== 'zombie' || rec.life <= 0 || rec.lost === 15 || !rec.pivot) continue;
+        const v = corpseView(rec);
+        if (Math.hypot(x - v.x, y - v.y) < 16 * v.sc + 4) return true;
+      }
+      return false;
+    }
+
+    function corpseMinY(obj) {
+      obj.updateMatrixWorld(true);
+      let minY = Infinity;
+      obj.traverse(ch => {
+        if (!ch.isMesh || !ch.geometry || !ch.geometry.attributes.position) return;
+        for (let q = ch; q && q !== obj.parent; q = q.parent) if (!q.visible) return;   // pieza oculta: no cuenta
+        const pos = ch.geometry.attributes.position, el = ch.matrixWorld.elements;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const wy = el[1] * x + el[5] * y + el[9] * z + el[13];
+          if (wy < minY) minY = wy;
+        }
+      });
+      return minY === Infinity ? 0 : minY;
+    }
+
+    // Remate de cadáver: desaparece el cuerpo y queda únicamente una mancha en el suelo.
+    function shatterCorpse3D(rec, v, ownerId = null) {
+      if (!rec || rec.life <= 0) return;
+      spawnBlood(v.x, v.y, 5, '#991b1b');
+      makeCorpsePuddle(rec, v);
+    }
+
+    function segDist2D(px, py, ax, ay, bx, by) {
+      const vx = bx - ax, vy = by - ay, L2 = vx * vx + vy * vy;
+      let t = L2 > 1e-9 ? ((px - ax) * vx + (py - ay) * vy) / L2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+    }
+
+    // Hitbox por pieza del modelo 3D (zombis vivos y cadáveres). Devuelve 'headG' | 'armL' | 'armR' | 'legL' | 'legR' | 'bodyG' o null.
+    // Las extremidades tienen una caja más generosa en vertical y hacia afuera, pero sin invadir el hueco entre piernas.
+    function partHitMesh(mesh, b, boostY = 0) {
+      const ud = mesh.userData;
+      const bodyRoots = [ud.headG, ud.armL, ud.armR, ud.legL, ud.legR];
+      const groups = [['headG', ud.headG], ['armL', ud.armL], ['armR', ud.armR], ['legL', ud.legL], ['legR', ud.legR], ['bodyG', ud.bodyG]];
+      const pieces = [];
+      for (const [name, root] of groups) {
+        if (!root || !root.visible) continue;
+        const isLimb = name.indexOf('arm') === 0 || name.indexOf('leg') === 0;
+        root.traverse(ch => {
+          if (!ch.isMesh || !ch.visible || !ch.geometry) return;
+          if (name === 'bodyG') for (let q = ch; q && q !== root; q = q.parent) if (bodyRoots.indexOf(q) >= 0) return;
+          const g = ch.geometry;
+          const isSphere = g.type === 'SphereGeometry';
+          if (!isSphere && !g.boundingBox) g.computeBoundingBox();
+          const ws = ch.getWorldScale(new THREE.Vector3());
+          const wsx = ws.x || 1, wsy = ws.y || 1, wsz = ws.z || 1;
+          // Margen en unidades del mundo: extremidades 3.2 en vertical y 1.8 lateral, resto 2.0
+          const mY = ((isLimb ? 3.2 : 2.0) + boostY) / wsy, mXZ = (isLimb ? 1.8 : 2.0);
+          pieces.push({ name, inv: ch.matrixWorld.clone().invert(), g, isSphere,
+                        sphere: isSphere ? (g.parameters.radius || 1) : 0,
+                        mx: mXZ / wsx, my: mY, mz: mXZ / wsz,
+                        ms: 2.0 / (Math.max(wsx, wsy, wsz)) });
+        });
+      }
+      const hipY = Math.max(ud.legL.getWorldPosition(new THREE.Vector3()).y, ud.legR.getWorldPosition(new THREE.Vector3()).y);
+      const sx = b.px ?? b.x, sy = b.py ?? b.y, sz = b.pz ?? b.z ?? 26;
+      const ex = b.x, ey = b.y, ez = b.z ?? 26;
+      const steps = Math.min(12, Math.max(1, Math.ceil(Math.hypot(ex - sx, ey - sy, ez - sz) / 1.5)));
+      const p = new THREE.Vector3(), lp = new THREE.Vector3();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        p.set(sx + (ex - sx) * t, Math.max(0, sz + (ez - sz) * t), sy + (ey - sy) * t);
+        for (const pc of pieces) {
+          if (pc.name === 'bodyG' && p.y < hipY - 1) continue;   // el torso empieza a la altura de la cadera
+          lp.copy(p).applyMatrix4(pc.inv);
+          if (pc.isSphere) {
+            const rr = pc.sphere + pc.ms;
+            if (lp.lengthSq() <= rr * rr) return pc.name;
+          } else {
+            const bb = pc.g.boundingBox;
+            if (lp.x >= bb.min.x - pc.mx && lp.x <= bb.max.x + pc.mx &&
+                lp.y >= bb.min.y - pc.my && lp.y <= bb.max.y + pc.my &&
+                lp.z >= bb.min.z - pc.mz && lp.z <= bb.max.z + pc.mz) return pc.name;
+          }
+        }
+      }
+      return null;
+    }
+
+    // Zombi vivo: coloca su modelo en la posición actual y mide la pieza tocada (undefined = sin modelo, usar cilindro)
+    function zombiePartHit(z, b) {
+      const mesh = fps3d.maps.zombies.get(z.id);
+      const ud = mesh && mesh.userData;
+      if (!ud || !ud.upperG || !ud.legL || !ud.legR) return undefined;
+      mesh.position.set(z.x, z.zElev || 0, z.y);
+      mesh.rotation.y = Math.PI * 0.5 - (z.angle || 0);
+      mesh.updateMatrixWorld(true);
+      return partHitMesh(mesh, b);
+    }
+
+    // Vista geométrica de un cadáver (2D o 3D) para calcular impactos
+    function corpseView(rec) {
+      if (rec.pivot) {
+        const sc = (rec.lift || 3.5) / 3.5, sg = rec.sign || 1, ang = rec.pivot.rotation.y;
+        return { x: rec.pivot.position.x, y: rec.pivot.position.z, dirX: sg * Math.sin(ang), dirZ: sg * Math.cos(ang),
+                 tMin: -3 * sc, tMax: 30 * sc, hipOff: 12 * sc, sc };
+      }
+      const sc = (rec.radius || 16) / 16, fd = rec.fallDir || 0;
+      return { x: rec.x, y: rec.y, dirX: Math.cos(fd), dirZ: Math.sin(fd),
+               tMin: -24 * sc, tMax: 14 * sc, hipOff: -4 * sc, sc };
+    }
+
+    function corpseHitDist(v, px, py) {
+      const dx = px - v.x, dy = py - v.y;
+      const t = Math.max(v.tMin, Math.min(v.tMax, dx * v.dirX + dy * v.dirZ));
+      return Math.hypot(px - (v.x + v.dirX * t), py - (v.y + v.dirZ * t));
+    }
+
+    function corpseZoneOf(v, px, py) {
+      const dx = px - v.x, dy = py - v.y;
+      const t = dx * v.dirX + dy * v.dirZ;
+      const lat = -dx * v.dirZ + dy * v.dirX;
+      if (t < v.hipOff) return lat >= 0 ? 'legR' : 'legL';
+      // Franja central = torso (no rompe articulaciones); a los lados = brazos
+      if (Math.abs(lat) <= 5.5 * v.sc) return 'torso';
+      return lat >= 0 ? 'armR' : 'armL';
+    }
+
+    function spawnBloodPuddle3D(x, z, scale = 1, life = 25) {
+      if (!fps3d.ready || !fps3d.dynGroup || !window.THREE) return;
+      fps3dEnsureGeo();
+      if (!fps3d.geo.puddle) fps3d.geo.puddle = new THREE.CylinderGeometry(1, 1, 1, 14);
+      const m = new THREE.Mesh(fps3d.geo.puddle, fps3dMat('#5b0a0a'));
+      const r = 11 * Math.max(0.65, scale);
+      m.scale.set(r * 1.5, 0.04, r * 1.5);
+      m.position.set(x, 0.2, z);
+      fps3d.dynGroup.add(m);
+      fps3d.puddles3d.push({ m, life });
+    }
+
+    function makeCorpsePuddle(rec, v) {
+      rec.life = 0; // el cadáver desaparece en el siguiente frame y queda el charco
+      if (rec.pivot) {
+        spawnBloodPuddle3D(v.x, v.y, v.sc, 25);
+      } else {
+        decals.push({ x: v.x, y: v.y, r: 22 * v.sc, col: 'rgba(127,29,29,0.6)' });
+        if (decals.length > (isMobilePerf ? 42 : 110)) decals.shift();
+      }
+    }
+
+    // Un disparo sobre el cadáver rompe la extremidad de esa zona
+    function corpseLimbHit(rec, px, py, dmg, forcedZone) {
+      const v = corpseView(rec);
+      const zone = forcedZone || corpseZoneOf(v, px, py);
+      const bit = LIMB_BITS[zone];
+      spawnBlood(px, py, 3, '#991b1b');
+      if (zone === 'torso') return;   // el pecho no destruye articulaciones
+      if (rec.lost & bit) return;
+      if (!rec.limbHp) rec.limbHp = {};
+      if (rec.limbHp[zone] === undefined) rec.limbHp[zone] = (rec.maxHp || 30) * (zone.indexOf('arm') === 0 ? 0.25 : 0.3);
+      rec.limbHp[zone] -= dmg;
+      if (rec.limbHp[zone] > 0) return;
+      rec.lost |= bit;
+      const isLeg = zone.indexOf('leg') === 0;
+      const side = zone.charAt(zone.length - 1) === 'L' ? -1 : 1;
+      const vx = side * (-v.dirZ) * 120 + (Math.random() - 0.5) * 60;
+      const vy = side * (v.dirX) * 120 + (Math.random() - 0.5) * 60;
+      if (rec.pivot) spawnLimbDebris3D(new THREE.Vector3(v.x, 3 * v.sc, v.y), zone, rec.skin, vx, vy);
+      else spawnLimbPiece(v.x, v.y, vx, vy, zone, rec.skin);
+      if (floaters.length < 44) addFloater(v.x, v.y - 20 * v.sc, isLeg ? '🦵 ¡PIERNA!' : '💪 ¡BRAZO!', '#fbbf24');
+      if (rec.lost === 15) makeCorpsePuddle(rec, v);
+    }
+
+    function applyCrawl3D(mesh, z, nowSec) {
+      const ud = mesh.userData;
+      if (!ud || !ud.upperG || ((z.lost || 0) & 12) !== 12) return;
+      const s = ud.s || 1;
+      const ph = Math.sin(nowSec * 7 + (z.wobble || 0));
+      ud.bodyG.position.y = -7 * s;
+      ud.bodyG.rotation.set(0, 0, 0);
+      ud.upperG.rotation.set(0.85, 0, 0);
+      if (ud.headG) ud.headG.rotation.set(-0.5, 0, 0);
+      ud.armL.rotation.set(-1.45 + ph * 0.35, 0, -0.12); if (ud.elbowL) ud.elbowL.rotation.set(-0.6, 0, 0);
+      ud.armR.rotation.set(-1.45 - ph * 0.35, 0, 0.12);  if (ud.elbowR) ud.elbowR.rotation.set(-0.6, 0, 0);
+    }
+
     function animate3DAlly(mesh, speed, timeSec, phase, opts = null) {
       const u = mesh.userData;
       if (!u || !u.upperG) return;
@@ -12325,72 +13032,77 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     function build3DBunker(ob) {
       const g = new THREE.Group();
       const w = ob.w, d = Math.max(66, ob.h);
-      const wallH = 26, ridgeH = 27;
-      const canvasCol = '#3b4f26', canvasDark = '#2b3b1b', canvasLight = '#4c6531', poleCol = '#334155', ropeCol = '#a89b7c';
+      const wallH = 66, ridgeH = 54;
+      const canvasCol = '#3b4f26', canvasDark = '#2b3b1b', canvasLight = '#5b7638';
+      const wood = '#5a4026', woodDark = '#3a2a18';
+      const doorW = bunkerDoorW(ob);
+      const frontZ = d * 0.5 - 1.8;
 
-      // Suelo interior de lona/tarima militar oscura
-      const floor = fps3dBox(w - 2, 1.6, d - 2, '#242920');
+      // Suelo: tarima de tablones claros/oscuros (básico = siempre visible)
+      const floor = fps3dBox(w - 2, 1.6, d - 2, '#6b5a3c', { basic: true });
       floor.position.set(0, 0.8, 0); g.add(floor);
+      for (let i = 0; i < 6; i++) {
+        const plank = fps3dBox(w - 10, 0.4, 5, i % 2 ? '#7d6a47' : '#5b4a30', { basic: true });
+        plank.position.set(0, 1.7, -d * 0.5 + 10 + i * (d - 20) / 5); g.add(plank);
+      }
 
-      // Paredes laterales de lona militar (Norte/Sur) + faldones traseros
-      const backWall = fps3dBox(w - 4, wallH, 2.6, canvasDark);
-      backWall.position.set(0, wallH * 0.5, -d * 0.5 + 1.8); g.add(backWall);
+      // Pared trasera y laterales (lona con ventanas de luz cálida)
+      const backWall = fps3dBox(w - 4, wallH, 2.6, canvasDark); backWall.position.set(0, wallH * 0.5, -d * 0.5 + 1.8); g.add(backWall);
+      for (const sx of [-1, 1]) {
+        const sw = fps3dBox(2.6, wallH, d - 4, canvasDark); sw.position.set(sx * (w * 0.5 - 1.8), wallH * 0.5, 0); g.add(sw);
+        const wf = fps3dBox(3.4, 16, 24, '#1f2b14'); wf.position.set(sx * (w * 0.5 - 1.6), wallH * 0.62, 0); g.add(wf);
+        const wl = fps3dBox(3.8, 12, 20, '#e0b35a', { basic: true }); wl.position.set(sx * (w * 0.5 - 1.6), wallH * 0.62, 0); g.add(wl);
+      }
 
-      // Frente con entrada abierta (2 cortinas de lona enrolladas + interior sombreado + cajas y farol)
-      const doorW = Math.min(44, w * 0.34);
+      // Frente con ENTRADA: paneles a los lados, postes de madera y dintel arriba de la puerta
       const sidePanelW = (w - 4 - doorW) * 0.5;
       for (const sx of [-1, 1]) {
         const fw = fps3dBox(sidePanelW, wallH, 2.6, canvasCol);
-        fw.position.set(sx * (doorW * 0.5 + sidePanelW * 0.5), wallH * 0.5, d * 0.5 - 1.8); g.add(fw);
-        // Cortina enrollada al costado de la entrada
-        const roll = fps3dCyl(3.0, 3.0, wallH + 1, canvasLight);
-        roll.position.set(sx * (doorW * 0.5 + 1.2), wallH * 0.5, d * 0.5 + 0.5); g.add(roll);
-        // Paredes laterales cortas (Oeste y Este) con ventanilla de malla militar
-        const sw = fps3dBox(2.6, wallH, d - 4, canvasDark);
-        sw.position.set(sx * (w * 0.5 - 1.8), wallH * 0.5, 0); g.add(sw);
-        const winFrame = fps3dBox(3.4, 10, 18, '#1f2b14');
-        winFrame.position.set(sx * (w * 0.5 - 1.6), wallH * 0.58, 0); g.add(winFrame);
-        const winMesh = fps3dBox(3.8, 7.2, 14.5, '#111612');
-        winMesh.position.set(sx * (w * 0.5 - 1.6), wallH * 0.58, 0); g.add(winMesh);
+        fw.position.set(sx * (doorW * 0.5 + sidePanelW * 0.5), wallH * 0.5, frontZ); g.add(fw);
+        const post = fps3dBox(5, wallH + 4, 5, wood);
+        post.position.set(sx * (doorW * 0.5 + 2.5), (wallH + 4) * 0.5, d * 0.5 - 0.5); g.add(post);
+        const cortina = fps3dBox(3, wallH * 0.7, 6, canvasLight);
+        cortina.position.set(sx * (doorW * 0.5 + 6), wallH * 0.35, d * 0.5 + 1.5); g.add(cortina);
       }
+      const lintel = fps3dBox(doorW + 10, 8, 5, wood);
+      lintel.position.set(0, wallH - 4, d * 0.5 - 0.5); g.add(lintel);
+      const doorLamp = fps3dSph(3.4, '#fde68a', { basic: true });
+      doorLamp.position.set(0, wallH - 12, d * 0.5 + 4); g.add(doorLamp);
 
-      // Interior oscuro visible a través de la entrada + cajas militares + farol cálido colgando
-      const innerBack = fps3dBox(w - 10, wallH - 2, d - 12, '#141a12');
-      innerBack.position.set(0, wallH * 0.5, -3); g.add(innerBack);
-      const crate1 = fps3dBox(16, 11, 13, '#4a3a22'); crate1.position.set(-10, 6.5, d * 0.5 - 14); g.add(crate1);
-      const crate2 = fps3dBox(14, 9, 12, '#3d4f24'); crate2.position.set(11, 5.5, d * 0.5 - 16); g.add(crate2);
-      const lantern = fps3dSph(2.6, '#fde68a', { basic: true });
-      lantern.position.set(0, wallH + 4, d * 0.5 - 7); g.add(lantern);
+      // Interior: pared del fondo, catre, mesa, cajas y farol central
+      const innerBack = fps3dBox(w - 12, wallH - 6, 2.4, '#3a4a2c', { basic: true });
+      innerBack.position.set(0, (wallH - 6) * 0.5 + 2, -d * 0.5 + 5); g.add(innerBack);
+      const cotBase = fps3dBox(30, 5, 14, '#4b5d3a'); cotBase.position.set(-w * 0.5 + 26, 6, -d * 0.5 + 24); g.add(cotBase);
+      const pillow = fps3dBox(8, 3, 11, '#e5e7eb'); pillow.position.set(-w * 0.5 + 18, 10, -d * 0.5 + 24); g.add(pillow);
+      const table = fps3dBox(32, 3, 18, woodDark); table.position.set(w * 0.2, 20, -d * 0.12); g.add(table);
+      for (const [lx, lz] of [[-13, -7], [13, -7], [-13, 7], [13, 7]]) {
+        const leg = fps3dBox(3, 17, 3, woodDark); leg.position.set(w * 0.2 + lx, 9, -d * 0.12 + lz); g.add(leg);
+      }
+      const crate1 = fps3dBox(18, 12, 14, '#4a3a22'); crate1.position.set(-w * 0.2, 7, d * 0.5 - 22); g.add(crate1);
+      const crate2 = fps3dBox(15, 10, 13, '#3d4f24'); crate2.position.set(w * 0.3, 6, d * 0.5 - 24); g.add(crate2);
+      const lantern = fps3dSph(3.6, '#fde68a', { basic: true });
+      lantern.position.set(0, wallH - 10, 0); g.add(lantern);
+      const cord = fps3dBox(0.8, 12, 0.8, '#1f2937'); cord.position.set(0, wallH - 4, 0); g.add(cord);
 
-      // Techo militar a 2 aguas (dos paños inclinados de lona gruesa + cumbrera + costillas tensadas)
+      // Techo a dos aguas: paños visibles desde dentro y fuera (DoubleSide)
       const halfSpan = d * 0.5 + 6;
       const slopeLen = Math.hypot(halfSpan, ridgeH);
       const slopeTilt = Math.atan2(ridgeH, halfSpan);
       for (const sz of [-1, 1]) {
-        const panel = fps3dBox(w + 10, 2.4, slopeLen, sz > 0 ? canvasLight : canvasCol);
+        const panel = fps3dBox(w + 10, 2.6, slopeLen, sz > 0 ? canvasLight : canvasCol, { side: THREE.DoubleSide });
         panel.position.set(0, wallH + ridgeH * 0.5 - 0.5, sz * halfSpan * 0.5);
         panel.rotation.x = sz * slopeTilt;
         g.add(panel);
-        // Nervaduras / refuerzos transversales sobre la lona del techo
-        for (const rx of [-w * 0.42, -w * 0.16, w * 0.16, w * 0.42]) {
-          const seam = fps3dBox(2.2, 3.0, slopeLen + 0.6, canvasDark);
+        for (const rx of [-w * 0.4, -w * 0.13, w * 0.13, w * 0.4]) {
+          const seam = fps3dBox(2.4, 3.2, slopeLen + 0.6, canvasDark);
           seam.position.set(rx, wallH + ridgeH * 0.5 - 0.3, sz * halfSpan * 0.5);
           seam.rotation.x = sz * slopeTilt;
           g.add(seam);
         }
-        // Emblema / franja táctica amarilla-oliva discreta en la lona
-        const stripe = fps3dBox(22, 2.8, 7, '#657a3c');
-        stripe.position.set(0, wallH + ridgeH * 0.58, sz * halfSpan * 0.44);
-        stripe.rotation.x = sz * slopeTilt;
-        g.add(stripe);
       }
-
-      // Gabletes triangulares en los extremos Oeste y Este (tapan el techo a 2 aguas con forma real)
+      // Gabletes triangulares en los extremos
       const gableShape = new THREE.Shape();
-      gableShape.moveTo(-d * 0.5, 0);
-      gableShape.lineTo(d * 0.5, 0);
-      gableShape.lineTo(0, ridgeH);
-      gableShape.closePath();
+      gableShape.moveTo(-d * 0.5, 0); gableShape.lineTo(d * 0.5, 0); gableShape.lineTo(0, ridgeH); gableShape.closePath();
       const gableGeo = new THREE.ShapeGeometry(gableShape);
       const gableMat = fps3dMat(canvasDark, { side: THREE.DoubleSide });
       for (const sx of [-1, 1]) {
@@ -12399,34 +13111,6 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         gb.position.set(sx * (w * 0.5 - 1.2), wallH, 0);
         g.add(gb);
       }
-
-      // Cumbrera superior metálica + 2 mástiles salientes en los extremos
-      const ridgeBeam = fps3dCyl(2.0, 2.0, w + 14, poleCol);
-      ridgeBeam.rotation.z = Math.PI / 2;
-      ridgeBeam.position.set(0, wallH + ridgeH + 0.5, 0); g.add(ridgeBeam);
-      for (const sx of [-w * 0.5 - 1, w * 0.5 + 1]) {
-        const mast = fps3dCyl(1.6, 1.8, wallH + ridgeH + 6, poleCol);
-        mast.position.set(sx, (wallH + ridgeH + 6) * 0.5, 0); g.add(mast);
-      }
-
-      // Postes perimetrales, cuerdas tensoras diagonales y estacas clavadas en el suelo
-      for (const px of [-w * 0.48, 0, w * 0.48]) {
-        for (const sz of [-1, 1]) {
-          const post = fps3dCyl(1.4, 1.5, wallH + 2, poleCol);
-          post.position.set(px, wallH * 0.5, sz * (d * 0.5 + 1.5)); g.add(post);
-          if (px !== 0) {
-            const ropeLen = Math.hypot(14, wallH - 2);
-            const rope = fps3dCyl(0.45, 0.45, ropeLen, ropeCol);
-            rope.position.set(px, (wallH - 2) * 0.5, sz * (d * 0.5 + 8.5));
-            rope.rotation.x = sz * Math.atan2(14, wallH - 2);
-            g.add(rope);
-            const stake = fps3dBox(2.2, 6, 2.2, '#78350f');
-            stake.position.set(px, 2.5, sz * (d * 0.5 + 15.5)); g.add(stake);
-          }
-        }
-      }
-
-      // Sacos de arena protectores a los costados de la carpa (dejan libre el frente de la entrada)
       for (const bx of [-w * 0.34, w * 0.34]) {
         for (const sz of [-d * 0.5 - 4.5, d * 0.5 + 4.5]) {
           const bag = fps3dCyl(3.8, 3.8, 22, '#7c705e');
@@ -12434,11 +13118,27 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
           bag.position.set(bx, 3.4, sz); g.add(bag);
         }
       }
-
+      // Detalles interiores: viga central, estantes con latas, cajas de munición, alfombra y bombillas
+      const ridgePole = fps3dBox(w - 10, 2.6, 2.6, '#3a2a18'); ridgePole.position.set(0, wallH - 1, 0); g.add(ridgePole);
+      const rug = fps3dBox(w * 0.42, 0.5, d * 0.34, '#5b2b2b', { basic: true }); rug.position.set(-w * 0.18, 2, 2); g.add(rug);
+      for (const sy of [24, 36]) {
+        const shelf = fps3dBox(30, 2, 9, woodDark); shelf.position.set(w * 0.5 - 16, sy, -d * 0.5 + 9); g.add(shelf);
+        for (let c = -2; c <= 2; c++) {
+          const can = fps3dBox(3, 4.5, 3, c % 2 ? '#94a3b8' : '#b45309', { basic: true });
+          can.position.set(w * 0.5 - 16 + c * 5, sy + 3.2, -d * 0.5 + 9); g.add(can);
+        }
+      }
+      for (const [ax, az] of [[-w * 0.3, d * 0.22], [-w * 0.3 + 16, d * 0.22]]) {
+        const ammo = fps3dBox(15, 9, 11, '#3f4f2a'); ammo.position.set(ax, 6.5, az); g.add(ammo);
+        const stripe = fps3dBox(15.4, 1.6, 11.4, '#d4b106', { basic: true }); stripe.position.set(ax, 11.2, az); g.add(stripe);
+      }
+      for (const bx of [-w * 0.3, w * 0.3]) {
+        const bulb = fps3dSph(2.2, '#fef3c7', { basic: true }); bulb.position.set(bx, wallH - 12, -d * 0.2); g.add(bulb);
+        const bulbCord = fps3dBox(0.6, 10, 0.6, '#111827'); bulbCord.position.set(bx, wallH - 3, -d * 0.2); g.add(bulbCord);
+      }
       g.position.set(ob.x + w * 0.5, 0, ob.y + ob.h * 0.5);
       return g;
     }
-
     function build3DTruck(ob) {
       const g = new THREE.Group();
       const w = ob.w, d = ob.h;
@@ -13221,6 +13921,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
 
       const dyn = fps3d.dynGroup;
+      updateFps3dDebris(now);
       const whiteMat = fps3dMat('#ffffff', { basic: true });
 
       // 1) Zombis 3D anatómicos con mutaciones y animación por clase
@@ -13235,14 +13936,20 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         mesh.position.set(z.x, z.zElev || 0, z.y);
         mesh.rotation.y = Math.PI * 0.5 - (z.angle || 0);
         animate3DZombie(mesh, z, nowSec, eyeX, eyeY);
+        mesh.userData.fallX = z.lastKbX || 0; mesh.userData.fallY = z.lastKbY || 0;
+        mesh.userData.facing = z.angle || 0;
+        mesh.userData.lost = z.lost || 0; mesh.userData.maxHp = z.maxHp;
+        applyLimbs3D(mesh, z);
+        applyCrawl3D(mesh, z, nowSec);
         const ud = mesh.userData;
+        if (z.headGone && ud.headG) ud.headG.visible = false;
         const fl = z.hitFlash > 0;
         if (ud._wasFlash !== fl) {
           ud._wasFlash = fl;
           for (const bm of ud.baseMats) bm.mesh.material = fl ? whiteMat : bm.mat;
         }
       }
-      for (const [k, m] of fps3d.maps.zombies) { if (!zSeen.has(k)) { dyn.remove(m); fps3d.maps.zombies.delete(k); } }
+      for (const [k, m] of fps3d.maps.zombies) { if (!zSeen.has(k)) { toCorpse3D(m, m.userData.fallX || 0, m.userData.fallY || 0, null); fps3d.maps.zombies.delete(k); } }
 
       // 2) Jefe 3D mutante gigante articulado
       if (boss) {
@@ -13269,6 +13976,11 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         if (b === eyeEnt) continue;
+        if (b.dead) {
+          const dm = fps3d.maps.bots.get(b.id);
+          if (dm) { toCorpse3D(dm, 0, 0, b); fps3d.maps.bots.delete(b.id); }
+          continue;
+        }
         bSeen.add(b.id);
         const bw = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
         const bLook = b.look || (b.look = pickRandomBotLook());
@@ -13286,6 +13998,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         }
         mesh.position.set(b.x, b.zElev || 0, b.y);
         mesh.rotation.y = Math.PI * 0.5 - (b.angle || 0);
+        mesh.userData.facing = b.angle || 0;
         const ph = phaseOf(b.id, b.x, b.y);
         const bSpd = Math.hypot(b.vx || 0, b.vy || 0);
         animate3DAlly(mesh, bSpd, tSec, ph, { downed: b.downed || b.dead, firing: b.muzzle > 0, seed: i * 1.7 });
@@ -13456,7 +14169,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       for (let i = 0; i < bullets.length; i++) {
         const b = bullets[i], m = fps3d.pools.bullets[i];
         m.visible = true;
-        const r = b.isFlame ? 5.2 : (b.isExplosive ? 4.0 : 2.3);
+        const r = b.isFlame ? 3.0 : (b.isExplosive ? 2.4 : 1.4);
         m.scale.set(r, r, r);
         m.position.set(b.x, Math.max(1.5, b.z ?? 26), b.y);
         m.material = fps3dMat(b.isFlame ? '#f97316' : (b.isRail ? '#38bdf8' : (b.isExplosive ? '#d97706' : '#facc15')), { basic: true });
@@ -14715,6 +15428,7 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       const wob = z.wobble || 0;
       const crouch = (z.type === 'hunter' && z.state === 'crouch') ? -5 : 0;
       const bob = Math.abs(Math.sin(wob)) * 2.0 + crouch;
+      const crawl = ((z.lost || 0) & 12) === 12;
       const sw = Math.sin(wob) * 4.5 * sc;
 
       // Sombra en el suelo
@@ -14767,14 +15481,17 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       // Piernas y botas animadas (igual que los jugadores)
       c.save(); c.translate(cx, cy + 2 * sc); c.rotate(fa);
       c.fillStyle = pantsC; c.strokeStyle = outline; c.lineWidth = 1.2;
-      c.beginPath(); c.ellipse(sw, -4.5 * sc, 4.5 * sc, 3.2 * sc, 0, 0, TAU); c.fill(); c.stroke();
-      c.beginPath(); c.ellipse(-sw, 4.5 * sc, 4.5 * sc, 3.2 * sc, 0, 0, TAU); c.fill(); c.stroke();
+      const lostZ = z.lost || 0;
+      if (lostZ & 4) { c.fillStyle = '#7f1d1d'; c.beginPath(); c.arc(sw, -4.5 * sc, 2.4 * sc, 0, TAU); c.fill(); }
+      else { c.beginPath(); c.ellipse(sw, -4.5 * sc, 4.5 * sc, 3.2 * sc, 0, 0, TAU); c.fill(); c.stroke(); }
+      if (lostZ & 8) { c.fillStyle = '#7f1d1d'; c.beginPath(); c.arc(-sw, 4.5 * sc, 2.4 * sc, 0, TAU); c.fill(); }
+      else { c.beginPath(); c.ellipse(-sw, 4.5 * sc, 4.5 * sc, 3.2 * sc, 0, 0, TAU); c.fill(); c.stroke(); }
       c.restore();
 
       // Torso humanoide + hombros orientados + brazos zombi extendidos hacia el frente
-      const torsoY = cy - 13 * sc - bob;
+      const torsoY = cy - (crawl ? 6 : 13) * sc - bob;
       c.save(); c.translate(cx, torsoY); c.rotate(fa);
-      const reach = (z.type === 'hunter' && z.state === 'pounce') ? 16 * sc : 13.5 * sc;
+      const reach = (z.type === 'hunter' && z.state === 'pounce') ? 16 * sc : (crawl ? 18 * sc : 13.5 * sc);
       const armSw = Math.sin(wob) * 2.5 * sc;
       const shW = (z.type === 'bloater' ? 14.5 : z.type === 'charger' ? 14.2 : 12.2) * sc;
       const torD = (z.type === 'bloater' ? 11.5 : 8.6) * sc;
@@ -14782,6 +15499,9 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       // Brazos articulados extendidos (Charger tiene brazo derecho gigante)
       c.lineCap = 'round';
       for (const sd of [-1, 1]) {
+        if (z.lost && (z.lost & (sd === 1 ? LIMB_BITS.armR : LIMB_BITS.armL))) {
+          c.fillStyle = '#7f1d1d'; c.beginPath(); c.arc(0, sd * (shW - 1.5 * sc), 2.6 * sc, 0, TAU); c.fill(); continue;
+        }
         const isBigArm = (z.type === 'charger' && sd === 1);
         const aW = (isBigArm ? 9.5 : 4.8) * sc;
         const aLen = isBigArm ? reach * 1.25 : reach;
@@ -14853,35 +15573,37 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         }
       }
 
-      // Cabeza humanoide orientada con volumen y sombreado
-      const headR = 8.4 * sc;
-      if (!flash) {
-        const hG = c.createRadialGradient(-1.2 * sc, -2.2 * sc, 1, 1.2 * sc, 0, headR);
-        hG.addColorStop(0, shade(z.skin, 28)); hG.addColorStop(0.65, z.skin); hG.addColorStop(1, shade(z.skin, -36));
-        c.fillStyle = hG;
-      } else c.fillStyle = '#ffffff';
-      c.strokeStyle = outline; c.lineWidth = 1.5;
-      c.beginPath(); c.arc(1.2 * sc, 0, headR, 0, TAU); c.fill(); c.stroke();
+      if (!z.headGone) {
+        // Cabeza humanoide orientada con volumen y sombreado
+        const headR = 8.4 * sc;
+        if (!flash) {
+          const hG = c.createRadialGradient(-1.2 * sc, -2.2 * sc, 1, 1.2 * sc, 0, headR);
+          hG.addColorStop(0, shade(z.skin, 28)); hG.addColorStop(0.65, z.skin); hG.addColorStop(1, shade(z.skin, -36));
+          c.fillStyle = hG;
+        } else c.fillStyle = '#ffffff';
+        c.strokeStyle = outline; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(1.2 * sc, 0, headR, 0, TAU); c.fill(); c.stroke();
 
-      // Capucha/Casco/Cabello según tipo
-      if (z.type === 'hunter') {
-        c.fillStyle = flash ? '#fff' : '#1e1b4b';
-        c.beginPath(); c.arc(0.2 * sc, 0, headR + 1.3 * sc, Math.PI * 0.42, Math.PI * 1.58); c.closePath(); c.fill(); c.stroke();
-      } else if (z.type === 'armored') {
-        c.fillStyle = flash ? '#fff' : '#475569';
-        c.beginPath(); c.arc(0.8 * sc, 0, headR + 1.2 * sc, 0, TAU); c.fill(); c.stroke();
-        c.fillStyle = '#0f172a'; c.fillRect(4.5 * sc, -5.5 * sc, 4.2 * sc, 11 * sc);
-      } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
-        c.fillStyle = flash ? '#fff' : '#1c1917';
-        c.beginPath(); c.arc(0.4 * sc, 0, headR * 0.96, Math.PI * 0.55, Math.PI * 1.45); c.fill();
-      }
+        // Capucha/Casco/Cabello según tipo
+        if (z.type === 'hunter') {
+          c.fillStyle = flash ? '#fff' : '#1e1b4b';
+          c.beginPath(); c.arc(0.2 * sc, 0, headR + 1.3 * sc, Math.PI * 0.42, Math.PI * 1.58); c.closePath(); c.fill(); c.stroke();
+        } else if (z.type === 'armored') {
+          c.fillStyle = flash ? '#fff' : '#475569';
+          c.beginPath(); c.arc(0.8 * sc, 0, headR + 1.2 * sc, 0, TAU); c.fill(); c.stroke();
+          c.fillStyle = '#0f172a'; c.fillRect(4.5 * sc, -5.5 * sc, 4.2 * sc, 11 * sc);
+        } else if (z.type === 'walker' || z.type === 'runner' || z.type === 'regen') {
+          c.fillStyle = flash ? '#fff' : '#1c1917';
+          c.beginPath(); c.arc(0.4 * sc, 0, headR * 0.96, Math.PI * 0.55, Math.PI * 1.45); c.fill();
+        }
 
-      // Ojos infectados mirando al frente
-      const eyeC = z.type === 'hunter' ? '#ef4444' : (z.type === 'toxic' || z.type === 'spitter') ? '#bef264' : z.type === 'freezer' ? '#e0f2fe' : z.type === 'pyro' ? '#fef08a' : z.type === 'necromancer' ? '#e879f9' : z.type === 'stalker' ? '#38bdf8' : z.type === 'charger' ? '#fbbf24' : z.type === 'shrieker' ? '#f5d0fe' : z.type === 'regen' ? '#a3e635' : '#111827';
-      c.fillStyle = eyeC;
-      c.beginPath(); c.arc(5.4 * sc, -2.7 * sc, 1.5 * sc, 0, TAU); c.arc(5.4 * sc, 2.7 * sc, 1.5 * sc, 0, TAU); c.fill();
-      if ((z.type === 'shrieker' || z.type === 'spitter') && !flash) {
-        c.fillStyle = z.type === 'spitter' ? '#4d7c0f' : '#4a044e'; c.beginPath(); c.ellipse(7.5 * sc, 0, 2.2 * sc, 3.0 * sc, 0, 0, TAU); c.fill();
+        // Ojos infectados mirando al frente
+        const eyeC = z.type === 'hunter' ? '#ef4444' : (z.type === 'toxic' || z.type === 'spitter') ? '#bef264' : z.type === 'freezer' ? '#e0f2fe' : z.type === 'pyro' ? '#fef08a' : z.type === 'necromancer' ? '#e879f9' : z.type === 'stalker' ? '#38bdf8' : z.type === 'charger' ? '#fbbf24' : z.type === 'shrieker' ? '#f5d0fe' : z.type === 'regen' ? '#a3e635' : '#111827';
+        c.fillStyle = eyeC;
+        c.beginPath(); c.arc(5.4 * sc, -2.7 * sc, 1.5 * sc, 0, TAU); c.arc(5.4 * sc, 2.7 * sc, 1.5 * sc, 0, TAU); c.fill();
+        if ((z.type === 'shrieker' || z.type === 'spitter') && !flash) {
+          c.fillStyle = z.type === 'spitter' ? '#4d7c0f' : '#4a044e'; c.beginPath(); c.ellipse(7.5 * sc, 0, 2.2 * sc, 3.0 * sc, 0, 0, TAU); c.fill();
+        }
       }
       c.restore();
       c.globalAlpha = 1;
@@ -15444,6 +16166,10 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
         if (e.code === 'F1') { e.preventDefault(); castKickVote('yes'); return; }
         if (e.code === 'F2') { e.preventDefault(); castKickVote('no'); return; }
       }
+      // Si el mouse no está capturado, cualquier tecla del juego intenta volver a capturarlo (PC, 1ª persona)
+      if (isFpsMode() && !isTouchDevice && gameState === 'playing' && !overlayOpen() && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try { const pl = canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(() => {}); } catch (err) {}
+      }
       keys[e.code] = true;
       if (gameState === 'playing' && overlayOpen()) {
         if (e.code === 'KeyB') { invUI.open ? closeInventory() : openInventory(); }
@@ -15485,7 +16211,8 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
     });
 
     canvas.addEventListener('mousemove', (e) => {
-      if (isFpsMode() && gameState === 'playing' && !overlayOpen() && document.pointerLockElement === canvas) {
+      mouse.x = e.clientX; mouse.y = e.clientY; mouse.hasPos = true;
+      if (isFpsMode() && gameState === 'playing' && !overlayOpen() && !isTouchDevice) {
         if (player && !player.dead && !player.pinnedBy) {
           const adsSens = 1 - (fpsState.adsBlend || 0) * 0.34;
           applyFpsLookDelta((e.movementX || 0) * 0.0024 * adsSens, -(e.movementY || 0) * 1.05 * adsSens);
@@ -15494,11 +16221,13 @@ const REF_BODY_PARTS = {"torso":{"p":[-2.23,-0.18,0.9,-3.55,0.24,-2.95,-1.55,0.0
       }
       mouse.x = e.clientX; mouse.y = e.clientY;
     });
+    canvas.addEventListener('mouseleave', () => { mouse.hasPos = false; });
     canvas.addEventListener('touchmove', e => e.preventDefault(), { passive:false });
     canvas.addEventListener('mousedown', (e) => {
       if (gameState !== 'playing') return;
       if (isFpsMode() && !isTouchDevice && !overlayOpen() && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock(); } catch (err) {}
+        const lockFail = () => { fpsState.noPointerLock = true; if (!fpsState.lockHint) { fpsState.lockHint = 1; pushFeed('🖱 El navegador no deja bloquear el mouse en esta ventana: abre el juego directo (no dentro de otra página) o usa pantalla completa'); } };
+        try { const pl = canvas.requestPointerLock(); if (pl && pl.catch) pl.catch(lockFail); } catch (err) { lockFail(); }
       }
       if (e.button === 0 && !isTouchDevice) {
         if (buildUI.ghostKind) { confirmBarricadePlacement(); return; }
