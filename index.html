@@ -23,6 +23,7 @@
     #gameCanvas { position: fixed; inset: 0; z-index: 1; display: block; width: 100vw; height: 100vh; cursor: crosshair; background: #0d1117; }
     body.in-game.fps-mode.fps-3d-ready #fps3dCanvas { display: block; }
     body.in-game.fps-mode.fps-3d-ready #gameCanvas { background: transparent; }
+    body.touch-device #shopPromptBanner, body.touch-device #swapPromptText, body.touch-device #flashHint, body.touch-device .consumable-pill span.key { display: none !important; }
 
     /* Visual Overlays */
     #infectionVignette {
@@ -1645,6 +1646,9 @@
       const lim = Math.round(Math.max(190, canvas.height * 0.37));
       return Math.max(-lim, Math.min(lim, p));
     }
+    function getFpsPitchRad() {
+      return Math.max(-1.24, Math.min(1.24, (fpsState.pitch / Math.max(240, canvas.height * 0.5)) * 0.92));
+    }
     function applyFpsLookDelta(dAng, dPitch) {
       if (!player || player.dead || player.pinnedBy) return;
       fpsState.pendingAng += dAng;
@@ -1849,6 +1853,33 @@
         hat: 'none', hatColor: '#dc2626', pants: '#1e293b',
         hair: 'short', hairColor: '#3f2a14', gear: 'none', pattern: 'none'
       };
+    }
+    const BOT_SKIN_PRESETS = [
+      { ic: '👕', name: 'Civil',        look: { outfit:'jacket', body:'#2563eb', accent:'#93c5fd', pants:'#1e3a8a', head:'#fcd9b6', hair:'short', hairColor:'#3f2a14', gear:'none', hat:'cap', hatColor:'#f8fafc', pattern:'none' } },
+      { ic: '🪖', name: 'Militar',      look: { outfit:'tactical', body:'#4d5d2e', accent:'#84cc16', pants:'#3f4a2a', head:'#e0ac7e', hair:'none', hairColor:'#111827', gear:'backpack', hat:'helmet', hatColor:'#4d5d2e', pattern:'camo' } },
+      { ic: '🛡️', name: 'SWAT Élite',   look: { outfit:'armor', body:'#111827', accent:'#38bdf8', pants:'#111827', head:'#fcd9b6', hair:'none', hairColor:'#111827', gear:'vest', hat:'nvg', hatColor:'#0f172a', pattern:'urban' } },
+      { ic: '☣️', name: 'Hazmat Bio',   look: { outfit:'hazmat', body:'#ca8a04', accent:'#facc15', pants:'#78350f', head:'#e2e8f0', hair:'none', hairColor:'#111827', gear:'backpack', hat:'gasmask', hatColor:'#111827', pattern:'hazard' } },
+      { ic: '🩹', name: 'Médico',       look: { outfit:'medic', body:'#f1f5f9', accent:'#ef4444', pants:'#1e293b', head:'#fcd9b6', hair:'short', hairColor:'#3f2a14', gear:'medpack', hat:'helmet', hatColor:'#f8fafc', pattern:'medic' } },
+      { ic: '🐻', name: 'Spetsnaz',     look: { outfit:'coat', body:'#475569', accent:'#ef4444', pants:'#1e293b', head:'#fcd9b6', hair:'none', hairColor:'#3f2a14', gear:'bandolier', hat:'ushanka', hatColor:'#4b5563', pattern:'urban' } },
+      { ic: '🥷', name: 'Ninja',        look: { outfit:'tactical', body:'#111827', accent:'#dc2626', pants:'#111827', head:'#fcd9b6', hair:'none', hairColor:'#111827', gear:'scarf', hat:'ninja', hatColor:'#111827', pattern:'none' } },
+      { ic: '🤖', name: 'Ciborg X-09',  look: { outfit:'cyber', body:'#1e293b', accent:'#22d3ee', pants:'#0f172a', head:'#94a3b8', hair:'none', hairColor:'#38bdf8', gear:'jetpack', hat:'welder', hatColor:'#334155', pattern:'none' } },
+      { ic: '🤠', name: 'Cazador',      look: { outfit:'coat', body:'#78350f', accent:'#fbbf24', pants:'#1e3a8a', head:'#e0ac7e', hair:'short', hairColor:'#3f2a14', gear:'bandolier', hat:'cowboy', hatColor:'#78350f', pattern:'none' } },
+      { ic: '🌿', name: 'Francotirador',look: { outfit:'ghillie', body:'#16a34a', accent:'#4ade80', pants:'#14532d', head:'#c68642', hair:'none', hairColor:'#111827', gear:'backpack', hat:'hood', hatColor:'#16a34a', pattern:'camo' } },
+      { ic: '🚒', name: 'Bombero',      look: { outfit:'jacket', body:'#dc2626', accent:'#fbbf24', pants:'#1e293b', head:'#e0ac7e', hair:'short', hairColor:'#111827', gear:'respirator', hat:'helmet', hatColor:'#dc2626', pattern:'hazard' } },
+      { ic: '🧪', name: 'Científico',   look: { outfit:'coat', body:'#f1f5f9', accent:'#38bdf8', pants:'#334155', head:'#fcd9b6', hair:'parted', hairColor:'#e5e7eb', gear:'glasses', hat:'none', hatColor:'#dc2626', pattern:'none' } },
+      { ic: '☠️', name: 'Mercenario',   look: { outfit:'armor', body:'#111827', accent:'#ef4444', pants:'#111827', head:'#e2e8f0', hair:'mohawk', hairColor:'#dc2626', gear:'shoulders', hat:'bandana', hatColor:'#dc2626', pattern:'bones' } },
+      { ic: '🎖️', name: 'Comandante',   look: { outfit:'tactical', body:'#14532d', accent:'#fbbf24', pants:'#1e293b', head:'#c68642', hair:'none', hairColor:'#111827', gear:'beard', hat:'beret', hatColor:'#dc2626', pattern:'desert' } },
+      { ic: '👑', name: 'Rey Zona',     look: { outfit:'armor', body:'#9333ea', accent:'#fbbf24', pants:'#581c87', head:'#fcd9b6', hair:'long', hairColor:'#facc15', gear:'cape', hat:'crown', hatColor:'#dc2626', pattern:'none' } },
+      { ic: '🔥', name: 'Pirómano',     look: { outfit:'hoodie', body:'#7f1d1d', accent:'#f97316', pants:'#111827', head:'#8d5524', hair:'spiky', hairColor:'#f97316', gear:'respirator', hat:'beanie', hatColor:'#ea580c', pattern:'flames' } }
+    ];
+    function pickRandomBotLook(usedIdxSet = null) {
+      let avail = BOT_SKIN_PRESETS.map((_, i) => i);
+      if (usedIdxSet && usedIdxSet.size < BOT_SKIN_PRESETS.length) {
+        avail = avail.filter(i => !usedIdxSet.has(i));
+      }
+      const idx = avail[Math.floor(Math.random() * avail.length)];
+      if (usedIdxSet) usedIdxSet.add(idx);
+      return Object.assign(defaultLook(), BOT_SKIN_PRESETS[idx].look);
     }
     function defaultStats() {
       return {
@@ -2181,7 +2212,7 @@
       return {
         type: 'world_sync',
         bots: bots.map(b => ({
-          id: b.id, name: b.name, color: b.color,
+          id: b.id, name: b.name, color: b.color, look: b.look || null,
           x: r1(b.x), y: r1(b.y), vx: r1(b.vx || 0), vy: r1(b.vy || 0),
           hp: r1(b.hp), maxHp: b.maxHp, downed: b.downed, dead: !!b.dead, bleedTimer: r1(b.bleedTimer),
           angle: r2(b.angle || 0), muzzle: b.muzzle > 0 ? 0.05 : 0,
@@ -2373,6 +2404,7 @@
         id: 'bot_' + uid().slice(0, 6),
         name: pick.name,
         color: pick.color,
+        look: (rs && rs.look) ? Object.assign(defaultLook(), rs.look) : pickRandomBotLook(),
         x: bx, y: by, vx: 0, vy: 0,
         radius: 16, hp, maxHp,
         infection: rs && typeof rs.infection === 'number' ? rs.infection : 0,
@@ -2541,7 +2573,7 @@
         }
         case 'fire': {
           const def = WEAPONS[msg.weaponId];
-          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false, msg.senderId); }
+          if (def) { sfx.playFire(def.id, 0.35); spawnProjectiles(msg.x, msg.y, msg.angle, def, false, msg.senderId, msg.pitch || 0, msg.z || 28); }
           break;
         }
         case 'p_melee': {
@@ -2655,6 +2687,7 @@
             } else {
               bObj.hp = nb.hp; bObj.maxHp = nb.maxHp; bObj.downed = nb.downed; bObj.dead = !!nb.dead; bObj.bleedTimer = nb.bleedTimer;
               if (nb.muzzle > bObj.muzzle) bObj.muzzle = nb.muzzle;
+              if (nb.look) bObj.look = nb.look;
               bObj.slots = nb.slots; bObj.activeSlot = nb.activeSlot; bObj.infection = nb.infection; bObj.channel = nb.channel;
             }
             pushSnapshot(bObj, nb.x, nb.y, nb.vx || 0, nb.vy || 0, nb.angle || 0, msg.ts);
@@ -2755,7 +2788,7 @@
     }
     let lastFlashHintState = '';
     function updateFlashHint() {
-      const st = darkMode() ? (flashlightOn ? 'on' : 'off') : 'hide';
+      const st = (!isTouchDevice && darkMode()) ? (flashlightOn ? 'on' : 'off') : 'hide';
       if (st === lastFlashHintState) return;
       lastFlashHintState = st;
       const h = document.getElementById('flashHint');
@@ -4907,11 +4940,12 @@
           { name:'VIPER', color:'#f59e0b' },
           { name:'TITAN', color:'#a855f7' }
         ];
+        const usedBotSkins = new Set();
         for (let i = 0; i < botCount; i++) {
           const d = defs[i];
           const a = (i / 3) * Math.PI * 2;
           bots.push({
-            id: 'bot_' + i, name: d.name, color: d.color,
+            id: 'bot_' + i, name: d.name, color: d.color, look: pickRandomBotLook(usedBotSkins),
             x: player.x + Math.cos(a) * 110, y: player.y + Math.sin(a) * 110,
             radius: 16, hp: i === 2 ? 120 : 100, maxHp: i === 2 ? 120 : 100,
             infection: 0, infectionRate: 0, downed: false, dead: false, bleedTimer: 35, pinnedBy: null,
@@ -5207,11 +5241,14 @@
         if (tu.ammo <= 0) { player.fireCooldown = 0.25; sfx.playDryClick(); showAlert('⚠ TORRETA SIN MUNICIÓN (SE RECARGA CADA RONDA)', 1.6); return; }
         tu.ammo--; tu.muzzle = 0.07; player.fireCooldown = 0.085; player.muzzleFlash = 0.06;
         camera.shake = Math.min(12, camera.shake + 2.6);
+        const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
+        const eyeZNow = player.downed ? 18 : 38;
         if (isFpsMode()) fpsState.recoil = Math.min(18, fpsState.recoil + 7);
         sfx.playFire('turret', 1);
-        const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.065, pierce:2, kb:125, len:30 };
-        spawnProjectiles(tu.x, tu.y, player.angle, tDef, true, userProfile.id);
-        if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: tu.x, y: tu.y, angle: player.angle, weaponId: 'm60' });
+        const tDef = { id:'turret', dmg:56, bSpeed:1340, spread:0.045, pierce:2, kb:125, len:30 };
+        const sx0 = isFpsMode() ? player.x : tu.x, sy0 = isFpsMode() ? player.y : tu.y;
+        spawnProjectiles(sx0, sy0, player.angle, tDef, true, userProfile.id, pPitch, eyeZNow - 2);
+        if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: sx0, y: sy0, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, weaponId: 'm60' });
         return;
       }
       if (player.channel) player.channel = null; // Shooting cancels channeling
@@ -5263,13 +5300,21 @@
       sfx.playFire(def.id, 1);
       // Semiautomáticas disparan seguido a su cadencia mientras se mantiene pulsado el botón de disparo
       player.semiLocked = false;
-      spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id);
-      if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, weaponId: def.id });
+      const pPitch = isFpsMode() ? getFpsPitchRad() : 0;
+      const eyeZNow = player.downed ? 18 : 38;
+      spawnProjectiles(player.x, player.y, player.angle, def, true, userProfile.id, pPitch, eyeZNow - 2);
+      if (gameMode === 'multiplayer') sendMpMessage({ type: 'fire', x: player.x, y: player.y, angle: player.angle, pitch: r2(pPitch), z: eyeZNow - 2, weaponId: def.id });
       if (w.mag === 0 && w.reserve > 0) startReload();
     }
 
-    function spawnProjectiles(ox, oy, angle, def, isPlayer, ownerId = null) {
-      const mx = ox + Math.cos(angle) * (def.len + 10), my = oy + Math.sin(angle) * (def.len + 10);
+    function spawnProjectiles(ox, oy, angle, def, isPlayer, ownerId = null, aimPitch = 0, startZ = 26) {
+      const use3D = isFpsMode();
+      const baseCosP = use3D ? Math.cos(aimPitch) : 1;
+      const baseSinP = use3D ? Math.sin(aimPitch) : 0;
+      const fwdDist = (use3D && isPlayer) ? 20 : ((def.len || 24) + 10);
+      const mx = ox + Math.cos(angle) * baseCosP * fwdDist;
+      const my = oy + Math.sin(angle) * baseCosP * fwdDist;
+      const mz = use3D ? Math.max(4, startZ + baseSinP * fwdDist) : 26;
       if (isPlayer && !def.isFlame && !def.isExplosive && shells.length < (isMobilePerf ? 16 : 45)) {
         const ea = angle + Math.PI / 2 + (Math.random() - 0.5) * 0.5;
         shells.push({ x: ox + Math.cos(angle) * 10, y: oy + Math.sin(angle) * 10, vx: Math.cos(ea) * 80, vy: Math.sin(ea) * 80, z: 14, vz: 60, life: 1.4 });
@@ -5277,6 +5322,8 @@
       const pellets = def.pellets || 1;
       for (let i = 0; i < pellets; i++) {
         const a = angle + (Math.random() - 0.5) * def.spread;
+        const p = use3D ? Math.max(-1.35, Math.min(1.35, aimPitch + (Math.random() - 0.5) * def.spread * 0.85)) : 0;
+        const cp = Math.cos(p), sp = Math.sin(p);
         let dmgVal = isPlayer ? def.dmg : def.dmg * 0.65;
         let isCrit = false;
         if (isPlayer && hasTrait('marksman')) {
@@ -5284,10 +5331,13 @@
           if (Math.random() < 0.2) { dmgVal *= 1.6; isCrit = true; }
         }
         bullets.push({
-          x: mx, y: my, vx: Math.cos(a) * def.bSpeed, vy: Math.sin(a) * def.bSpeed,
+          x: mx, y: my, z: mz,
+          vx: Math.cos(a) * cp * def.bSpeed,
+          vy: Math.sin(a) * cp * def.bSpeed,
+          vz: sp * def.bSpeed,
           dmg: dmgVal, isCrit, wepId: def.id, pierce: def.pierce || 1, kb: def.kb || 60,
           isFlame: !!def.isFlame, isExplosive: !!def.isExplosive, isRail: !!def.isRail, blastRadius: def.blastRadius || 0,
-          life: def.isFlame ? 0.42 : (def.isRail ? 0.65 : 0.95), hitIds: new Set(), fromPlayer: isPlayer, ownerId: ownerId || (isPlayer ? userProfile.id : null)
+          life: def.isFlame ? 0.42 : (def.isRail ? 0.72 : 1.05), hitIds: new Set(), fromPlayer: isPlayer, ownerId: ownerId || (isPlayer ? userProfile.id : null)
         });
       }
     }
@@ -5363,7 +5413,7 @@
         player.x = nearTurret.x; player.y = nearTurret.y + 8;
         player.reloading = false; player.channel = null;
         sfx.playPickup();
-        pushFeed('🔫 ¡Montaste la Torreta Pesada! [E] para bajar');
+        pushFeed(isTouchDevice ? '🔫 ¡Montaste la Torreta Pesada!' : '🔫 ¡Montaste la Torreta Pesada! [E] para bajar');
         return;
       }
       if (nearGenerator && generator && generator.activeTimer <= 0 && generator.cooldown <= 0 && !nearbySwapTarget) {
@@ -5485,7 +5535,7 @@
         const bioMul = (h === player && hasTrait('bioimmune')) ? 0.35 : 1;
         h.infection = Math.min(100, h.infection + 22 * bioMul);
         h.infectionRate = Math.min(3.8, Math.max(0.4, h.infectionRate + 0.7 * bioMul));
-        if (h === player) showAlert('☣ ¡CONTACTO TÓXICO! USA VACUNA [Q]', 2.5);
+        if (h === player) showAlert(isTouchDevice ? '☣ ¡CONTACTO TÓXICO! USA VACUNA' : '☣ ¡CONTACTO TÓXICO! USA VACUNA [Q]', 2.5);
       }
       if (h.hp <= 0) {
         h.downed = true; h.bleedTimer = h === player ? 30 : 35; h.channel = null;
@@ -5671,14 +5721,16 @@
       const targetZoom = isFpsMode() ? 1.0 : ZOOM_LEVELS[zoomIdx].scale;
       camZoom += (targetZoom - camZoom) * Math.min(1, dt * 11);
 
+      if (!player.dead && !player.pinnedBy && isFpsMode()) {
+        // Permite girar 360° y apuntar arriba/abajo con cualquier arma o montado en la torreta
+        const keyTurn = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
+        if (keyTurn) player.angle += keyTurn * 2.55 * dt;
+        if (fpsState.turnInput) player.angle += fpsState.turnInput * 3.05 * dt;
+        if (fpsState.pitchInput) fpsState.targetPitch = clampFpsPitch(fpsState.targetPitch + fpsState.pitchInput * 240 * dt);
+      }
       if (!player.dead && !player.pinnedBy && !player.mountedTurret) {
         const hasStick = Math.hypot(touchMoveVec.x, touchMoveVec.y) > 0.08;
         if (isFpsMode()) {
-          // Giro suave en 1ª Persona con flechas (PC)
-          const keyTurn = (keys['ArrowRight'] ? 1 : 0) - (keys['ArrowLeft'] ? 1 : 0);
-          if (keyTurn) player.angle += keyTurn * 2.55 * dt;
-          if (fpsState.turnInput) player.angle += fpsState.turnInput * 3.05 * dt;
-          if (fpsState.pitchInput) fpsState.targetPitch = clampFpsPitch(fpsState.targetPitch + fpsState.pitchInput * 240 * dt);
 
           const fwd = hasStick ? -touchMoveVec.y : ((keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0));
           const str = hasStick ? touchMoveVec.x : ((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0));
@@ -5951,7 +6003,9 @@
         }
       }
       const spBanner = document.getElementById('shopPromptBanner');
-      if (player.mountedTurret) {
+      if (isTouchDevice) {
+        spBanner.classList.remove('show');
+      } else if (player.mountedTurret) {
         spBanner.textContent = `🔫 TORRETA PESADA (${player.mountedTurret.ammo}/${player.mountedTurret.maxAmmo}) · [E] BAJAR`;
         spBanner.classList.add('show');
       } else if (nearTurret && !nearbySwapTarget) {
@@ -5985,19 +6039,37 @@
         if (pk.life <= 0) pickups.splice(i, 1);
       }
 
-      // Bullets
+      // Bullets (con física 3D completa en Primera Persona: altura z, piso, cobertura y disparos al cielo)
+      const fps3DPhys = isFpsMode();
       for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-        let hitWall = b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T;
-        if (!hitWall) for (const ob of obstacles) if (ptInRect(b.x, b.y, ob)) { hitWall = true; break; }
+        const b = bullets[i];
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        b.z = (b.z ?? 26) + (b.vz || 0) * dt;
+        b.life -= dt;
+        const hitFloor = fps3DPhys && b.z <= 1;
+        let hitWall = hitFloor || ((b.x < WALL_T || b.x > WORLD_W - WALL_T || b.y < WALL_T || b.y > WORLD_H - WALL_T) && (!fps3DPhys || b.z <= 86));
+        if (!hitWall) {
+          for (const ob of obstacles) {
+            if (ptInRect(b.x, b.y, ob)) {
+              if (fps3DPhys) {
+                const obTop = ob.type === 'bunker' ? 36 : (ob.type === 'truck' ? 60 : (ob.type === 'shop' ? 60 : (ob.type === 'pine' ? 126 : (ob.zH || 42))));
+                if (b.z > obTop) continue; // La bala pasa por encima de obstáculos bajos si apuntas arriba
+              }
+              hitWall = true; break;
+            }
+          }
+        }
         if (hitWall || b.life <= 0) {
-          if (b.isExplosive) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId);
+          if (b.isExplosive && (hitWall || b.life <= 0)) explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId);
+          else if (hitFloor && particles.length < (isMobilePerf ? 44 : 120)) {
+            particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, size: 2.5, color: '#9ca3af', life: 0.22, maxLife: 0.22 });
+          }
           bullets.splice(i, 1); continue;
         }
         let hitBarrel = false;
         for (let bi = barrels.length - 1; bi >= 0; bi--) {
           const br = barrels[bi];
-          if (Math.hypot(b.x - br.x, b.y - br.y) < br.radius + 7) {
+          if ((!fps3DPhys || (b.z >= 0 && b.z <= 36)) && Math.hypot(b.x - br.x, b.y - br.y) < br.radius + 7) {
             br.hp -= b.dmg;
             hitBarrel = true;
             if (br.hp <= 0) {
@@ -6013,6 +6085,10 @@
         const targets = boss ? [...zombies, boss] : zombies;
         for (const z of targets) {
           if (b.hitIds.has(z)) continue;
+          if (fps3DPhys) {
+            const zTop = (z === boss) ? 122 : ((z.zH || 28) * 1.88);
+            if (b.z < -4 || b.z > zTop) continue;
+          }
           if (Math.hypot(b.x - z.x, b.y - z.y) < z.radius + (b.isFlame ? 14 : 6)) {
             b.hitIds.add(z);
             if (b.isExplosive) { explodeAt(b.x, b.y, b.blastRadius, b.dmg, false, b.ownerId); bullets.splice(i, 1); break; }
@@ -6752,7 +6828,9 @@
       document.getElementById('swapSourceTag').textContent = `${nearbySwapTarget.source === 'drop' ? '📦 PAQUETE' : '🔫 EN EL PISO'} (SLOT ${def.slot})`;
       document.getElementById('swapAmmoText').textContent = def.melee ? 'MELEE' : `${w.mag} / ${w.reserve}`;
       document.getElementById('swapWeaponName').textContent = def.name;
-      document.getElementById('swapPromptText').textContent = `[E] EQUIPAR EN SLOT ${def.slot}`;
+      const swP = document.getElementById('swapPromptText');
+      swP.style.display = isTouchDevice ? 'none' : '';
+      swP.textContent = `[E] EQUIPAR EN SLOT ${def.slot}`;
 
       swCtx.clearRect(0, 0, swapWeaponCanvas.width, swapWeaponCanvas.height);
       drawWeaponModel(swCtx, w.id, 55, 28, 1.2);
@@ -6916,8 +6994,8 @@
       player.coins -= cost;
       if (kind === 'medkit') { player.medkits++; pushFeed('🩹 Compraste +1 Botiquín'); }
       else if (kind === 'antiviral') { player.antivirals++; pushFeed('💉 Compraste +1 Vacuna'); }
-      else if (kind === 'defib') { player.defibs = (player.defibs || 0) + 1; pushFeed('⚡ Compraste +1 Desfibrilador (acércate al cuerpo y mantén [E])'); }
-      else if (kind === 'barricade') { player.barricades = (player.barricades || 0) + 1; pushFeed('🪵 Compraste +1 Barricada con Púas (pulsa [C] o toca 🪵 para colocarla)'); }
+      else if (kind === 'defib') { player.defibs = (player.defibs || 0) + 1; pushFeed(isTouchDevice ? '⚡ Compraste +1 Desfibrilador' : '⚡ Compraste +1 Desfibrilador (acércate al cuerpo y mantén [E])'); }
+      else if (kind === 'barricade') { player.barricades = (player.barricades || 0) + 1; pushFeed(isTouchDevice ? '🪵 Compraste +1 Barricada con Púas (toca 🪵 para colocarla)' : '🪵 Compraste +1 Barricada con Púas (pulsa [C] para colocarla)'); }
       else if (kind === 'fullheal') { player.hp = player.maxHp; player.infection = 0; player.infectionRate = 0; pushFeed('❤️ Salud y purificación al 100%'); }
       else if (kind === 'squad_aid') {
         bots.forEach(b => { if (!b.dead) { b.downed = false; b.hp = b.maxHp; b.infection = 0; b.infectionRate = 0; } });
@@ -9853,6 +9931,9 @@
         const tBarL = fps3dCyl(0.85, 0.85, 22, '#64748b'); tBarL.rotation.x = Math.PI / 2; tBarL.position.set(-2.4, -4.5, -18); vmTurret.add(tBarL);
         const tBarR = fps3dCyl(0.85, 0.85, 22, '#64748b'); tBarR.rotation.x = Math.PI / 2; tBarR.position.set(2.4, -4.5, -18); vmTurret.add(tBarR);
         const tSh = fps3dBox(16, 6.5, 1.0, '#365314'); tSh.position.set(0, -6.5, -11); vmTurret.add(tSh);
+        const tMuzL = fps3dSph(2.2, '#fde047', { basic: true }); tMuzL.position.set(-2.4, -4.5, -30); tMuzL.visible = false; vmTurret.add(tMuzL);
+        const tMuzR = fps3dSph(2.2, '#fde047', { basic: true }); tMuzR.position.set(2.4, -4.5, -30); tMuzR.visible = false; vmTurret.add(tMuzR);
+        vmTurret.userData = { tMuzL, tMuzR };
         vmTurret.visible = false;
         vmScene.add(vmTurret);
 
@@ -10021,7 +10102,7 @@
 
       const cam = fps3d.camera;
       cam.position.set(eyeX, eyeZ + bobY + syShake * 0.2, eyeY);
-      const pitchRad = Math.max(-1.22, Math.min(1.22, (fpsState.pitch / Math.max(240, ch * 0.5)) * 0.92));
+      const pitchRad = getFpsPitchRad();
       cam.rotation.y = -Math.PI * 0.5 - eyeAng + sxShake * 0.002;
       cam.rotation.x = pitchRad;
       cam.rotation.z = Math.cos(fpsState.bob * 0.5) * 0.012 * (fpsState.bobAmp || 0);
@@ -10107,10 +10188,13 @@
         if (b === eyeEnt) continue;
         bSeen.add(b.id);
         const bw = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
+        const bLook = b.look || (b.look = pickRandomBotLook());
+        const bLookSig = JSON.stringify(bLook);
         let mesh = fps3d.maps.bots.get(b.id);
-        if (!mesh) {
-          const bLook = { outfit: 'tactical', body: '#334155', accent: b.color, pants: '#1e293b', head: '#e2e8f0', hat: 'helmet', hatColor: b.color, gear: 'vest', pattern: 'urban' };
+        if (!mesh || mesh.userData.lookSig !== bLookSig) {
+          if (mesh) dyn.remove(mesh);
           mesh = build3DAllyMesh(bLook, bw);
+          mesh.userData.lookSig = bLookSig;
           fps3d.maps.bots.set(b.id, mesh); dyn.add(mesh);
         } else if (mesh.userData.weaponId !== bw) {
           mesh.userData.wepHolder.remove(mesh.userData.wepMesh);
@@ -10285,7 +10369,7 @@
         m.visible = true;
         const r = b.isFlame ? 5.2 : (b.isExplosive ? 4.0 : 2.3);
         m.scale.set(r, r, r);
-        m.position.set(b.x, 26, b.y);
+        m.position.set(b.x, Math.max(1.5, b.z ?? 26), b.y);
         m.material = fps3dMat(b.isFlame ? '#f97316' : (b.isRail ? '#38bdf8' : (b.isExplosive ? '#d97706' : '#facc15')), { basic: true });
       }
 
@@ -10322,7 +10406,10 @@
         if (player.mountedTurret) {
           fps3d.vmRoot.visible = false;
           fps3d.vmTurretGroup.visible = true;
-          fps3d.vmTurretGroup.position.z = fpsState.recoil * 0.12;
+          fps3d.vmTurretGroup.position.z = fpsState.recoil * 0.14;
+          fps3d.vmTurretGroup.rotation.x = fpsState.recoil * 0.008;
+          const tm = fps3d.vmTurretGroup.userData;
+          if (tm) { tm.tMuzL.visible = tm.tMuzR.visible = player.muzzleFlash > 0; }
         } else {
           fps3d.vmTurretGroup.visible = false;
           fps3d.vmRoot.visible = true;
@@ -10828,7 +10915,7 @@
         } else if (sp.kind === 'bot') {
           const b = sp.ref;
           const bw = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
-          const bLook = { outfit: 'tactical', body: '#334155', accent: b.color, pants: '#1e293b', head: '#e2e8f0', hat: 'helmet', hatColor: b.color, gear: 'vest', pattern: 'urban' };
+          const bLook = b.look || (b.look = pickRandomBotLook());
           drawFpsAllyBillboard(ctx, sx, baseY, 48 * sc, bLook, {
             entX: b.x, entY: b.y, eyeX, eyeY, angle: b.angle || 0, weaponId: bw, muzzle: b.muzzle > 0,
             downed: b.downed || b.dead, hp: b.hp, maxHp: b.maxHp,
@@ -10875,7 +10962,7 @@
           // Balas simples: pelotas pequeñas y limpias sin brillo exagerado
           const b = sp.ref;
           const r = Math.max(1.8, Math.min(6.5, (b.isFlame ? 6.0 : (b.isExplosive ? 4.5 : 2.6)) * sc));
-          const by3 = baseY - 26 * sc;
+          const by3 = baseY - Math.max(2, b.z ?? 26) * sc;
           ctx.fillStyle = b.isFlame ? '#f97316' : (b.isRail ? '#38bdf8' : (b.isExplosive ? '#d97706' : '#facc15'));
           ctx.strokeStyle = '#090d12'; ctx.lineWidth = 1;
           ctx.beginPath(); ctx.arc(sx, by3, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -11739,14 +11826,15 @@
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - 12, 24 + Math.sin(performance.now() / 160) * 1.5, 0, Math.PI * 2); ctx.stroke();
       }
       const w = (b.slots && b.slots[b.activeSlot] ? b.slots[b.activeSlot].id : (b.slots && b.slots[2] ? b.slots[2].id : 'm9'));
-      drawHuman(ctx, b.x, b.y, b.angle || 0, { outfit: 'tactical', body: '#334155', accent: b.color, pants: '#1e293b', head: '#e2e8f0', hat: 'helmet', hatColor: b.color, gear: 'vest', pattern: 'urban' }, w,
+      const bLook = b.look || (b.look = pickRandomBotLook());
+      drawHuman(ctx, b.x, b.y, b.angle || 0, bLook, w,
         { phase: ph, downed: b.downed, dead: b.dead, muzzle: b.muzzle > 0, tag: b.name, tagColor: b.dead ? '#94a3b8' : b.color, hp: b.hp, maxHp: b.maxHp });
       if (b.dead) {
         ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-        ctx.fillText('☠ MUERTO · ⚡ DESFIB [E]', b.x, b.y - 38);
+        ctx.fillText(isTouchDevice ? '☠ MUERTO · ⚡ DESFIB' : '☠ MUERTO · ⚡ DESFIB [E]', b.x, b.y - 38);
       } else if (b.downed) {
         ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center';
-        ctx.fillText(`✚ MANTÉN [E] (${Math.ceil(b.bleedTimer)}s)`, b.x, b.y - 38);
+        ctx.fillText(isTouchDevice ? `✚ ABATIDO (${Math.ceil(b.bleedTimer)}s)` : `✚ MANTÉN [E] (${Math.ceil(b.bleedTimer)}s)`, b.x, b.y - 38);
       }
       if (b.channel) drawChannelBar(b.x, b.y, b.channel);
     }
@@ -11755,8 +11843,8 @@
       const ph = phaseOf('r_' + rs.id, rs.x, rs.y);
       drawHuman(ctx, rs.x, rs.y, rs.angle || 0, rs.look, rs.weaponId || 'knife',
         { phase: ph, downed: rs.downed, dead: rs.dead, muzzle: rs.muzzle, tag: rs.tag || 'ALIADO', tagColor: rs.dead ? '#94a3b8' : '#38bdf8', hp: rs.hp, maxHp: rs.maxHp });
-      if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
-      else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText('✚ MANTÉN [E]', rs.x, rs.y - 38); }
+      if (rs.dead) { ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '☠ MUERTO · ⚡ DESFIB' : '☠ MUERTO · ⚡ DESFIB [E]', rs.x, rs.y - 38); }
+      else if (rs.downed) { ctx.fillStyle = '#ef4444'; ctx.font = 'bold 11px Chakra Petch'; ctx.textAlign = 'center'; ctx.fillText(isTouchDevice ? '✚ ABATIDO' : '✚ MANTÉN [E]', rs.x, rs.y - 38); }
     }
 
     function drawPlayer() {
@@ -12660,24 +12748,7 @@
         ['stripes', 'Rayas'], ['dots', 'Puntos'], ['hazard', 'Peligro'], ['flames', 'Llamas'],
         ['medic', 'Cruz Roja'], ['bones', 'Esqueleto']
       ];
-      const PRESETS = [
-        { ic: '👕', name: 'Civil',       look: { outfit:'jacket', body:'#2563eb', accent:'#93c5fd', pants:'#1e3a8a', head:'#fcd9b6', hair:'short', hairColor:'#3f2a14', gear:'none', hat:'cap', hatColor:'#f8fafc', pattern:'none' } },
-        { ic: '🪖', name: 'Militar',     look: { outfit:'tactical', body:'#4d5d2e', accent:'#84cc16', pants:'#3f4a2a', head:'#e0ac7e', hair:'none', hairColor:'#111827', gear:'backpack', hat:'helmet', hatColor:'#4d5d2e', pattern:'camo' } },
-        { ic: '🛡️', name: 'SWAT Élite',  look: { outfit:'armor', body:'#111827', accent:'#38bdf8', pants:'#111827', head:'#fcd9b6', hair:'none', hairColor:'#111827', gear:'vest', hat:'nvg', hatColor:'#0f172a', pattern:'urban' } },
-        { ic: '☣️', name: 'Hazmat Bio',  look: { outfit:'hazmat', body:'#ca8a04', accent:'#facc15', pants:'#78350f', head:'#e2e8f0', hair:'none', hairColor:'#111827', gear:'backpack', hat:'gasmask', hatColor:'#111827', pattern:'hazard' } },
-        { ic: '🩹', name: 'Médico',      look: { outfit:'medic', body:'#f1f5f9', accent:'#ef4444', pants:'#1e293b', head:'#fcd9b6', hair:'short', hairColor:'#3f2a14', gear:'medpack', hat:'helmet', hatColor:'#f8fafc', pattern:'medic' } },
-        { ic: '🐻', name: 'Spetsnaz',    look: { outfit:'coat', body:'#475569', accent:'#ef4444', pants:'#1e293b', head:'#fcd9b6', hair:'none', hairColor:'#3f2a14', gear:'bandolier', hat:'ushanka', hatColor:'#4b5563', pattern:'urban' } },
-        { ic: '🥷', name: 'Ninja',       look: { outfit:'tactical', body:'#111827', accent:'#dc2626', pants:'#111827', head:'#fcd9b6', hair:'none', hairColor:'#111827', gear:'scarf', hat:'ninja', hatColor:'#111827', pattern:'none' } },
-        { ic: '🤖', name: 'Ciborg X-09', look: { outfit:'cyber', body:'#1e293b', accent:'#22d3ee', pants:'#0f172a', head:'#94a3b8', hair:'none', hairColor:'#38bdf8', gear:'jetpack', hat:'welder', hatColor:'#334155', pattern:'none' } },
-        { ic: '🤠', name: 'Cazador',     look: { outfit:'coat', body:'#78350f', accent:'#fbbf24', pants:'#1e3a8a', head:'#e0ac7e', hair:'short', hairColor:'#3f2a14', gear:'bandolier', hat:'cowboy', hatColor:'#78350f', pattern:'none' } },
-        { ic: '🌿', name: 'Francotirador',look:{ outfit:'ghillie', body:'#16a34a', accent:'#4ade80', pants:'#14532d', head:'#c68642', hair:'none', hairColor:'#111827', gear:'backpack', hat:'hood', hatColor:'#16a34a', pattern:'camo' } },
-        { ic: '🚒', name: 'Bombero',     look: { outfit:'jacket', body:'#dc2626', accent:'#fbbf24', pants:'#1e293b', head:'#e0ac7e', hair:'short', hairColor:'#111827', gear:'respirator', hat:'helmet', hatColor:'#dc2626', pattern:'hazard' } },
-        { ic: '🧪', name: 'Científico',  look: { outfit:'coat', body:'#f1f5f9', accent:'#38bdf8', pants:'#334155', head:'#fcd9b6', hair:'parted', hairColor:'#e5e7eb', gear:'glasses', hat:'none', hatColor:'#dc2626', pattern:'none' } },
-        { ic: '☠️', name: 'Mercenario',  look: { outfit:'armor', body:'#111827', accent:'#ef4444', pants:'#111827', head:'#e2e8f0', hair:'mohawk', hairColor:'#dc2626', gear:'shoulders', hat:'bandana', hatColor:'#dc2626', pattern:'bones' } },
-        { ic: '🎖️', name: 'Comandante',  look: { outfit:'tactical', body:'#14532d', accent:'#fbbf24', pants:'#1e293b', head:'#c68642', hair:'none', hairColor:'#111827', gear:'beard', hat:'beret', hatColor:'#dc2626', pattern:'desert' } },
-        { ic: '👑', name: 'Rey Zona',    look: { outfit:'armor', body:'#9333ea', accent:'#fbbf24', pants:'#581c87', head:'#fcd9b6', hair:'long', hairColor:'#facc15', gear:'cape', hat:'crown', hatColor:'#dc2626', pattern:'none' } },
-        { ic: '🔥', name: 'Pirómano',    look: { outfit:'hoodie', body:'#7f1d1d', accent:'#f97316', pants:'#111827', head:'#8d5524', hair:'spiky', hairColor:'#f97316', gear:'respirator', hat:'beanie', hatColor:'#ea580c', pattern:'flames' } }
-      ];
+      const PRESETS = BOT_SKIN_PRESETS;
       const PREVIEW_WEPS = ['ak47', 'm60', 'railgun', 'katana', 'barrett', 'm9'];
 
       let draft = null, prevT = 0, prevAnim = null, custTab = 'skins', prevWep = 'ak47';
