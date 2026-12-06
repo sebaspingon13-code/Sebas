@@ -1429,7 +1429,7 @@ export const WEAPON_DB = {
     "magFbx": null,
     "topFbx": null,
     "barrelFbx": "Minigun_Front",
-    "targetLen": 0.78,
+    "targetLen": 0.94,
     "lStyle": "minigunTop",
     "reloadStyle": "minigun_drum",
     "mode": "auto",
@@ -1923,11 +1923,9 @@ export function getWeapon3PStance(spec) {
   }
   if (spec.id === 'minigun') {
     return {
-      // La M134 queda pegada al arnés y deja libres las manos; antes quedaba
-      // demasiado adelantada y parecía desproporcionada respecto al operador.
-      idle: { pos: [-0.12, 1.12, 0.16], rot: [0.16, +0.54, -0.03] },
-      aim:  { pos: [-0.155, 1.22, 0.24], rot: [0.02, +0.04,  0.00] },
-      pivot: [-0.155, 1.23, 0.06],
+      idle: { pos: [-0.18, 1.03, 0.14], rot: [0.10, +0.42, -0.04] },
+      aim:  { pos: [-0.20, 1.04, 0.14], rot: [0.02, +0.06,  0.00] },
+      pivot: [-0.20, 1.06, 0.04],
       idleBladeY: -0.14, aimBladeY: -0.36, aimLeanX: 0.08,
       neckAim: [0.06, 0.18, 0.05], headAim: [0.02, 0.14, 0.02]
     };
