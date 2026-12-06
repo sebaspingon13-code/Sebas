@@ -118,6 +118,7 @@ localStorage.setItem('nxs3d_peer_id', savedPeerId);
 
 export const profile = {
   userId: null,
+  perfilRowId: null,
   email: null,
   avatarUrl: localStorage.getItem('nxs3d_avatar') || '',
   isGoogle: false,
@@ -134,6 +135,9 @@ export const profile = {
   logros: readJsonLS('nxs3d_logros', []),
   legacyLogroMeta: readJsonLS('nxs3d_logros_meta', {}),
   friends: readJsonLS('nxs3d_friends', []),
+  incomingRequests: [],
+  outgoingRequests: [],
+  rlsWarning: '',
   bajas_totales: parseInt(localStorage.getItem('nxs3d_kills') || '0', 10) || 0,
   jefes_derrotados: parseInt(localStorage.getItem('nxs3d_bosses') || '0', 10) || 0,
   ronda_maxima: parseInt(localStorage.getItem('nxs3d_maxwave') || '0', 10) || 0,
@@ -148,7 +152,15 @@ export const profile = {
 }
 
 export function getMyAccountId() {
-  return profile.userId || savedPeerId;
+  return profile.perfilRowId || profile.userId || savedPeerId;
+}
+
+function getAllMyCloudUuids() {
+  const set = new Set();
+  if (profile.userId) set.add(profile.userId);
+  if (profile.perfilRowId) set.add(profile.perfilRowId);
+  if (cachedJugadorRowId) set.add(cachedJugadorRowId);
+  return Array.from(set);
 }
 
 function sanitizeProfile() {
@@ -165,6 +177,8 @@ function sanitizeProfile() {
 
   if (!Array.isArray(profile.logros)) profile.logros = [];
   if (!Array.isArray(profile.friends)) profile.friends = [];
+  if (!Array.isArray(profile.incomingRequests)) profile.incomingRequests = [];
+  if (!Array.isArray(profile.outgoingRequests)) profile.outgoingRequests = [];
   if (!SWAT_SKINS[profile.skin] || !profile.ownedSkins.includes(profile.skin)) profile.skin = 'sas_black';
   if (!HEADGEAR_MODES[profile.headgear] || !profile.ownedHeadgear.includes(profile.headgear)) profile.headgear = 'none';
   if (!WEAPON_DB[profile.primary] || !profile.ownedWeapons.includes(profile.primary)) profile.primary = 'ak47';
@@ -235,9 +249,12 @@ export async function initSupabaseSession(onProfileUpdated) {
         await loadCloudProfile(session.user);
       } else {
         profile.userId = null;
+        profile.perfilRowId = null;
         profile.email = null;
         profile.avatarUrl = '';
         profile.isGoogle = false;
+        profile.incomingRequests = [];
+        profile.outgoingRequests = [];
         cachedJugadorRowId = null;
         saveProfileLocal();
       }
@@ -257,56 +274,225 @@ function extractGoogleAvatar(user) {
   return m.avatar_url || m.picture || id0.avatar_url || id0.picture || '';
 }
 
-async function loadRealFriendsFromTable(myUuid) {
-  if (!supabase || !myUuid) return;
+function buildPlayerCardFromRows(fid, pRow, jRow) {
+  const apP = (pRow?.apariencia && typeof pRow.apariencia === 'object') ? pRow.apariencia : {};
+  const apJ = (jRow?.apariencia && typeof jRow.apariencia === 'object') ? jRow.apariencia : {};
+  const ap = { ...apJ, ...apP };
+  const est = (pRow?.estadisticas && typeof pRow.estadisticas === 'object') ? pRow.estadisticas : {};
+  const displayTag = (pRow?.apodo_elegido && pRow?.apodo)
+    ? pRow.apodo
+    : (pRow?.apodo || pRow?.tag || jRow?.tag || 'OPERADOR');
+  const numId = pRow?.numero != null
+    ? String(pRow.numero).replace(/\D+/g, '')
+    : cleanNumericCode(ap.numero ?? ap.playerCode, fid);
+
+  return {
+    id: pRow?.id || jRow?.auth_id || jRow?.id || fid,
+    email: pRow?.email || jRow?.email || '',
+    playerCode: numId,
+    tag: String(displayTag).slice(0, 18),
+    avatarUrl: pRow?.foto_url || jRow?.avatar_url || ap.avatarUrl || '',
+    skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'sas_black',
+    headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'none',
+    wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'ak47',
+    secondary: ap.secondary && WEAPON_DB[ap.secondary] ? ap.secondary : 'glock18',
+    bajas_totales: Math.max(Number(est.bajas_totales ?? est.bajas ?? est.kills ?? 0) || 0, Number(jRow?.bajas_totales) || 0),
+    jefes_derrotados: Math.max(Number(est.jefes_derrotados ?? est.jefes ?? est.bosses ?? 0) || 0, Number(jRow?.jefes_derrotados) || 0),
+    ronda_maxima: Math.max(Number(est.ronda_maxima ?? est.ronda ?? est.maxWave ?? 0) || 0, Number(jRow?.ronda_maxima) || 0),
+    partidas_jugadas: Math.max(Number(est.partidas_jugadas ?? est.partidas ?? est.matches ?? 0) || 0, Number(jRow?.partidas_jugadas) || 0),
+    logros: Array.from(new Set([
+      ...extractLegacyLogros(pRow?.logros),
+      ...extractLegacyLogros(ap.logros || ap.achievements)
+    ]))
+  };
+}
+
+async function hydratePlayerCardsByIds(uuids) {
+  const uniqueIds = Array.from(new Set((uuids || []).filter(Boolean)));
+  const cardMap = new Map();
+  if (!supabase || uniqueIds.length === 0) return cardMap;
+
+  const [pRes, jByIdRes, jByAuthRes] = await Promise.all([
+    supabase.from('perfiles').select('id, tag, apodo, apodo_elegido, email, numero, foto_url, apariencia, logros, estadisticas').in('id', uniqueIds),
+    supabase.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').in('id', uniqueIds),
+    supabase.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').in('auth_id', uniqueIds)
+  ]);
+
+  const pMap = new Map();
+  for (const p of (pRes.data || [])) pMap.set(p.id, p);
+  const jMap = new Map();
+  for (const j of [...(jByIdRes.data || []), ...(jByAuthRes.data || [])]) {
+    if (j.id) jMap.set(j.id, j);
+    if (j.auth_id) jMap.set(j.auth_id, j);
+  }
+
+  for (const uid of uniqueIds) {
+    cardMap.set(uid, buildPlayerCardFromRows(uid, pMap.get(uid) || null, jMap.get(uid) || null));
+  }
+  return cardMap;
+}
+
+export async function refreshFriendsFromCloud() {
+  const sb = await ensureSupabaseClient();
+  const myIds = getAllMyCloudUuids();
+  if (!sb || myIds.length === 0) return;
+
   try {
-    const { data: rels, error } = await supabase
-      .from('amigos')
-      .select('de, para, estado')
-      .or(`de.eq.${myUuid},para.eq.${myUuid}`)
-      .eq('estado', 'aceptado');
-    if (error || !Array.isArray(rels)) return;
-
-    const friendUuids = Array.from(new Set(
-      rels.map((r) => (r.de === myUuid ? r.para : r.de)).filter((id) => id && id !== myUuid)
-    ));
-    if (friendUuids.length === 0) {
-      profile.friends = [];
-      return;
-    }
-
-    const [pRes, jRes] = await Promise.all([
-      supabase.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').in('id', friendUuids),
-      supabase.from('jugadores').select('id, auth_id, tag, avatar_url, apariencia').or(`id.in.(${friendUuids.join(',')}),auth_id.in.(${friendUuids.join(',')})`)
+    const [rDe, rPara] = await Promise.all([
+      sb.from('amigos').select('de, para, estado, creado_en').in('de', myIds),
+      sb.from('amigos').select('de, para, estado, creado_en').in('para', myIds)
     ]);
 
-    const perfilMap = new Map();
-    for (const p of (pRes.data || [])) perfilMap.set(p.id, p);
-    const jugMap = new Map();
-    for (const j of (jRes.data || [])) {
-      if (j.id) jugMap.set(j.id, j);
-      if (j.auth_id) jugMap.set(j.auth_id, j);
+    if (rDe.error && rPara.error) {
+      profile.rlsWarning = 'Permisos RLS de Supabase bloquean la lectura de la tabla amigos.';
+      return;
+    }
+    profile.rlsWarning = '';
+
+    const mySet = new Set(myIds);
+    const allRels = [...(rDe.data || []), ...(rPara.data || [])];
+    const acceptedIds = new Set();
+    const incomingIds = new Set();
+    const outgoingIds = new Set();
+
+    for (const rel of allRels) {
+      const st = String(rel.estado || '').toLowerCase();
+      const iAmSender = mySet.has(rel.de);
+      const otherId = iAmSender ? rel.para : rel.de;
+      if (!otherId || mySet.has(otherId)) continue;
+
+      if (st === 'aceptado' || st === 'accepted') {
+        acceptedIds.add(otherId);
+      } else if (st === 'pendiente' || st === 'pending') {
+        if (iAmSender) outgoingIds.add(otherId);
+        else incomingIds.add(otherId);
+      }
     }
 
-    profile.friends = friendUuids.map((fid) => {
-      const p = perfilMap.get(fid);
-      const j = jugMap.get(fid);
-      const ap = (p?.apariencia && typeof p.apariencia === 'object') ? p.apariencia : ((j?.apariencia && typeof j.apariencia === 'object') ? j.apariencia : {});
-      const displayTag = (p?.apodo_elegido && p?.apodo) ? p.apodo : (p?.apodo || p?.tag || j?.tag || 'OPERADOR');
-      const numId = p?.numero != null ? String(p.numero) : cleanNumericCode(ap.playerCode, fid);
-      return {
-        id: fid,
-        playerCode: numId,
-        tag: String(displayTag).slice(0, 18),
-        avatarUrl: p?.foto_url || j?.avatar_url || ap.avatarUrl || '',
-        skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'woodland',
-        headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'helmet',
-        wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'm16a4'
-      };
-    });
+    // Limpiar duplicados (si ya es amigo aceptado, no aparece en pendientes)
+    for (const id of acceptedIds) { incomingIds.delete(id); outgoingIds.delete(id); }
+
+    const allOtherIds = Array.from(new Set([...acceptedIds, ...incomingIds, ...outgoingIds]));
+    const cards = await hydratePlayerCardsByIds(allOtherIds);
+
+    profile.friends = Array.from(acceptedIds).map((id) => cards.get(id)).filter(Boolean);
+    profile.incomingRequests = Array.from(incomingIds).map((id) => cards.get(id)).filter(Boolean);
+    profile.outgoingRequests = Array.from(outgoingIds).map((id) => cards.get(id)).filter(Boolean);
+    saveProfileLocal();
   } catch (e) {
     console.warn('Error cargando amigos:', e?.message);
   }
+}
+
+export async function searchPlayersByQuery(rawQuery) {
+  const q = String(rawQuery || '').trim();
+  if (!q) return { results: [], error: 'Escribe un ID numérico o nombre para buscar' };
+  const sb = await ensureSupabaseClient();
+  if (!sb) return { results: [], error: 'Sin conexión con Supabase' };
+
+  const myIds = new Set(getAllMyCloudUuids());
+  const byId = new Map();
+  const safeQ = q.replace(/[%_,()]/g, '');
+
+  try {
+    // 1) Buscar en public.perfiles (por numero exacto, UUID o apodo/tag)
+    const pHits = [];
+    if (/^\d+$/.test(q)) {
+      const rNum = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, email, numero, foto_url, apariencia, logros, estadisticas').eq('numero', Number(q)).limit(8);
+      if (!rNum.error && rNum.data) pHits.push(...rNum.data);
+    }
+    if (q.length >= 24 && q.includes('-')) {
+      const rId = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, email, numero, foto_url, apariencia, logros, estadisticas').eq('id', q).limit(4);
+      if (!rId.error && rId.data) pHits.push(...rId.data);
+    }
+    if (safeQ.length >= 2) {
+      const [rAp, rTag] = await Promise.all([
+        sb.from('perfiles').select('id, tag, apodo, apodo_elegido, email, numero, foto_url, apariencia, logros, estadisticas').ilike('apodo', `%${safeQ}%`).limit(10),
+        sb.from('perfiles').select('id, tag, apodo, apodo_elegido, email, numero, foto_url, apariencia, logros, estadisticas').ilike('tag', `%${safeQ}%`).limit(10)
+      ]);
+      if (!rAp.error && rAp.data) pHits.push(...rAp.data);
+      if (!rTag.error && rTag.data) pHits.push(...rTag.data);
+    }
+
+    // 2) Buscar también en public.jugadores (UNRESTRICTED — siempre accesible aunque perfiles tenga RLS!)
+    const jHits = [];
+    if (/^\d+$/.test(q)) {
+      const rJNum = await sb.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').filter('apariencia->>numero', 'eq', q).limit(6);
+      if (!rJNum.error && rJNum.data) jHits.push(...rJNum.data);
+    }
+    if (q.length >= 24 && q.includes('-')) {
+      const [rJ1, rJ2] = await Promise.all([
+        sb.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').eq('id', q).limit(4),
+        sb.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').eq('auth_id', q).limit(4)
+      ]);
+      if (!rJ1.error && rJ1.data) jHits.push(...rJ1.data);
+      if (!rJ2.error && rJ2.data) jHits.push(...rJ2.data);
+    }
+    if (safeQ.length >= 2) {
+      const rJTag = await sb.from('jugadores').select('id, auth_id, email, tag, avatar_url, apariencia, bajas_totales, ronda_maxima, jefes_derrotados, partidas_jugadas').ilike('tag', `%${safeQ}%`).limit(12);
+      if (!rJTag.error && rJTag.data) jHits.push(...rJTag.data);
+    }
+
+    const pMap = new Map();
+    for (const p of pHits) pMap.set(p.id, p);
+    const jMap = new Map();
+    for (const j of jHits) {
+      if (j.auth_id) jMap.set(j.auth_id, j);
+      if (j.id) jMap.set(j.id, j);
+    }
+
+    const allFoundIds = Array.from(new Set([...pMap.keys(), ...jHits.map((j) => j.auth_id || j.id)]));
+    for (const uid of allFoundIds) {
+      if (!uid || myIds.has(uid)) continue;
+      const card = buildPlayerCardFromRows(uid, pMap.get(uid) || null, jMap.get(uid) || null);
+      if (card.playerCode === profile.playerCode) continue;
+      byId.set(card.id, card);
+    }
+
+    // Completar datos faltantes con hidratación cruzada
+    if (byId.size > 0) {
+      const hydrated = await hydratePlayerCardsByIds(Array.from(byId.keys()));
+      for (const [uid, hCard] of hydrated.entries()) byId.set(uid, hCard);
+    }
+
+    const friendSet = new Set(profile.friends.map((f) => f.id));
+    const incSet = new Set(profile.incomingRequests.map((f) => f.id));
+    const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
+
+    const results = Array.from(byId.values()).map((c) => ({
+      ...c,
+      relation: friendSet.has(c.id) ? 'friend' : (incSet.has(c.id) ? 'incoming' : (outSet.has(c.id) ? 'outgoing' : 'none'))
+    }));
+
+    return { results, error: null };
+  } catch (e) {
+    return { results: [], error: e?.message || 'Error al buscar jugadores' };
+  }
+}
+
+export async function fetchPlayerFullProfile(targetId, fallbackCard = null) {
+  const sb = await ensureSupabaseClient();
+  let card = fallbackCard ? { ...fallbackCard } : null;
+  if (sb && targetId) {
+    try {
+      const map = await hydratePlayerCardsByIds([targetId]);
+      const fresh = map.get(targetId);
+      if (fresh) card = { ...(card || {}), ...fresh };
+      if (card?.email) {
+        const lr = await sb.from('logros_jugador').select('logro_id').eq('jugador_email', card.email);
+        if (!lr.error && Array.isArray(lr.data)) {
+          const extra = lr.data.map((r) => String(r.logro_id || '').trim()).filter(Boolean);
+          card.logros = Array.from(new Set([...(card.logros || []), ...extra]));
+        }
+      }
+    } catch {}
+  }
+  if (!card) return null;
+  const friendSet = new Set(profile.friends.map((f) => f.id));
+  const incSet = new Set(profile.incomingRequests.map((f) => f.id));
+  const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
+  card.relation = friendSet.has(card.id) ? 'friend' : (incSet.has(card.id) ? 'incoming' : (outSet.has(card.id) ? 'outgoing' : 'none'));
+  return card;
 }
 
 export async function loadCloudProfile(user) {
@@ -320,7 +506,6 @@ export async function loadCloudProfile(user) {
   const fallbackTag = user.user_metadata?.full_name || user.user_metadata?.name || (user.email ? user.email.split('@')[0] : 'OPERADOR');
 
   try {
-    // 1) Cargar fila real de public.perfiles (trae numero, apodo/tag, foto_url, logros[], estadisticas, apariencia)
     let perfilRow = null;
     const pr1 = await supabase.from('perfiles').select('*').eq('id', user.id).maybeSingle();
     if (!pr1.error && pr1.data) perfilRow = pr1.data;
@@ -328,8 +513,8 @@ export async function loadCloudProfile(user) {
       const pr2 = await supabase.from('perfiles').select('*').eq('email', user.email).maybeSingle();
       if (!pr2.error && pr2.data) perfilRow = pr2.data;
     }
+    profile.perfilRowId = perfilRow?.id || user.id;
 
-    // 2) Cargar fila de public.jugadores (estadísticas totales y avatar)
     let jugRow = null;
     const jr1 = await supabase.from('jugadores').select('*').eq('auth_id', user.id).maybeSingle();
     if (!jr1.error && jr1.data) jugRow = jr1.data;
@@ -343,7 +528,6 @@ export async function loadCloudProfile(user) {
     }
     if (jugRow?.id) cachedJugadorRowId = jugRow.id;
 
-    // 3) Cargar logros históricos desde public.logros_jugador por email
     let logrosTablaIds = [];
     if (user.email) {
       const lr = await supabase.from('logros_jugador').select('logro_id').eq('jugador_email', user.email);
@@ -352,26 +536,22 @@ export async function loadCloudProfile(user) {
       }
     }
 
-    // Aplicar ID numérico original (`perfiles.numero`) — SOLO NÚMEROS, sin letras!
     if (perfilRow && perfilRow.numero != null && String(perfilRow.numero).trim() !== '') {
       profile.playerCode = String(perfilRow.numero).replace(/\D+/g, '') || makeNumericIdFromSeed(user.id);
     } else {
       profile.playerCode = makeNumericIdFromSeed(user.id);
     }
 
-    // Nombre / apodo original
     const cloudTag = (perfilRow?.apodo_elegido && perfilRow?.apodo)
       ? perfilRow.apodo
       : (perfilRow?.apodo || perfilRow?.tag || jugRow?.tag || '');
     if (cloudTag) profile.tag = String(cloudTag).slice(0, 18);
     else if (profile.tag === 'OPERADOR') profile.tag = String(fallbackTag).slice(0, 18);
 
-    // Foto de perfil: prioridad Google Auth -> perfiles.foto_url -> jugadores.avatar_url
     if (!profile.avatarUrl) {
       profile.avatarUrl = perfilRow?.foto_url || jugRow?.avatar_url || '';
     }
 
-    // Estadísticas combinadas de `perfiles.estadisticas` y `jugadores`
     const est = (perfilRow?.estadisticas && typeof perfilRow.estadisticas === 'object') ? perfilRow.estadisticas : {};
     profile.extraEstadisticas = { ...est };
     const estKills   = Number(est.bajas_totales ?? est.bajas ?? est.kills ?? 0) || 0;
@@ -384,7 +564,6 @@ export async function loadCloudProfile(user) {
     profile.ronda_maxima     = Math.max(profile.ronda_maxima, estMaxWave, Number(jugRow?.ronda_maxima) || 0);
     profile.partidas_jugadas = Math.max(profile.partidas_jugadas, estMatches, Number(jugRow?.partidas_jugadas) || 0);
 
-    // Logros combinados de `perfiles.logros` (ARRAY) + `logros_jugador` (por email) + `apariencia` + locales
     const apP = (perfilRow?.apariencia && typeof perfilRow.apariencia === 'object') ? perfilRow.apariencia : {};
     const apJ = (jugRow?.apariencia && typeof jugRow.apariencia === 'object') ? jugRow.apariencia : {};
     const ap = { ...apJ, ...apP };
@@ -394,7 +573,6 @@ export async function loadCloudProfile(user) {
     const fromAp        = extractLegacyLogros(ap.logros || ap.achievements, profile.legacyLogroMeta);
     profile.logros = Array.from(new Set([...fromPerfilArr, ...logrosTablaIds, ...fromAp, ...profile.logros]));
 
-    // Economía Naes y almacén guardado en apariencia
     if (typeof ap.naes === 'number' && Number.isFinite(ap.naes)) {
       profile.naes = Math.max(ap.naes, profile.naes);
     }
@@ -406,9 +584,7 @@ export async function loadCloudProfile(user) {
     if (ap.primary && WEAPON_DB[ap.primary]) profile.primary = ap.primary;
     if (ap.secondary && WEAPON_DB[ap.secondary]) profile.secondary = ap.secondary;
 
-    // 4) Cargar lista real de amigos desde public.amigos (estado = 'aceptado')
-    await loadRealFriendsFromTable(user.id);
-
+    await refreshFriendsFromCloud();
     checkAndUnlockAchievements(null);
     saveProfileLocal();
     await saveCloudProfile(false);
@@ -424,6 +600,7 @@ export async function saveCloudProfile(immediate = false) {
     const nowIso = new Date().toISOString();
     const mergedAp = {
       ...(profile.extraApariencia || {}),
+      numero: profile.playerCode,
       avatarUrl: profile.avatarUrl || '',
       skin: profile.skin,
       headgear: profile.headgear,
@@ -445,8 +622,8 @@ export async function saveCloudProfile(immediate = false) {
     };
     profile.extraEstadisticas = mergedEst;
 
-    // 1) Actualizar public.perfiles (respetando el `numero` original!)
     try {
+      const targetPerfilId = profile.perfilRowId || profile.userId;
       const upd = await supabase.from('perfiles').update({
         tag: profile.tag,
         apodo: profile.tag,
@@ -456,11 +633,11 @@ export async function saveCloudProfile(immediate = false) {
         logros: profile.logros,
         estadisticas: mergedEst,
         ultimo_acceso: nowIso
-      }).eq('id', profile.userId).select('id, numero').maybeSingle();
+      }).eq('id', targetPerfilId).select('id, numero').maybeSingle();
 
       if (!upd.data) {
         const ins = await supabase.from('perfiles').upsert({
-          id: profile.userId,
+          id: targetPerfilId,
           tag: profile.tag,
           apodo: profile.tag,
           apodo_elegido: true,
@@ -470,7 +647,7 @@ export async function saveCloudProfile(immediate = false) {
           logros: profile.logros,
           estadisticas: mergedEst,
           ultimo_acceso: nowIso
-        }, { onConflict: 'id' }).select('numero').maybeSingle();
+        }, { onConflict: 'id' }).select('id, numero').maybeSingle();
         if (ins.data?.numero != null) {
           profile.playerCode = String(ins.data.numero).replace(/\D+/g, '');
           saveProfileLocal();
@@ -483,7 +660,6 @@ export async function saveCloudProfile(immediate = false) {
       console.warn('Error guardando perfiles:', e?.message);
     }
 
-    // 2) Sincronizar public.jugadores
     try {
       const jPayload = {
         auth_id: profile.userId,
@@ -544,9 +720,12 @@ export async function logoutGoogle() {
   if (!supabase) return;
   await supabase.auth.signOut();
   profile.userId = null;
+  profile.perfilRowId = null;
   profile.email = null;
   profile.avatarUrl = '';
   profile.isGoogle = false;
+  profile.incomingRequests = [];
+  profile.outgoingRequests = [];
   cachedJugadorRowId = null;
   saveProfileLocal();
 }
@@ -566,87 +745,116 @@ export function checkAndUnlockAchievements(onUnlock) {
   return unlockedAny;
 }
 
-export async function addFriendByIdOrTag(queryRaw) {
-  const q = String(queryRaw || '').trim();
-  if (!q) return { error: 'Escribe el ID numérico o nombre del jugador' };
-  const digitsOnly = q.replace(/\D+/g, '');
-  if (q === profile.playerCode || (digitsOnly && digitsOnly === profile.playerCode && /^\d+$/.test(q)) || q === getMyAccountId()) {
-    return { error: 'Ese es tu propio ID' };
-  }
-
-  let found = null;
+// =========================================================================
+// SOLICITUDES DE AMISTAD REALES EN public.amigos (ENVIAR / ACEPTAR / RECHAZAR / ELIMINAR)
+// =========================================================================
+export async function sendFriendRequest(targetCard) {
+  if (!targetCard?.id) return { error: 'Jugador inválido' };
+  if (!profile.userId) return { error: 'Inicia sesión con Google para enviar solicitudes de amistad' };
   const sb = await ensureSupabaseClient();
-  if (sb) {
-    try {
-      if (/^\d+$/.test(q)) {
-        const rNum = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').eq('numero', Number(q)).maybeSingle();
-        if (!rNum.error && rNum.data) found = rNum.data;
-      }
-      if (!found && q.length >= 24 && q.includes('-')) {
-        const rUuid = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').eq('id', q).maybeSingle();
-        if (!rUuid.error && rUuid.data) found = rUuid.data;
-      }
-      if (!found) {
-        const rAp = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').or(`apodo.ilike.${q},tag.ilike.${q}`).limit(1).maybeSingle();
-        if (!rAp.error && rAp.data) found = rAp.data;
-      }
-    } catch {}
+  if (!sb) return { error: 'Sin conexión con Supabase' };
+
+  const myId = profile.perfilRowId || profile.userId;
+  const tid = targetCard.id;
+  if (myId === tid || profile.userId === tid) return { error: 'No puedes agregarte a ti mismo' };
+
+  try {
+    // Si ya nos había enviado solicitud, aceptarla automáticamente!
+    if (profile.incomingRequests.some((r) => r.id === tid)) {
+      return await acceptFriendRequest(tid);
+    }
+
+    const [c1, c2] = await Promise.all([
+      sb.from('amigos').select('de, para, estado').eq('de', myId).eq('para', tid).maybeSingle(),
+      sb.from('amigos').select('de, para, estado').eq('de', tid).eq('para', myId).maybeSingle()
+    ]);
+
+    if (c1.data?.estado === 'aceptado' || c2.data?.estado === 'aceptado') {
+      await refreshFriendsFromCloud();
+      return { status: 'accepted', error: null };
+    }
+    if (c2.data) {
+      await sb.from('amigos').update({ estado: 'aceptado' }).eq('de', tid).eq('para', myId);
+      await refreshFriendsFromCloud();
+      if (inboxChannel) inboxChannel.send({ type: 'broadcast', event: 'friend_acc', payload: { toId: tid, fromTag: profile.tag } });
+      return { status: 'accepted', error: null };
+    }
+    if (!c1.data) {
+      const ins = await sb.from('amigos').insert({
+        de: myId,
+        para: tid,
+        estado: 'pendiente',
+        creado_en: new Date().toISOString()
+      });
+      if (ins.error) return { error: 'No se pudo enviar la solicitud: ' + ins.error.message };
+    }
+
+    await refreshFriendsFromCloud();
+    if (inboxChannel) {
+      inboxChannel.send({
+        type: 'broadcast',
+        event: 'friend_req',
+        payload: { toId: tid, toCode: targetCard.playerCode, fromId: myId, fromTag: profile.tag }
+      });
+    }
+    return { status: 'pending', error: null };
+  } catch (e) {
+    return { error: e?.message || 'Error enviando solicitud' };
   }
+}
 
-  if (!found) {
-    return { error: 'No se encontró ningún jugador con ese ID en perfiles' };
+export async function acceptFriendRequest(fromId) {
+  if (!profile.userId || !fromId) return { error: 'Inicia sesión primero' };
+  const sb = await ensureSupabaseClient();
+  if (!sb) return { error: 'Sin conexión' };
+  const myIds = getAllMyCloudUuids();
+  try {
+    const upd = await sb.from('amigos').update({ estado: 'aceptado' }).eq('de', fromId).in('para', myIds);
+    if (upd.error) return { error: upd.error.message };
+    await refreshFriendsFromCloud();
+    if (inboxChannel) inboxChannel.send({ type: 'broadcast', event: 'friend_acc', payload: { toId: fromId, fromTag: profile.tag } });
+    return { status: 'accepted', error: null };
+  } catch (e) {
+    return { error: e?.message || 'Error aceptando solicitud' };
   }
+}
 
-  const ap = (found.apariencia && typeof found.apariencia === 'object') ? found.apariencia : {};
-  const displayTag = (found.apodo_elegido && found.apodo) ? found.apodo : (found.apodo || found.tag || 'OPERADOR');
-  const friendObj = {
-    id: found.id,
-    playerCode: found.numero != null ? String(found.numero) : cleanNumericCode(ap.playerCode, found.id),
-    tag: String(displayTag).slice(0, 18),
-    avatarUrl: found.foto_url || ap.avatarUrl || '',
-    skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'woodland',
-    headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'helmet',
-    wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'm16a4'
-  };
-
-  if (sb && profile.userId && found.id !== profile.userId) {
-    try {
-      const ex = await sb.from('amigos')
-        .select('de, para, estado')
-        .or(`and(de.eq.${profile.userId},para.eq.${found.id}),and(de.eq.${found.id},para.eq.${profile.userId})`)
-        .maybeSingle();
-      if (!ex.data) {
-        await sb.from('amigos').insert({
-          de: profile.userId,
-          para: found.id,
-          estado: 'aceptado',
-          creado_en: new Date().toISOString()
-        });
-      } else if (ex.data.estado !== 'aceptado') {
-        await sb.from('amigos').update({ estado: 'aceptado' }).eq('de', ex.data.de).eq('para', ex.data.para);
-      }
-    } catch {}
+export async function declineOrCancelFriendRequest(otherId) {
+  if (!profile.userId || !otherId) return { error: 'Inicia sesión primero' };
+  const sb = await ensureSupabaseClient();
+  if (!sb) return { error: 'Sin conexión' };
+  const myIds = getAllMyCloudUuids();
+  try {
+    await Promise.all([
+      sb.from('amigos').delete().eq('de', otherId).in('para', myIds),
+      sb.from('amigos').delete().in('de', myIds).eq('para', otherId)
+    ]);
+    await refreshFriendsFromCloud();
+    return { error: null };
+  } catch (e) {
+    return { error: e?.message || 'Error cancelando solicitud' };
   }
-
-  const dupIdx = profile.friends.findIndex((f) => f.id === friendObj.id || f.playerCode === friendObj.playerCode);
-  if (dupIdx >= 0) profile.friends[dupIdx] = friendObj;
-  else profile.friends.push(friendObj);
-  saveProfileLocal();
-  return { friend: friendObj, error: null };
 }
 
 export async function removeFriend(friendId) {
   profile.friends = profile.friends.filter((f) => f.id !== friendId && f.playerCode !== friendId);
   saveProfileLocal();
-  if (supabase && profile.userId && friendId && friendId.includes('-')) {
+  const sb = await ensureSupabaseClient();
+  const myIds = getAllMyCloudUuids();
+  if (sb && myIds.length > 0 && friendId) {
     try {
-      await supabase.from('amigos')
-        .delete()
-        .or(`and(de.eq.${profile.userId},para.eq.${friendId}),and(de.eq.${friendId},para.eq.${profile.userId})`);
+      await Promise.all([
+        sb.from('amigos').delete().in('de', myIds).eq('para', friendId),
+        sb.from('amigos').delete().eq('de', friendId).in('para', myIds)
+      ]);
+      await refreshFriendsFromCloud();
     } catch {}
   }
 }
 
+// =========================================================================
+// MULTIJUGADOR EN TIEMPO REAL + INVITACIONES + PRESENCIA DE AMIGOS
+// =========================================================================
 export const mp = {
   myPeerId: savedPeerId,
   active: false,
@@ -667,13 +875,15 @@ export const mp = {
   onZombieFx: null,
   onPeerLeft: null,
   onFriendOnlineChanged: null,
-  onIncomingInvite: null
+  onIncomingInvite: null,
+  onSocialUpdated: null
 };
 
 async function subscribePersonalInboxAndPresence() {
   if (!supabase) return;
   const myId = getMyAccountId();
   const myCode = profile.playerCode;
+  const myIdSet = new Set([...getAllMyCloudUuids(), myId]);
 
   if (inboxChannel) { try { await supabase.removeChannel(inboxChannel); } catch {} inboxChannel = null; }
   if (onlinePresenceChannel) { try { await supabase.removeChannel(onlinePresenceChannel); } catch {} onlinePresenceChannel = null; }
@@ -681,8 +891,22 @@ async function subscribePersonalInboxAndPresence() {
   const ich = supabase.channel('nxs_global_invites', { config: { broadcast: { self: false } } });
   ich.on('broadcast', { event: 'invite' }, ({ payload }) => {
     if (!payload) return;
-    if (payload.toId === myId || payload.toCode === myCode) {
+    if (myIdSet.has(payload.toId) || (payload.toCode && String(payload.toCode) === String(myCode))) {
       mp.onIncomingInvite?.(payload);
+    }
+  });
+  ich.on('broadcast', { event: 'friend_req' }, async ({ payload }) => {
+    if (!payload) return;
+    if (myIdSet.has(payload.toId) || (payload.toCode && String(payload.toCode) === String(myCode))) {
+      await refreshFriendsFromCloud();
+      mp.onSocialUpdated?.(`📩 ${payload.fromTag || 'Un jugador'} te envió solicitud de amistad`);
+    }
+  });
+  ich.on('broadcast', { event: 'friend_acc' }, async ({ payload }) => {
+    if (!payload) return;
+    if (myIdSet.has(payload.toId)) {
+      await refreshFriendsFromCloud();
+      mp.onSocialUpdated?.(`✔ ${payload.fromTag || 'Tu amigo'} aceptó tu solicitud de amistad`);
     }
   });
   ich.subscribe();
@@ -696,22 +920,23 @@ async function subscribePersonalInboxAndPresence() {
       onlineFriendIds.add(k);
       const arr = st[k];
       if (arr && arr[0]?.playerCode) onlineFriendIds.add(String(arr[0].playerCode));
+      if (arr && arr[0]?.authId) onlineFriendIds.add(arr[0].authId);
     }
     mp.onFriendOnlineChanged?.();
   });
   pch.subscribe(async (status) => {
     if (status === 'SUBSCRIBED') {
-      try { await pch.track({ id: myId, playerCode: myCode, tag: profile.tag }); } catch {}
+      try { await pch.track({ id: myId, authId: profile.userId || myId, playerCode: myCode, tag: profile.tag }); } catch {}
     }
   });
   onlinePresenceChannel = pch;
 }
 
-export async function sendDirectFriendInvite(friend, { map, diff }) {
+export async function sendDirectFriendInvite(friend, { map, diff, fillBots = false }) {
   const sb = await ensureSupabaseClient();
   if (!sb) return { error: 'Sin conexión a Supabase' };
   if (!mp.active || !mp.roomCode) {
-    const res = await createMultiplayerRoom({ map, diff, fillBots: false });
+    const res = await createMultiplayerRoom({ map, diff, fillBots });
     if (res.error) return res;
   }
   if (inboxChannel) {

@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js';
 import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js';
 import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos } from './assets.js';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, addFriendByIdOrTag, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, updateMyPresenceLoadout } from './online.js';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, updateMyPresenceLoadout } from './online.js';
 import { PhysicsWorld, setMaxRagdolls } from './physics.js';
 import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js';
 
@@ -607,9 +607,11 @@ let state = 'lobby';
 let settingsPrevState = 'lobby';
 let selectedMap = 'port';
 let selectedDiff = 'normal';
-let includeBots = true;
+let includeBots = false;
 let viewMode = '1p';
-let squadMode = 'bots'; // 'solo' | 'bots' | 'mp'
+let socialTab = 'friends';
+let lastSearchResults = [];
+let viewingPlayerCard = null;
 let lobbySubScreen = 'main'; // 'main' | 'map' | 'squad' | 'armory' | 'shop' | 'inventory'
 let lobbyPreviewId = profile.primary;
 let selectedSkin = profile.skin;
@@ -1814,6 +1816,9 @@ function syncLobbyMetaUI() {
   if (hEl) hEl.textContent = HEADGEAR_MODES[profile.headgear]?.name || 'Sin Casco';
   const sqBan = document.getElementById('sqMapBanner');
   if (sqBan) sqBan.textContent = `${MAP_LABELS[selectedMap] || 'ZONA PORTUARIA'} · ${DIFF_LABELS[selectedDiff] || 'NORMAL'}`;
+  const reqCnt = (profile.incomingRequests || []).length;
+  const badgeEl = document.getElementById('friendsReqBadge');
+  if (badgeEl) { badgeEl.textContent = String(reqCnt); badgeEl.classList.toggle('hidden', reqCnt <= 0); }
 }
 
 function clearWeaponStudio() {
@@ -1857,14 +1862,21 @@ function positionLobbyCamera() {
   if (lobbySquadGroup) lobbySquadGroup.visible = true;
 
   const aspect = Math.max(0.6, window.innerWidth / Math.max(1, window.innerHeight));
+  const hasFriendsInLobby = mp.active && (mp.members?.length || 0) > 1;
   const isSquad = (lobbySubScreen === 'squad');
   if (isSquad) {
-    // Encuadre limpio para los 4 operadores ALINEADOS en fila horizontal (desplazado ligeramente para dejar espacio al panel derecho!)
     const dist = aspect < 1.25 ? 4.95 : 4.45;
     camPersp.fov = aspect < 1.25 ? 46 : 42;
     camPersp.updateProjectionMatrix();
     camPersp.position.set(0.95, 1.44, dist);
     camPersp.lookAt(0.95, 1.06, 0);
+  } else if (lobbySubScreen === 'main' && hasFriendsInLobby) {
+    // Si ya tienes amigos en tu equipo dentro del lobby principal, encuadra a todos alineados!
+    const dist = aspect < 1.25 ? 4.2 : 3.6;
+    camPersp.fov = 42;
+    camPersp.updateProjectionMatrix();
+    camPersp.position.set(0, 1.44, dist);
+    camPersp.lookAt(0, 1.12, 0);
   } else {
     // En PC subimos la cámara y el foco para encuadrar más arriba el arma y el torso heroico!
     const dist = aspect < 1.25 ? 2.15 : 1.98;
@@ -1908,29 +1920,32 @@ function rebuildLobbySquad(showTeammates = false, previewOverride = null) {
   if (lobbySquadGroup) { scene.remove(lobbySquadGroup); lobbySquadGroup = null; }
   lobbySquadGroup = new THREE.Group();
   lobbySquadGroup.position.set(0, 0.10, 0);
-  lobbySquadGroup.rotation.y = showTeammates ? 0 : lobbyDrag.rotY;
+
+  const hasFriends = mp.active && (mp.members?.length || 0) > 1;
+  const showLineup = showTeammates || (lobbySubScreen === 'main' && hasFriends && !previewOverride);
+  lobbySquadGroup.rotation.y = showLineup ? 0 : lobbyDrag.rotY;
   lobbyMembers = [];
 
   const mySkin = previewOverride?.skin || profile.skin;
   const myHg   = previewOverride?.headgear || profile.headgear;
   const myWep  = previewOverride?.wep || profile.primary;
 
-  if (!showTeammates) {
+  if (!showLineup) {
     const me = createSwatCharacter(mySkin, (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, myHg);
     me.position.set(0, 0, 0);
     equipCharacterWeapon(me, myWep);
     lobbySquadGroup.add(me);
     lobbyMembers.push(me);
   } else {
-    // Recolectar hasta 4 operadores (tú + amigos conectados o bots) y ALINEARLOS EN FILA HORIZONTAL (z = 0)!
     const lineup = [{ skin: mySkin, badge: (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, hg: myHg, wep: myWep }];
-    if (squadMode === 'mp' && mp.active) {
+    if (mp.active) {
       const myId = getMyAccountId();
       for (const m of mp.members) {
         if (m.id === myId || lineup.length >= 4) continue;
         lineup.push({ skin: m.skin || 'woodland', badge: '#34d399', hg: m.headgear || 'helmet', wep: m.wep || 'm16a4' });
       }
-    } else if (squadMode === 'bots') {
+    }
+    if (showTeammates && includeBots) {
       for (const d of BOT_SQUAD_DEFS) {
         if (lineup.length >= 4) break;
         lineup.push({ skin: d.skin, badge: d.color, hg: d.headgear || 'helmet', wep: d.wep });
@@ -2280,34 +2295,38 @@ function renderInventoryUI() {
   `).join('');
 }
 
+function makeFriendAvatarHtml(f) {
+  return f?.avatarUrl
+    ? `<img src="${f.avatarUrl}" referrerpolicy="no-referrer" alt="" />`
+    : (f?.tag || 'O').slice(0, 1).toUpperCase();
+}
+
 function renderFriendsListUI() {
   const box = document.getElementById('friendsListBox');
   if (!box) return;
   if (!profile.friends || profile.friends.length === 0) {
-    box.innerHTML = `<div style="font-size:10.5px;color:#94a3b8;padding:10px 6px;text-align:center;border:1px dashed rgba(255,255,255,0.16);border-radius:8px;">
-      No tienes amigos agregados.<br>Toca <b style="color:#34d399;">＋ ID</b> arriba para agregar por ID.<br>
+    box.innerHTML = `<div style="font-size:10.5px;color:#94a3b8;padding:10px 8px;text-align:center;border:1px dashed rgba(255,255,255,0.16);border-radius:8px;">
+      ${profile.rlsWarning ? `<div style="color:#fbbf24;margin-bottom:4px;">⚠️ ${profile.rlsWarning}</div>` : ''}
+      No tienes amigos agregados aún.<br>Usa <b style="color:#34d399;">🔍 BUSCAR ID</b> para buscar personas y agregarlas.<br>
       <span style="font-size:9.5px;color:#fbbf24;">Tu ID: ${profile.playerCode}</span>
     </div>`;
     return;
   }
   const inRoomIds = new Set((mp.members || []).map((m) => m.id));
   box.innerHTML = profile.friends.map((f) => {
-    const isOnline = onlineFriendIds.has(f.id) || onlineFriendIds.has(f.playerCode);
+    const isOnline = onlineFriendIds.has(f.id) || onlineFriendIds.has(String(f.playerCode));
     const inSquad = inRoomIds.has(f.id);
-    const avHtml = f.avatarUrl
-      ? `<img src="${f.avatarUrl}" referrerpolicy="no-referrer" alt="" />`
-      : (f.tag || 'A').slice(0, 1).toUpperCase();
     return `<div class="fr-row">
-      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-        <div class="fr-av">${avHtml}</div>
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;" data-viewplayer="${f.id}">
+        <div class="fr-av">${makeFriendAvatarHtml(f)}</div>
         <div style="min-width:0;">
           <div style="font-family:'Chakra Petch';font-size:11.5px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${f.tag}</div>
-          <div style="font-size:9.5px;color:#94a3b8;"><span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>${f.playerCode}</div>
+          <div style="font-size:9.5px;color:#94a3b8;"><span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>ID: ${f.playerCode}</div>
         </div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;">
-        <button type="button" class="hbtn" data-invfriend="${f.id}" style="padding:4px 8px;font-size:10px;border-color:${inSquad ? '#64748b' : '#10b981'};" ${inSquad ? 'disabled' : ''}>${inSquad ? 'EN SALA' : 'INVITAR'}</button>
-        <button type="button" class="hbtn" data-remfriend="${f.id}" title="Quitar amigo" style="padding:4px 6px;font-size:10px;border-color:#ef4444;color:#fecaca;">✕</button>
+        <button type="button" class="hbtn" data-viewplayer="${f.id}" title="Ver perfil" style="padding:4px 7px;font-size:10px;">👁️</button>
+        <button type="button" class="hbtn" data-invfriend="${f.id}" style="padding:4px 8px;font-size:10px;border-color:${inSquad ? '#64748b' : '#10b981'};" ${inSquad ? 'disabled' : ''}>${inSquad ? 'EN EQUIPO' : '＋ INVITAR'}</button>
       </div>
     </div>`;
   }).join('');
@@ -2315,47 +2334,296 @@ function renderFriendsListUI() {
 
 function renderSquadLobbyUI() {
   syncLobbyMetaUI();
-  document.querySelectorAll('#sqModePick .opt-btn').forEach((b) => {
-    b.classList.toggle('on', b.dataset.sqmode === squadMode);
-  });
-  const mpBox = document.getElementById('mpControlsBox');
-  mpBox.classList.toggle('hidden', squadMode !== 'mp');
-  if (squadMode === 'mp') renderFriendsListUI();
+  const botsChk = document.getElementById('sqBotsToggle');
+  if (botsChk) botsChk.checked = includeBots;
+
+  const leaveBtn = document.getElementById('sqLeaveTeamBtn');
+  if (leaveBtn) leaveBtn.classList.toggle('hidden', !mp.active);
 
   const slots = [];
-  slots.push({ name: profile.tag, role: mp.active ? (mp.isHost ? 'HOST' : 'TÚ') : 'LÍDER', wep: WEAPON_DB[profile.primary]?.name || 'AK-47', cls: 'filled' });
+  const otherFriendsCount = mp.active ? (mp.members || []).filter((m) => m.id !== getMyAccountId()).length : 0;
+  slots.push({ name: profile.tag, role: mp.active ? (mp.isHost ? 'LÍDER' : 'MIEMBRO') : 'TÚ', wep: WEAPON_DB[profile.primary]?.name || 'AK-47', cls: 'filled', id: null });
 
-  if (squadMode === 'mp' && mp.active) {
+  if (mp.active) {
     const myId = getMyAccountId();
     for (const m of mp.members) {
       if (m.id === myId || slots.length >= 4) continue;
-      slots.push({ name: m.tag || 'Amigo', role: m.isHost ? 'HOST' : 'AMIGO', wep: WEAPON_DB[m.wep]?.name || 'M16A4', cls: 'filled' });
+      slots.push({ name: m.tag || 'Amigo', role: m.isHost ? 'LÍDER' : 'AMIGO', wep: WEAPON_DB[m.wep]?.name || 'M16A4', cls: 'filled', id: m.id });
     }
-  } else if (squadMode === 'bots') {
+  }
+  if (includeBots) {
     for (const d of BOT_SQUAD_DEFS) {
       if (slots.length >= 4) break;
-      slots.push({ name: d.name, role: 'BOT IA', wep: WEAPON_DB[d.wep]?.name || 'M16A4', cls: 'bot' });
+      slots.push({ name: d.name, role: 'BOT IA', wep: WEAPON_DB[d.wep]?.name || 'M16A4', cls: 'bot', id: null });
     }
   }
   while (slots.length < 4) {
-    slots.push({ name: 'Espacio vacío', role: squadMode === 'mp' ? 'AMIGO' : 'SOLO', wep: '—', cls: 'empty' });
+    slots.push({ name: 'Espacio libre', role: 'INVITA UN AMIGO', wep: '—', cls: 'empty', id: null });
+  }
+
+  // Etiqueta automática implícita (sin selector de modo!)
+  const modeLbl = document.getElementById('sqAutoModeLabel');
+  if (modeLbl) {
+    if (mp.active && otherFriendsCount > 0) {
+      modeLbl.textContent = includeBots ? `EQUIPO (${otherFriendsCount + 1} JUG. + BOTS)` : `EQUIPO MULTIJUGADOR (${otherFriendsCount + 1}/4)`;
+    } else if (mp.active) {
+      modeLbl.textContent = includeBots ? 'EQUIPO CREADO · CON BOTS' : 'EQUIPO CREADO · ESPERANDO AMIGOS';
+    } else if (includeBots) {
+      modeLbl.textContent = 'SOLITARIO + BOTS IA';
+    } else {
+      modeLbl.textContent = 'SOLITARIO';
+    }
   }
 
   document.getElementById('sqSlotsList').innerHTML = slots.map((s) => `
-    <div class="sq-slot ${s.cls}">
+    <div class="sq-slot ${s.cls}" ${s.id ? `style="cursor:pointer;" data-viewplayer="${s.id}"` : ''}>
       <div><b>${s.name}</b> <span style="font-size:9px;color:#94a3b8;">· ${s.role}</span></div>
       <span style="color:#fbbf24;font-size:10px;">${s.wep}</span>
     </div>
   `).join('');
 
+  renderFriendsListUI();
+
   const deployBtn = document.getElementById('deployMatchBtn');
-  if (squadMode === 'mp' && mp.active && !mp.isHost) {
-    deployBtn.textContent = 'ESPERANDO AL HOST...';
+  if (mp.active && !mp.isHost) {
+    deployBtn.textContent = 'ESPERANDO AL LÍDER...';
     deployBtn.disabled = true;
   } else {
     deployBtn.textContent = 'DESPLEGAR';
     deployBtn.disabled = false;
   }
+}
+
+// ===== MODAL SOCIAL EN EL LOBBY PRINCIPAL (AMIGOS / BUSCAR POR ID / SOLICITUDES) =====
+function openFriendsModal(tab = 'friends') {
+  socialTab = tab;
+  document.getElementById('friendsModal').classList.remove('hidden');
+  renderSocialModal();
+  refreshFriendsFromCloud().then(() => {
+    syncLobbyMetaUI();
+    renderSocialModal();
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  });
+}
+
+function renderSocialModal() {
+  const idChip = document.getElementById('socialMyIdChip');
+  if (idChip) idChip.textContent = `Tu ID: ${profile.playerCode} 📋`;
+  document.getElementById('stabFriendsCnt').textContent = String((profile.friends || []).length);
+  document.getElementById('stabReqsCnt').textContent = String((profile.incomingRequests || []).length);
+
+  document.querySelectorAll('#socialTabs .hbtn').forEach((b) => {
+    b.classList.toggle('on', b.dataset.stab === socialTab);
+  });
+  document.getElementById('stabPanelFriends').classList.toggle('hidden', socialTab !== 'friends');
+  document.getElementById('stabPanelSearch').classList.toggle('hidden', socialTab !== 'search');
+  document.getElementById('stabPanelRequests').classList.toggle('hidden', socialTab !== 'requests');
+
+  // 1) Panel MIS AMIGOS
+  const fPanel = document.getElementById('stabPanelFriends');
+  if (!profile.friends || profile.friends.length === 0) {
+    fPanel.innerHTML = `<div style="font-size:11.5px;color:#94a3b8;padding:24px 12px;text-align:center;border:1px dashed rgba(255,255,255,0.16);border-radius:10px;">
+      ${profile.isGoogle ? 'No tienes amigos en tu lista todavía.' : 'Inicia sesión con Google en PERFIL para cargar tus amigos guardados.'}<br>
+      Usa la pestaña <b style="color:#34d399;">🔍 BUSCAR POR ID</b> para encontrar personas y enviarles solicitud.
+    </div>`;
+  } else {
+    const inRoomIds = new Set((mp.members || []).map((m) => m.id));
+    fPanel.innerHTML = profile.friends.map((f) => {
+      const isOnline = onlineFriendIds.has(f.id) || onlineFriendIds.has(String(f.playerCode));
+      const inSquad = inRoomIds.has(f.id);
+      return `<div class="fr-row">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;cursor:pointer;" data-viewplayer="${f.id}">
+          <div class="fr-av">${makeFriendAvatarHtml(f)}</div>
+          <div style="min-width:0;">
+            <div style="font-family:'Chakra Petch';font-size:12.5px;font-weight:700;color:#f8fafc;">${f.tag}</div>
+            <div style="font-size:10px;color:#94a3b8;"><span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>${isOnline ? 'En línea' : 'Desconectado'} · ID: ${f.playerCode}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button type="button" class="hbtn" data-viewplayer="${f.id}" style="padding:5px 9px;font-size:10.5px;">👁️ PERFIL</button>
+          <button type="button" class="hbtn" data-invfriend="${f.id}" style="padding:5px 9px;font-size:10.5px;border-color:${inSquad ? '#64748b' : '#10b981'};" ${inSquad ? 'disabled' : ''}>${inSquad ? 'EN EQUIPO' : '📨 INVITAR'}</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // 2) Panel SOLICITUDES (recibidas + enviadas)
+  const rPanel = document.getElementById('stabPanelRequests');
+  const inc = profile.incomingRequests || [];
+  const out = profile.outgoingRequests || [];
+  if (inc.length === 0 && out.length === 0) {
+    rPanel.innerHTML = `<div style="font-size:11.5px;color:#94a3b8;padding:24px 12px;text-align:center;border:1px dashed rgba(255,255,255,0.16);border-radius:10px;">
+      No tienes solicitudes de amistad pendientes.
+    </div>`;
+  } else {
+    let htmlStr = '';
+    if (inc.length > 0) {
+      htmlStr += `<div class="lbl" style="margin:2px 0;color:#34d399;">SOLICITUDES RECIBIDAS (${inc.length})</div>`;
+      htmlStr += inc.map((f) => `<div class="fr-row">
+        <div style="display:flex;align-items:center;gap:9px;cursor:pointer;" data-viewplayer="${f.id}">
+          <div class="fr-av">${makeFriendAvatarHtml(f)}</div>
+          <div>
+            <div style="font-family:'Chakra Petch';font-size:12px;font-weight:700;color:#f8fafc;">${f.tag}</div>
+            <div style="font-size:10px;color:#94a3b8;">ID: ${f.playerCode}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="hbtn" data-viewplayer="${f.id}" style="padding:4px 7px;font-size:10px;">👁️</button>
+          <button type="button" class="hbtn" data-accfreq="${f.id}" style="padding:4px 9px;font-size:10px;border-color:#10b981;background:rgba(16,185,129,0.24);">✔ ACEPTAR</button>
+          <button type="button" class="hbtn" data-decfreq="${f.id}" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">✕</button>
+        </div>
+      </div>`).join('');
+    }
+    if (out.length > 0) {
+      htmlStr += `<div class="lbl" style="margin:6px 0 2px;color:#fbbf24;">ENVIADAS PENDIENTES (${out.length})</div>`;
+      htmlStr += out.map((f) => `<div class="fr-row">
+        <div style="display:flex;align-items:center;gap:9px;cursor:pointer;" data-viewplayer="${f.id}">
+          <div class="fr-av">${makeFriendAvatarHtml(f)}</div>
+          <div>
+            <div style="font-family:'Chakra Petch';font-size:12px;font-weight:700;color:#f8fafc;">${f.tag}</div>
+            <div style="font-size:10px;color:#94a3b8;">ID: ${f.playerCode} · Pendiente</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="hbtn" data-viewplayer="${f.id}" style="padding:4px 7px;font-size:10px;">👁️</button>
+          <button type="button" class="hbtn" data-decfreq="${f.id}" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">CANCELAR</button>
+        </div>
+      </div>`).join('');
+    }
+    rPanel.innerHTML = htmlStr;
+  }
+
+  if (socialTab === 'search' && lastSearchResults.length > 0) {
+    renderSocialSearchResults(lastSearchResults);
+  }
+}
+
+function renderSocialSearchResults(list) {
+  const box = document.getElementById('socialSearchResults');
+  if (!box) return;
+  if (!list || list.length === 0) {
+    box.innerHTML = `<div style="font-size:11px;color:#fbbf24;padding:14px 10px;text-align:center;border:1px dashed rgba(251,191,36,0.35);border-radius:8px;">
+      No se encontraron jugadores con ese ID o nombre.<br>
+      <span style="font-size:9.5px;color:#94a3b8;">Si el ID existe en Supabase, asegúrate de que la política SELECT de <b>perfiles</b> permita ver otros jugadores.</span>
+    </div>`;
+    return;
+  }
+  const friendSet = new Set(profile.friends.map((f) => f.id));
+  const incSet = new Set(profile.incomingRequests.map((f) => f.id));
+  const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
+
+  box.innerHTML = list.map((p) => {
+    const rel = friendSet.has(p.id) ? 'friend' : (incSet.has(p.id) ? 'incoming' : (outSet.has(p.id) ? 'outgoing' : 'none'));
+    const isOnline = onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
+    let actBtn = `<button type="button" class="hbtn" data-sendfreq="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#10b981;">＋ AMISTAD</button>`;
+    if (rel === 'friend') actBtn = `<button type="button" class="hbtn" data-invfriend="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#34d399;">📨 INVITAR</button>`;
+    else if (rel === 'incoming') actBtn = `<button type="button" class="hbtn" data-accfreq="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#10b981;background:rgba(16,185,129,0.24);">✔ ACEPTAR</button>`;
+    else if (rel === 'outgoing') actBtn = `<button type="button" class="hbtn" disabled style="padding:5px 9px;font-size:10px;opacity:0.6;">⏳ PENDIENTE</button>`;
+
+    return `<div class="fr-row">
+      <div style="display:flex;align-items:center;gap:9px;cursor:pointer;" data-viewplayer="${p.id}">
+        <div class="fr-av">${makeFriendAvatarHtml(p)}</div>
+        <div>
+          <div style="font-family:'Chakra Petch';font-size:12.5px;font-weight:700;color:#f8fafc;">${p.tag}</div>
+          <div style="font-size:10px;color:#94a3b8;"><span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>ID: ${p.playerCode} · ${p.bajas_totales || 0} bajas</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button type="button" class="hbtn" data-viewplayer="${p.id}" style="padding:5px 9px;font-size:10px;">👁️ PERFIL</button>
+        ${actBtn}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== VER PERFIL COMPLETO DE CUALQUIER AMIGO O JUGADOR BUSCADO =====
+async function openViewPlayerModal(targetId) {
+  if (!targetId) return;
+  const cached = [...profile.friends, ...profile.incomingRequests, ...profile.outgoingRequests, ...lastSearchResults]
+    .find((x) => x.id === targetId || String(x.playerCode) === String(targetId));
+
+  document.getElementById('viewPlayerModal').classList.remove('hidden');
+  document.getElementById('vpTagTitle').textContent = cached?.tag || 'Cargando perfil...';
+  document.getElementById('vpIdChip').textContent = `ID: ${cached?.playerCode || '...'}`;
+
+  const full = await fetchPlayerFullProfile(targetId, cached);
+  if (!full) { showToast('⚠️ No se pudo cargar el perfil'); document.getElementById('viewPlayerModal').classList.add('hidden'); return; }
+  viewingPlayerCard = full;
+  renderViewPlayerModal(full);
+}
+
+function renderViewPlayerModal(p) {
+  renderAvatarBox(document.getElementById('vpAvatarBox'), p.avatarUrl);
+  document.getElementById('vpTagTitle').textContent = p.tag;
+  document.getElementById('vpIdChip').textContent = `ID: ${p.playerCode}`;
+  const isOnline = onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
+  const onEl = document.getElementById('vpOnlineTxt');
+  if (onEl) {
+    onEl.innerHTML = `<span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>${isOnline ? 'En línea' : 'Desconectado'}`;
+  }
+
+  document.getElementById('vpKills').textContent = String(p.bajas_totales || 0);
+  document.getElementById('vpBosses').textContent = String(p.jefes_derrotados || 0);
+  document.getElementById('vpMaxWave').textContent = String(p.ronda_maxima || 0);
+  document.getElementById('vpMatches').textContent = String(p.partidas_jugadas || 0);
+
+  document.getElementById('vpSkin').textContent = SWAT_SKINS[p.skin]?.name || 'S.A.S. Negro';
+  document.getElementById('vpHg').textContent = HEADGEAR_MODES[p.headgear]?.name || 'Sin Casco';
+  document.getElementById('vpPrim').textContent = WEAPON_DB[p.wep]?.name || 'AK-47';
+  document.getElementById('vpSec').textContent = WEAPON_DB[p.secondary]?.name || 'Glock 17';
+
+  const actRow = document.getElementById('vpActionsRow');
+  const inSquad = (mp.members || []).some((m) => m.id === p.id);
+  if (p.relation === 'friend') {
+    actRow.innerHTML = `
+      <button type="button" class="hbtn" data-vp-action="invite" style="flex:1;padding:7px;border-color:#10b981;background:rgba(16,185,129,0.22);" ${inSquad ? 'disabled' : ''}>${inSquad ? '✔ YA EN TU EQUIPO' : '📨 INVITAR AL EQUIPO'}</button>
+      <button type="button" class="hbtn" data-vp-action="remove" style="padding:7px 10px;border-color:#ef4444;color:#fecaca;">ELIMINAR</button>
+    `;
+  } else if (p.relation === 'incoming') {
+    actRow.innerHTML = `
+      <button type="button" class="hbtn" data-vp-action="accept" style="flex:1;padding:7px;border-color:#10b981;background:rgba(16,185,129,0.26);">✔ ACEPTAR AMISTAD</button>
+      <button type="button" class="hbtn" data-vp-action="decline" style="padding:7px 10px;border-color:#ef4444;color:#fecaca;">RECHAZAR</button>
+    `;
+  } else if (p.relation === 'outgoing') {
+    actRow.innerHTML = `
+      <button type="button" class="hbtn" disabled style="flex:1;padding:7px;opacity:0.65;">⏳ SOLICITUD ENVIADA</button>
+      <button type="button" class="hbtn" data-vp-action="decline" style="padding:7px 10px;border-color:#ef4444;color:#fecaca;">CANCELAR</button>
+    `;
+  } else {
+    actRow.innerHTML = `
+      <button type="button" class="hbtn" data-vp-action="add" style="flex:1;padding:7px;border-color:#10b981;background:rgba(16,185,129,0.24);">＋ ENVIAR SOLICITUD DE AMISTAD</button>
+    `;
+  }
+
+  const pLogros = Array.isArray(p.logros) ? p.logros : [];
+  const knownIds = new Set(ACHIEVEMENTS_DB.map((a) => a.id));
+  const legacyItems = pLogros
+    .filter((id) => !knownIds.has(id))
+    .map((id) => {
+      const m = LEGACY_LOGRO_NAMES[id];
+      return { id, name: m?.name || String(id).replace(/[_-]+/g, ' ').toUpperCase(), desc: m?.desc || 'Logro desbloqueado', icon: m?.icon || '🏅' };
+    });
+  const unlockedList = [...ACHIEVEMENTS_DB.filter((a) => pLogros.includes(a.id)), ...legacyItems];
+  document.getElementById('vpAchCount').textContent = `${unlockedList.length} desbloqueados`;
+  document.getElementById('vpAchGrid').innerHTML = unlockedList.length === 0
+    ? `<div style="font-size:11px;color:#94a3b8;grid-column:1/-1;padding:8px;">Este jugador aún no tiene logros registrados.</div>`
+    : unlockedList.map((a) => `<div class="ach-item done">
+        <div class="ach-ico">${a.icon}</div>
+        <div><div class="ach-name">${a.name} ✔</div><div class="ach-desc">${a.desc}</div></div>
+      </div>`).join('');
+}
+
+async function inviteFriendAutoTeam(friend) {
+  if (!friend) return;
+  showToast(`📨 Creando equipo e invitando a ${friend.tag}...`);
+  const res = await sendDirectFriendInvite(friend, { map: selectedMap, diff: selectedDiff, fillBots: includeBots });
+  if (res.error) { showToast('⚠️ ' + res.error); return; }
+  const link = `${window.location.origin}${window.location.pathname}?room=${res.roomCode}`;
+  if (navigator.clipboard) { try { await navigator.clipboard.writeText(link); } catch {} }
+  showToast(`✔ Invitación enviada a ${friend.tag} (equipo creado)`);
+  rebuildLobbySquad(lobbySubScreen === 'squad');
+  if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
 }
 
 function clearRemotePlayers() {
@@ -2391,8 +2659,7 @@ function upsertRemotePlayer(data) {
 
 function startMatch(fromRemoteStart = false) {
   syncProfileToLocals();
-  includeBots = (squadMode === 'bots');
-  if (!fromRemoteStart && squadMode === 'mp' && mp.active && mp.isHost) {
+  if (!fromRemoteStart && mp.active && mp.isHost) {
     broadcastMatchStart({ map: selectedMap, diff: selectedDiff, fillBots: includeBots });
   }
 
@@ -2400,7 +2667,7 @@ function startMatch(fromRemoteStart = false) {
   clearWeaponStudio();
   clearRemotePlayers();
   document.body.classList.add('in-game');
-  ['lobby', 'mapSelectScreen', 'squadLobbyScreen', 'armoryOverlay', 'lobbyShopOverlay', 'inventoryOverlay', 'profileModal', 'settingsModal'].forEach((id) => {
+  ['lobby', 'mapSelectScreen', 'squadLobbyScreen', 'armoryOverlay', 'lobbyShopOverlay', 'inventoryOverlay', 'profileModal', 'friendsModal', 'viewPlayerModal', 'settingsModal'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById('hud').classList.remove('hidden');
@@ -2445,7 +2712,7 @@ function enterLobby() {
   clearRemotePlayers();
   document.body.classList.remove('in-game');
   document.exitPointerLock?.();
-  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn'].forEach((id) => {
+  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById('scopeOverlay').classList.remove('show');
@@ -3607,65 +3874,165 @@ bindTap('profIdChip', async () => {
   }
 });
 
-document.getElementById('sqModePick').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-sqmode]'); if (!b) return;
-  squadMode = b.dataset.sqmode;
-  if (squadMode !== 'mp' && mp.active) await leaveMultiplayerRoom();
-  rebuildLobbySquad(true);
-  renderSquadLobbyUI();
+// ===== LOBBY PRINCIPAL: ICONO DE AMIGOS + MODAL SOCIAL (AMIGOS / BUSCAR POR ID / SOLICITUDES) =====
+bindTap('lobbyFriendsBtn', () => openFriendsModal('friends'));
+bindTap('sqOpenSearchBtn', () => openFriendsModal('search'));
+bindTap('closeFriendsModalBtn', () => document.getElementById('friendsModal').classList.add('hidden'));
+bindTap('closeViewPlayerBtn', () => document.getElementById('viewPlayerModal').classList.add('hidden'));
+bindTap('socialRefreshBtn', async () => {
+  showToast('↻ Actualizando amigos...');
+  await refreshFriendsFromCloud();
+  syncLobbyMetaUI();
+  renderSocialModal();
+  if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+});
+bindTap('socialMyIdChip', async () => {
+  try {
+    if (navigator.clipboard) await navigator.clipboard.writeText(profile.playerCode);
+    showToast(`📋 Tu ID copiado: ${profile.playerCode}`);
+  } catch {
+    showToast(`Tu ID: ${profile.playerCode}`);
+  }
 });
 
-bindTap('toggleAddFriendBtn', () => {
-  const row = document.getElementById('addFriendRow');
-  if (!row) return;
-  row.classList.toggle('hidden');
-  if (!row.classList.contains('hidden')) document.getElementById('addFriendInput')?.focus();
+document.getElementById('socialTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stab]'); if (!b) return;
+  socialTab = b.dataset.stab;
+  renderSocialModal();
+  if (socialTab === 'search') document.getElementById('socialSearchInput')?.focus();
 });
 
-bindTap('addFriendConfirmBtn', async () => {
-  const inp = document.getElementById('addFriendInput');
-  const q = inp?.value || '';
-  const res = await addFriendByIdOrTag(q);
-  if (res.error) { showToast('⚠️ ' + res.error); return; }
-  if (inp) inp.value = '';
-  document.getElementById('addFriendRow')?.classList.add('hidden');
-  showToast(`✔ Amigo agregado: ${res.friend.tag} (${res.friend.playerCode})`);
-  renderFriendsListUI();
+async function runSocialSearch() {
+  const q = document.getElementById('socialSearchInput')?.value || '';
+  const box = document.getElementById('socialSearchResults');
+  if (box) box.textContent = 'Buscando jugador en Supabase...';
+  const res = await searchPlayersByQuery(q);
+  if (res.error) { if (box) box.textContent = '⚠️ ' + res.error; return; }
+  lastSearchResults = res.results || [];
+  renderSocialSearchResults(lastSearchResults);
+}
+bindTap('socialSearchBtn', runSocialSearch);
+document.getElementById('socialSearchInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') runSocialSearch();
 });
 
-document.getElementById('friendsListBox').addEventListener('click', async (e) => {
-  const remBtn = e.target.closest('[data-remfriend]');
-  if (remBtn) {
-    await removeFriend(remBtn.dataset.remfriend);
-    renderFriendsListUI();
-    showToast('Amigo eliminado de tu lista');
+// Delegación global para botones dentro de #friendsModal, #friendsListBox y #sqSlotsList!
+async function handleSocialClick(e) {
+  const viewEl = e.target.closest('[data-viewplayer]');
+  const invEl  = e.target.closest('[data-invfriend]');
+  const sendEl = e.target.closest('[data-sendfreq]');
+  const accEl  = e.target.closest('[data-accfreq]');
+  const decEl  = e.target.closest('[data-decfreq]');
+
+  if (invEl) {
+    const f = profile.friends.find((x) => x.id === invEl.dataset.invfriend) || lastSearchResults.find((x) => x.id === invEl.dataset.invfriend);
+    if (f) await inviteFriendAutoTeam(f);
     return;
   }
-  const invBtn = e.target.closest('[data-invfriend]');
-  if (!invBtn) return;
-  const fr = profile.friends.find((x) => x.id === invBtn.dataset.invfriend);
-  if (!fr) return;
-  showToast(`📨 Invitando a ${fr.tag}...`);
-  const res = await sendDirectFriendInvite(fr, { map: selectedMap, diff: selectedDiff });
-  if (res.error) { showToast('⚠️ ' + res.error); return; }
-  // Copiar enlace de invitación directo como respaldo si el amigo no está conectado en este instante
-  const link = `${window.location.origin}${window.location.pathname}?room=${res.roomCode}`;
-  if (navigator.clipboard) { try { await navigator.clipboard.writeText(link); } catch {} }
-  showToast(`✔ Invitación enviada a ${fr.tag}`);
+  if (sendEl) {
+    const target = lastSearchResults.find((x) => x.id === sendEl.dataset.sendfreq);
+    if (!target) return;
+    const res = await sendFriendRequest(target);
+    if (res.error) { showToast('⚠️ ' + res.error); return; }
+    showToast(res.status === 'accepted' ? `✔ ¡Ahora eres amigo de ${target.tag}!` : `📩 Solicitud enviada a ${target.tag}`);
+    syncLobbyMetaUI();
+    renderSocialModal();
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+    return;
+  }
+  if (accEl) {
+    const res = await acceptFriendRequest(accEl.dataset.accfreq);
+    if (res.error) { showToast('⚠️ ' + res.error); return; }
+    showToast('✔ Solicitud de amistad aceptada');
+    syncLobbyMetaUI();
+    renderSocialModal();
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+    return;
+  }
+  if (decEl) {
+    const res = await declineOrCancelFriendRequest(decEl.dataset.decfreq);
+    if (res.error) { showToast('⚠️ ' + res.error); return; }
+    showToast('Solicitud eliminada');
+    syncLobbyMetaUI();
+    renderSocialModal();
+    return;
+  }
+  if (viewEl) {
+    openViewPlayerModal(viewEl.dataset.viewplayer);
+  }
+}
+
+document.getElementById('friendsModal').addEventListener('click', handleSocialClick);
+document.getElementById('friendsListBox').addEventListener('click', handleSocialClick);
+document.getElementById('sqSlotsList').addEventListener('click', handleSocialClick);
+
+// Acciones dentro del modal de Ver Perfil de otro jugador
+document.getElementById('vpActionsRow').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vp-action]'); if (!b || !viewingPlayerCard) return;
+  const act = b.dataset.vpAction;
+  const p = viewingPlayerCard;
+  if (act === 'invite') {
+    await inviteFriendAutoTeam(p);
+    document.getElementById('viewPlayerModal').classList.add('hidden');
+  } else if (act === 'add') {
+    const res = await sendFriendRequest(p);
+    if (res.error) { showToast('⚠️ ' + res.error); return; }
+    showToast(res.status === 'accepted' ? `✔ ¡Ahora eres amigo de ${p.tag}!` : `📩 Solicitud enviada a ${p.tag}`);
+    p.relation = res.status === 'accepted' ? 'friend' : 'outgoing';
+    renderViewPlayerModal(p);
+    syncLobbyMetaUI();
+    renderSocialModal();
+  } else if (act === 'accept') {
+    const res = await acceptFriendRequest(p.id);
+    if (res.error) { showToast('⚠️ ' + res.error); return; }
+    showToast(`✔ Ahora eres amigo de ${p.tag}`);
+    p.relation = 'friend';
+    renderViewPlayerModal(p);
+    syncLobbyMetaUI();
+    renderSocialModal();
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  } else if (act === 'decline') {
+    await declineOrCancelFriendRequest(p.id);
+    showToast('Solicitud cancelada');
+    p.relation = 'none';
+    renderViewPlayerModal(p);
+    syncLobbyMetaUI();
+    renderSocialModal();
+  } else if (act === 'remove') {
+    await removeFriend(p.id);
+    showToast(`Eliminaste a ${p.tag} de tus amigos`);
+    p.relation = 'none';
+    renderViewPlayerModal(p);
+    syncLobbyMetaUI();
+    renderSocialModal();
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  }
+});
+
+// ===== LOBBY DE EQUIPO IMPLÍCITO: BOTS OPCIONAL + SALIR DEL EQUIPO =====
+document.getElementById('sqBotsToggle').addEventListener('change', (e) => {
+  includeBots = !!e.target.checked;
   rebuildLobbySquad(true);
   renderSquadLobbyUI();
+});
+
+bindTap('sqLeaveTeamBtn', async () => {
+  await leaveMultiplayerRoom();
+  showToast('Saliste del equipo');
+  rebuildLobbySquad(lobbySubScreen === 'squad');
+  if (lobbySubScreen === 'squad') renderSquadLobbyUI();
 });
 
 async function handleJoinRoomCode(code) {
-  showToast('🌐 Uniéndote al escuadrón...');
+  showToast('🌐 Uniéndote al equipo...');
   const res = await joinMultiplayerRoom(code);
   if (res.error) { showToast('⚠️ ' + res.error); return; }
   if (res.info?.mapa) selectedMap = res.info.mapa;
   if (res.info?.dificultad) selectedDiff = res.info.dificultad;
-  squadMode = 'mp';
-  showToast('✔ Te uniste al escuadrón');
-  rebuildLobbySquad(true);
-  renderSquadLobbyUI();
+  if (typeof res.info?.rellenar_bots === 'boolean') includeBots = res.info.rellenar_bots;
+  showToast('✔ Te uniste al equipo');
+  rebuildLobbySquad(lobbySubScreen === 'squad');
+  if (lobbySubScreen === 'squad') renderSquadLobbyUI();
 }
 
 let pendingInvite = null;
@@ -3682,7 +4049,6 @@ bindTap('acceptInviteBtn', async () => {
   if (!inv) return;
   if (inv.map) selectedMap = inv.map;
   if (inv.diff) selectedDiff = inv.diff;
-  squadMode = 'mp';
   setLobbySubScreen('squad');
   await handleJoinRoomCode(inv.roomCode);
 });
@@ -3692,34 +4058,29 @@ bindTap('declineInviteBtn', () => {
 });
 
 mp.onFriendOnlineChanged = () => {
-  if (state === 'lobby' && lobbySubScreen === 'squad' && squadMode === 'mp') renderFriendsListUI();
+  if (state === 'lobby' && lobbySubScreen === 'squad') renderFriendsListUI();
+  if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
+};
+mp.onSocialUpdated = (toastMsg) => {
+  if (toastMsg) showToast(toastMsg);
+  syncLobbyMetaUI();
+  if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
+  if (state === 'lobby' && lobbySubScreen === 'squad') renderSquadLobbyUI();
 };
 mp.onMembersChanged = () => {
-  if (state === 'lobby' && lobbySubScreen === 'squad') {
-    rebuildLobbySquad(true);
-    renderSquadLobbyUI();
+  if (state === 'lobby') {
+    rebuildLobbySquad(lobbySubScreen === 'squad');
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+    if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
   }
 };
 mp.onStartMatch = (payload) => {
   if (payload?.map) selectedMap = payload.map;
   if (payload?.diff) selectedDiff = payload.diff;
+  if (typeof payload?.fillBots === 'boolean') includeBots = payload.fillBots;
   if (state !== 'playing') startMatch(true);
 };
-mp.onPeerState = (payload) => {
-  if (state === 'playing') upsertRemotePlayer(payload);
-};
-mp.onPeerShot = (payload) => {
-  if (state !== 'playing' || !payload) return;
-  const rp = remotePlayers.get(payload.id);
-  if (rp) triggerCharacterMuzzleFlash(rp.mesh);
-  if (payload.from && payload.dir) {
-    const a = new THREE.Vector3(...payload.from);
-    const b = a.clone().addScaledVector(new THREE.Vector3(...payload.dir).normalize(), 28);
-    addBallisticTracer(a, b);
-  }
-};
 
-// ===== SINCRONIZACIÓN AUTORITATIVA DE ZOMBIES EN MULTIJUGADOR (HOST <-> CLIENTES) =====
 mp.onPeerZombieHit = (payload) => {
   if (state !== 'playing' || !mp.active || !mp.isHost || !payload) return;
   const idx = zombies.findIndex((z) => z.id === payload.zid);
@@ -4729,6 +5090,7 @@ function loop(now) {
       if (state === 'lobby' && lobbySubScreen === 'main') rebuildLobbySquad(false);
       if (state === 'lobby' && lobbySubScreen === 'squad') renderSquadLobbyUI();
       if (!document.getElementById('profileModal').classList.contains('hidden')) renderProfileModal();
+      if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
     });
 
     window.__nxsBooted = true;
@@ -4740,7 +5102,6 @@ function loop(now) {
     const inviteCode = new URLSearchParams(window.location.search).get('room');
     if (inviteCode && inviteCode.trim().length >= 4) {
       setTimeout(async () => {
-        squadMode = 'mp';
         setLobbySubScreen('squad');
         await handleJoinRoomCode(inviteCode);
       }, 650);
