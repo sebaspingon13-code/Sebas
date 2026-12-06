@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=45';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=45';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterVestCamo, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=45';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastMatchSnapshot, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=45';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=45';
-import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=45';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=47';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=47';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterVestCamo, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=47';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastMatchSnapshot, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=47';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=47';
+import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=47';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -22,6 +22,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true; // Más veloz que PCFSoftShadowMap en GPUs móviles Adreno/Mali
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 
 const defaultRes = isNativeTouch ? 0.85 : 1.0;
 const prefs = {

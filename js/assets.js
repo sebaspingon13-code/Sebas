@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=45';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=45';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=47';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=47';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -31,6 +31,42 @@ const loader = new FBXLoader();
 const weaponProtos = new Map();
 const processedWeaponGeos = new WeakMap();
 let swatProto = null;
+
+// Volumen adicional de equipo táctico: placa, portacargadores, radio,
+// hombreras y rodilleras. Son piezas ligeras montadas en huesos, de modo que
+// hacen visible la silueta del operador sin añadir un segundo personaje.
+function addOperatorGearDetails(root, bones, skinCfg) {
+  const polymer = new THREE.MeshStandardMaterial({ color: skinCfg.vestHex, roughness: 0.62, metalness: 0.12 });
+  const dark = new THREE.MeshStandardMaterial({ color: skinCfg.metalHex, roughness: 0.38, metalness: 0.58 });
+  const accent = new THREE.MeshStandardMaterial({ color: skinCfg.badge, emissive: skinCfg.badge, emissiveIntensity: 0.22, roughness: 0.42 });
+  const addBox = (parent, size, pos, mat, rot = null) => {
+    if (!parent) return;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(size[0], size[1], size[2]), mat);
+    m.position.set(pos[0], pos[1], pos[2]);
+    if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
+    m.receiveShadow = true;
+    parent.add(m);
+  };
+  const addPad = (parent, pos, scale, mat) => {
+    if (!parent) return;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), mat);
+    m.position.set(pos[0], pos[1], pos[2]);
+    m.scale.set(scale[0], scale[1], scale[2]);
+    m.receiveShadow = true;
+    parent.add(m);
+  };
+  const spine = bones.Spine1 || bones.Spine;
+  addBox(spine, [0.24, 0.30, 0.045], [0, 0.015, -0.205], polymer, [0.05, 0, 0]);
+  addBox(spine, [0.072, 0.16, 0.055], [-0.105, -0.025, -0.235], dark, [0, 0.05, -0.04]);
+  addBox(spine, [0.072, 0.16, 0.055], [ 0.105, -0.025, -0.235], dark, [0, -0.05, 0.04]);
+  addBox(spine, [0.025, 0.16, 0.025], [0, 0.025, -0.238], accent);
+  addBox(spine, [0.035, 0.19, 0.035], [0.17, 0.12, -0.13], dark, [0.15, 0.1, 0]);
+  addPad(bones.LeftArm, [0, 0.02, -0.005], [0.105, 0.075, 0.07], polymer);
+  addPad(bones.RightArm, [0, 0.02, -0.005], [0.105, 0.075, 0.07], polymer);
+  addPad(bones.LeftLeg, [0, 0.02, -0.025], [0.078, 0.055, 0.045], dark);
+  addPad(bones.RightLeg, [0, 0.02, -0.025], [0.078, 0.055, 0.045], dark);
+  root.userData.operatorGear = true;
+}
 
 const _qTmp = new THREE.Quaternion();
 const _qTmp2 = new THREE.Quaternion();
@@ -1063,6 +1099,7 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
     }
     applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode, vestCamo);
   }
+  addOperatorGearDetails(root, bones, skinCfg);
 
   // Piernas paralelas y naturales
   const fixStance = (bn, rz) => {

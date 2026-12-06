@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=45';
+import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=47';
 
 
 // ===== BATCHING ESTÁTICO DE ESCENARIO (UNE ~350 MESHES EN ~18 DRAW CALLS -> +20 FPS EN CELULAR!) =====
@@ -115,6 +115,45 @@ function addGroundDecal(worldGroup, kind, x, z, sx, sz, rotY = 0) {
   m.rotation.z = rotY;
   m.position.set(x, 0.042, z);
   worldGroup.add(m);
+}
+
+function addPortVisualStory(worldGroup) {
+  const frameMat = getPbrMaterial('rusted_metal', '#343a40', 2);
+  const hazardMat = new THREE.MeshStandardMaterial({ color: '#e1a51b', roughness: 0.55, metalness: 0.12 });
+  const redMat = getPbrMaterial('rusted_metal', '#8f2927', 2);
+  const addSign = (x, y, z, rotY, text, bg, fg) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, y, 0.08), frameMat);
+    post.position.set(x, y * 0.5, z);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.58, 0.055), makeSignMaterial(text, bg, fg));
+    board.position.set(x, y + 0.28, z); board.rotation.y = rotY;
+    post.rotation.y = rotY; board.castShadow = true;
+    worldGroup.add(post, board);
+  };
+  addSign(-7.0, 2.15, -10.0, 0.18, 'MUELLE 04', '#17212b', '#fbbf24');
+  addSign( 8.0, 2.15,  10.0, Math.PI + 0.22, 'ZONA ROJA', '#3f1518', '#fca5a5');
+  addSign(21.0, 1.9, -16.0, -Math.PI * 0.5, 'CARGA', '#17212b', '#93c5fd');
+
+  // Barras diagonales de peligro sobre dos bloques, para romper la repetición
+  // de contenedores lisos y dar escala industrial al mapa.
+  [[-14, 3.16, -11, 8.0, 3.0], [15, 3.16, 11, 8.0, 3.0]].forEach(([x, y, z, w, d], idx) => {
+    for (let i = -2; i <= 2; i++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.018, d * 0.82), hazardMat);
+      stripe.position.set(x + i * 1.35, y, z + (idx ? i * 0.08 : 0));
+      stripe.rotation.y = idx ? -0.55 : 0.55;
+      stripe.userData.noMerge = true;
+      worldGroup.add(stripe);
+    }
+  });
+
+  // Charcos pequeños y manchas de óxido cerca de zonas de carga: más lectura
+  // de suelo sin introducir física adicional.
+  [[-11.5, -10.2, 1.5, 0.8], [13.0, 9.0, 1.8, 1.0], [19.0, -12.5, 1.2, 0.7]].forEach(([x, z, sx, sz], i) => {
+    addGroundDecal(worldGroup, i === 1 ? 'oil' : 'puddle', x, z, sx, sz, i * 0.6);
+  });
+  const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.75, 10), redMat);
+  [[-20, -19], [20, -19], [-20, 19], [20, 19]].forEach(([x, z]) => {
+    const b = bollard.clone(); b.position.set(x, 0.38, z); b.castShadow = true; worldGroup.add(b);
+  });
 }
 
 export function createSkyDome(topHex, midHex, botHex, sunHex = '#ffe7b3') {
@@ -870,6 +909,8 @@ export function buildGameMap(mapId, worldGroup, scene, physics) {
       [-3.5, 14.5, 'rubble'], [11.5, -7.5, 'rubble'], [-15.2, -16.5, 'rubble'], [19.0, 15.5, 'rubble'],
       [-2.2, -9.8, 'plank'], [6.4, 15.2, 'plank'], [-17.5, 12.2, 'plank']
     ], 'port');
+
+    addPortVisualStory(worldGroup);
 
     [[-7.2, -18, true], [7.2, -18, false], [-7.2, 20, false], [7.2, 20, true], [-20, -7.2, false], [20, 7.2, false]].forEach(([lx, lz, wl]) => addLampPost(worldGroup, lx, lz, wl));
 
