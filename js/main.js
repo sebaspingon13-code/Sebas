@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, VEST_MODES, VEST_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=41';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=41';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms, createLobbyNameplate } from './assets.js?v=41';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=41';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=41';
-import { preloadWeaponIcons, getWeaponIconImgHtml } from './icons.js?v=41';
-import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=41';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=42';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=42';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterVestCamo, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=42';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=42';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=42';
+import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=42';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -106,8 +105,6 @@ applyVisualFilter(prefs.filter);
 // Siluetas SVG compactas por tipo de arma para el HUD inferior minimalista (icono + balas!)
 function getWeaponIconSvg(spec) {
   const id = spec?.id || 'ak47';
-  const realImg = getWeaponIconImgHtml(id, 'wep-ic-img', '');
-  if (realImg) return realImg;
   if (id === 'minigun') {
     return '<svg viewBox="0 0 64 26" fill="currentColor"><rect x="4" y="8" width="14" height="10" rx="2"/><rect x="18" y="6" width="12" height="14" rx="2"/><rect x="30" y="7" width="30" height="2.4"/><rect x="30" y="11.8" width="30" height="2.4"/><rect x="30" y="16.6" width="30" height="2.4"/><rect x="44" y="6" width="3" height="14"/><path d="M12 6h14v2H12z"/></svg>';
   }
@@ -619,11 +616,11 @@ let lobbySubScreen = 'main'; // 'main' | 'map' | 'squad' | 'armory' | 'shop' | '
 let lobbyPreviewId = profile.primary;
 let selectedSkin = profile.skin;
 let selectedHeadgear = profile.headgear;
-let selectedVest = profile.vest;
 let armorySlot = 'primary';
 let armorySelectedWep = profile.primary;
 let lobbyShopTab = 'weapons';
 let lobbyShopSelectedId = 'm16a4';
+let lobbyVestPreviewCamo = profile.vestCamo || 'blackops';
 let invFilter = 'all';
 let weaponStudioGroup = null;
 let weaponStudioDrag = { active: false, x: 0, y: 0, rotY: 0.55, rotX: 0.08 };
@@ -1940,7 +1937,6 @@ function syncProfileToLocals() {
   prefs.playerName = profile.tag;
   selectedSkin = profile.skin;
   selectedHeadgear = profile.headgear;
-  selectedVest = profile.vest;
   lobbyPreviewId = profile.primary;
 }
 
@@ -1983,13 +1979,9 @@ function syncLobbyMetaUI() {
   const sqBan = document.getElementById('sqMapBanner');
   if (sqBan) sqBan.textContent = `${MAP_LABELS[selectedMap] || 'ZONA PORTUARIA'} · ${DIFF_LABELS[selectedDiff] || 'NORMAL'}`;
   const retTeamBtn = document.getElementById('lobbyReturnTeamBtn');
-  const playBtnEl = document.getElementById('playBtn');
   if (retTeamBtn) {
     retTeamBtn.classList.toggle('hidden', !mp.active);
     if (mp.active) retTeamBtn.textContent = `👥 VOLVER AL EQUIPO (${Math.max(1, mp.members?.length || 1)}/4)`;
-  }
-  if (playBtnEl) {
-    playBtnEl.classList.toggle('hidden', !!mp.active);
   }
   const reqCnt = (profile.incomingRequests || []).length;
   const badgeEl = document.getElementById('friendsReqBadge');
@@ -2088,14 +2080,15 @@ function rebuildLobbySquad(showTeammates = false, previewOverride = null) {
   lobbySquadGroup = new THREE.Group();
   lobbySquadGroup.position.set(0, 0.10, 0);
 
+  // En el Lobby Principal SOLO apareces tú; los compañeros alineados salen únicamente en el Lobby de Equipo!
   const showLineup = !!showTeammates;
   lobbySquadGroup.rotation.y = showLineup ? 0 : lobbyDrag.rotY;
   lobbyMembers = [];
 
   const mySkin = previewOverride?.skin || profile.skin;
   const myHg   = previewOverride?.headgear || profile.headgear;
-  const myVest = previewOverride?.vest !== undefined ? previewOverride.vest : profile.vest;
   const myWep  = previewOverride?.wep || profile.primary;
+  const myVest = previewOverride?.vestCamo || profile.vestCamo || 'blackops';
 
   if (!showLineup) {
     const me = createSwatCharacter(mySkin, (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, myHg, myVest);
@@ -2104,40 +2097,28 @@ function rebuildLobbySquad(showTeammates = false, previewOverride = null) {
     lobbySquadGroup.add(me);
     lobbyMembers.push(me);
   } else {
-    const myRole = mp.active ? (mp.isHost ? 'LÍDER' : 'TÚ') : 'TÚ';
-    const lineup = [{
-      name: profile.tag, role: myRole, accent: '#34d399',
-      skin: mySkin, badge: (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, hg: myHg, vest: myVest, wep: myWep
-    }];
+    const lineup = [{ skin: mySkin, badge: (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, hg: myHg, wep: myWep, vestCamo: myVest }];
     if (mp.active) {
       const myId = mp.sessionId;
       for (const m of mp.members) {
         if (m.id === myId || lineup.length >= 4) continue;
-        lineup.push({
-          name: m.tag || 'Amigo', role: m.isHost ? 'LÍDER' : 'AMIGO', accent: m.isHost ? '#fbbf24' : '#34d399',
-          skin: m.skin || 'woodland', badge: '#34d399', hg: m.headgear || 'helmet', vest: m.vest || 'vest_tactical', wep: m.wep || 'm16a4'
-        });
+        lineup.push({ skin: m.skin || 'woodland', badge: '#34d399', hg: m.headgear || 'helmet', wep: m.wep || 'm16a4', vestCamo: m.vestCamo || 'blackops' });
       }
     }
-    if (includeBots) {
+    if (showTeammates && includeBots) {
       for (const d of BOT_SQUAD_DEFS) {
         if (lineup.length >= 4) break;
-        lineup.push({
-          name: d.name, role: 'BOT', accent: '#38bdf8',
-          skin: d.skin, badge: d.color, hg: d.headgear || 'helmet', vest: 'vest_tactical', wep: d.wep
-        });
+        lineup.push({ skin: d.skin, badge: d.color, hg: d.headgear || 'helmet', wep: d.wep, vestCamo: 'blackops' });
       }
     }
     const count = lineup.length;
-    const spacing = 1.08;
+    const spacing = 1.06;
     const startX = -((count - 1) * spacing) * 0.5;
     for (let i = 0; i < count; i++) {
       const it = lineup[i];
-      const ch = createSwatCharacter(it.skin, it.badge, it.hg, it.vest);
+      const ch = createSwatCharacter(it.skin, it.badge, it.hg, it.vestCamo || 'blackops');
       ch.position.set(startX + i * spacing, 0, 0);
       equipCharacterWeapon(ch, it.wep);
-      const np = createLobbyNameplate(it.name, it.role, WEAPON_DB[it.wep]?.name || '', it.accent);
-      ch.add(np);
       lobbySquadGroup.add(ch);
       lobbyMembers.push(ch);
     }
@@ -2196,8 +2177,6 @@ function renderProfileModal() {
 
   document.getElementById('profSavedSkin').textContent = SWAT_SKINS[profile.skin]?.name || 'S.A.S. Negro';
   document.getElementById('profSavedHg').textContent = HEADGEAR_MODES[profile.headgear]?.name || 'Sin Casco';
-  const pvEl = document.getElementById('profSavedVest');
-  if (pvEl) pvEl.textContent = VEST_MODES[profile.vest]?.name || 'Sin Chaleco';
   document.getElementById('profSavedPrim').textContent = WEAPON_DB[profile.primary]?.name || 'AK-47';
   document.getElementById('profSavedSec').textContent = WEAPON_DB[profile.secondary]?.name || 'Glock 17';
 
@@ -2267,9 +2246,7 @@ function renderArmoryUI() {
     const w = WEAPON_DB[id];
     const on = id === armorySelectedWep;
     const eq = (armorySlot === 'primary' ? profile.primary : profile.secondary) === id;
-    const ic = getWeaponIconImgHtml(id, 'wep-ic-card', '');
     return `<button type="button" class="st-card ${on ? 'on' : ''} ${eq ? 'owned' : ''}" data-armwep="${id}">
-      ${ic}
       <div class="sc-n">${w.name}</div>
       <div class="sc-p">${eq ? '✔ EQUIPADA' : w.cat}</div>
     </button>`;
@@ -2311,9 +2288,7 @@ function renderLobbyShopUI() {
     stripEl.innerHTML = WEAPON_LIST.map((id) => {
       const it = WEAPON_DB[id];
       const own = profile.ownedWeapons.includes(id);
-      const ic = getWeaponIconImgHtml(id, 'wep-ic-card', '');
       return `<button type="button" class="st-card ${id === lobbyShopSelectedId ? 'on' : ''} ${own ? 'owned' : ''}" data-lsitem="${id}">
-        ${ic}
         <div class="sc-n">${it.name}</div>
         <div class="sc-p">${own ? '✔ EN ALMACÉN' : fmtNaes(it.price) + ' Naes'}</div>
       </button>`;
@@ -2342,27 +2317,37 @@ function renderLobbyShopUI() {
     clearWeaponStudio();
     rebuildLobbySquad(false, { headgear: hg.id });
 
-  } else if (lobbyShopTab === 'vests') {
-    if (!VEST_MODES[lobbyShopSelectedId]) lobbyShopSelectedId = 'vest_light';
-    const vs = VEST_MODES[lobbyShopSelectedId];
-    const owned = profile.ownedVests.includes(vs.id);
+  } else if (lobbyShopTab === 'vest') {
+    const camoNames = {
+      blackops: { name: 'Black Ops', swatch: '#252a32', desc: 'Negro táctico de baja visibilidad' },
+      woodland: { name: 'Woodland', swatch: '#526044', desc: 'Verde bosque y tierra' },
+      multicam: { name: 'Multicam', swatch: '#998365', desc: 'Tonos arena y vegetación seca' },
+      urban: { name: 'Urbano', swatch: '#59616b', desc: 'Gris urbano de baja visibilidad' }
+    };
+    if (!camoNames[lobbyVestPreviewCamo]) lobbyVestPreviewCamo = profile.vestCamo || 'blackops';
+    const selected = camoNames[lobbyVestPreviewCamo];
     statsBox.classList.add('hidden');
-    document.getElementById('lsItemName').textContent = vs.name;
-    document.getElementById('lsItemCat').textContent = `Chaleco Antibalas · +${vs.bonusHp} HP máx`;
-    document.getElementById('lsItemDesc').textContent = vs.desc;
-    buyBtn.textContent = owned ? '✔ EN ALMACÉN · EQUIPAR AHORA' : `COMPRAR · ${fmtNaes(vs.price)} Naes`;
-    buyBtn.style.background = owned ? 'linear-gradient(135deg,#059669,#047857)' : 'linear-gradient(135deg,#ea580c,#b91c1c)';
-
-    stripEl.innerHTML = VEST_LIST.map((id) => {
-      const it = VEST_MODES[id];
-      const own = profile.ownedVests.includes(id);
-      return `<button type="button" class="st-card ${id === lobbyShopSelectedId ? 'on' : ''} ${own ? 'owned' : ''}" data-lsitem="${id}">
-        <div class="sc-n">🦺 ${it.name}</div>
-        <div class="sc-p">${own ? '✔ EN ALMACÉN' : fmtNaes(it.price) + ' Naes'}</div>
-      </button>`;
-    }).join('');
+    document.getElementById('lsItemName').textContent = 'PORTAPLACAS MOLLE';
+    document.getElementById('lsItemCat').textContent = 'MODELO ÚNICO · CHALECO TÁCTICO';
+    document.getElementById('lsItemDesc').textContent = 'Un solo modelo de chaleco para todos los operadores. El camuflaje se configura aquí y permanece independiente del uniforme.';
+    buyBtn.textContent = `APLICAR CAMUFLAJE · ${selected.name.toUpperCase()}`;
+    buyBtn.style.background = 'linear-gradient(135deg,#059669,#047857)';
+    stripEl.innerHTML = `
+      <div class="st-card owned on" style="min-width:190px;cursor:default;">
+        <div class="sc-n">🛡️ PORTAPLACAS MOLLE</div>
+        <div class="sc-p">ÚNICO MODELO DISPONIBLE</div>
+      </div>
+      <div class="vest-camo-picker">
+        <div class="vest-camo-title">ELIGE EL CAMUFLAJE DEL CHALECO</div>
+        ${Object.entries(camoNames).map(([id, item]) => `
+          <button type="button" class="vest-camo-option ${id === lobbyVestPreviewCamo ? 'selected' : ''}" data-vest-camo="${id}">
+            <span class="vest-camo-swatch" style="background:${item.swatch}"></span>
+            <span><b>${item.name}</b><small>${item.desc}</small></span>
+            <span class="vest-camo-check">${id === lobbyVestPreviewCamo ? '✓' : ''}</span>
+          </button>`).join('')}
+      </div>`;
     clearWeaponStudio();
-    rebuildLobbySquad(false, { vest: vs.id });
+    rebuildLobbySquad(false, { vestCamo: lobbyVestPreviewCamo });
 
   } else {
     if (!SWAT_SKINS[lobbyShopSelectedId]) lobbyShopSelectedId = 'woodland';
@@ -2370,8 +2355,8 @@ function renderLobbyShopUI() {
     const owned = profile.ownedSkins.includes(sk.id);
     statsBox.classList.add('hidden');
     document.getElementById('lsItemName').textContent = sk.name;
-    document.getElementById('lsItemCat').textContent = 'Ropa / Uniforme Militar';
-    document.getElementById('lsItemDesc').textContent = 'Uniforme táctico completo y mangas en 1ª persona (independiente del chaleco antibalas).';
+    document.getElementById('lsItemCat').textContent = 'Uniforme Militar Táctico';
+    document.getElementById('lsItemDesc').textContent = 'Camuflaje completo de operador y mangas en 1ª persona.';
     buyBtn.textContent = owned ? '✔ EN ALMACÉN · EQUIPAR AHORA' : `COMPRAR · ${fmtNaes(sk.price)} Naes`;
     buyBtn.style.background = owned ? 'linear-gradient(135deg,#059669,#047857)' : 'linear-gradient(135deg,#ea580c,#b91c1c)';
 
@@ -2411,17 +2396,12 @@ function handleLobbyShopAction() {
       showToast(`✔ Compraste ${hg.name} (-${fmtNaes(hg.price)} Naes)`);
     }
     profile.headgear = hg.id;
-  } else if (lobbyShopTab === 'vests') {
-    const vs = VEST_MODES[lobbyShopSelectedId];
-    if (!vs) return;
-    if (!profile.ownedVests.includes(vs.id)) {
-      if (profile.naes < vs.price) { showToast(`⚠️ Necesitas ${fmtNaes(vs.price)} Naes`); return; }
-      profile.naes -= vs.price;
-      profile.ownedVests.push(vs.id);
-      playMechSfx(680, 960, 0.08, 0.22);
-      showToast(`✔ Compraste ${vs.name} (-${fmtNaes(vs.price)} Naes)`);
-    }
-    profile.vest = vs.id;
+  } else if (lobbyShopTab === 'vest') {
+    const valid = ['blackops', 'woodland', 'multicam', 'urban'];
+    const chosen = valid.includes(lobbyVestPreviewCamo) ? lobbyVestPreviewCamo : 'blackops';
+    profile.vestCamo = chosen;
+    saveProfileLocal();
+    showToast(`🛡️ Camuflaje del chaleco aplicado: ${chosen.toUpperCase()}`);
   } else {
     const sk = SWAT_SKINS[lobbyShopSelectedId];
     if (!sk) return;
@@ -2446,10 +2426,6 @@ function equipWarehouseItem(kind, id, targetSlot = null) {
     if (targetSlot && targetSlot !== 'headgear') return false;
     profile.headgear = id;
     showToast(`🪖 Equipado: ${HEADGEAR_MODES[id].name}`);
-  } else if (kind === 'vest' && profile.ownedVests.includes(id)) {
-    if (targetSlot && targetSlot !== 'vest') return false;
-    profile.vest = id;
-    showToast(`🦺 Equipado: ${VEST_MODES[id].name}`);
   } else if (kind === 'skin' && profile.ownedSkins.includes(id)) {
     if (targetSlot && targetSlot !== 'skin') return false;
     profile.skin = id;
@@ -2478,15 +2454,9 @@ function equipWarehouseItem(kind, id, targetSlot = null) {
 function renderInventoryUI() {
   syncAllNaesBadges();
   document.getElementById('eqHeadgearName').textContent = HEADGEAR_MODES[profile.headgear]?.name || 'Sin Casco';
-  const vEl = document.getElementById('eqVestName');
-  if (vEl) vEl.textContent = VEST_MODES[profile.vest]?.name || 'Sin Chaleco';
   document.getElementById('eqSkinName').textContent = SWAT_SKINS[profile.skin]?.name || 'S.A.S. Negro';
   document.getElementById('eqPrimaryName').textContent = WEAPON_DB[profile.primary]?.name || 'AK-47';
   document.getElementById('eqSecondaryName').textContent = WEAPON_DB[profile.secondary]?.name || 'Glock 17';
-  const pIcEl = document.getElementById('eqPrimaryIcon');
-  const sIcEl = document.getElementById('eqSecondaryIcon');
-  if (pIcEl) pIcEl.innerHTML = getWeaponIconImgHtml(profile.primary, 'wep-ic-slot', '');
-  if (sIcEl) sIcEl.innerHTML = getWeaponIconImgHtml(profile.secondary, 'wep-ic-slot', '');
 
   document.querySelectorAll('#invFilterPick .hbtn').forEach((b) => {
     b.style.borderColor = b.dataset.iflt === invFilter ? '#10b981' : '';
@@ -2496,19 +2466,13 @@ function renderInventoryUI() {
   if (invFilter === 'all' || invFilter === 'headgear') {
     for (const id of profile.ownedHeadgear) {
       const hg = HEADGEAR_MODES[id]; if (!hg) continue;
-      items.push({ kind: 'headgear', slot: 'headgear', id, name: hg.name, tag: 'CASCO', eq: profile.headgear === id, ic: '' });
-    }
-  }
-  if (invFilter === 'all' || invFilter === 'vest') {
-    for (const id of profile.ownedVests) {
-      const vs = VEST_MODES[id]; if (!vs) continue;
-      items.push({ kind: 'vest', slot: 'vest', id, name: vs.name, tag: `CHALECO +${vs.bonusHp}HP`, eq: profile.vest === id, ic: '' });
+      items.push({ kind: 'headgear', slot: 'headgear', id, name: hg.name, tag: 'CASCO', eq: profile.headgear === id });
     }
   }
   if (invFilter === 'all' || invFilter === 'skin') {
     for (const id of profile.ownedSkins) {
       const sk = SWAT_SKINS[id]; if (!sk) continue;
-      items.push({ kind: 'skin', slot: 'skin', id, name: sk.name, tag: 'ROPA', eq: profile.skin === id, ic: '' });
+      items.push({ kind: 'skin', slot: 'skin', id, name: sk.name, tag: 'UNIFORME', eq: profile.skin === id });
     }
   }
   if (invFilter === 'all' || invFilter === 'weapon') {
@@ -2516,16 +2480,15 @@ function renderInventoryUI() {
       const w = WEAPON_DB[id]; if (!w) continue;
       const sl = w.slot === 1 ? 'primary' : 'secondary';
       const eq = (w.slot === 1 ? profile.primary : profile.secondary) === id;
-      items.push({ kind: 'weapon', slot: sl, id, name: w.name, tag: w.slot === 1 ? 'PRINCIPAL' : 'SECUNDARIA', eq, ic: getWeaponIconImgHtml(id, 'wep-ic-card', '') });
+      items.push({ kind: 'weapon', slot: sl, id, name: w.name, tag: w.slot === 1 ? 'PRINCIPAL' : 'SECUNDARIA', eq });
     }
   }
 
   document.getElementById('warehouseGrid').innerHTML = items.map((it) => `
     <div class="wh-item ${it.eq ? 'equipped' : ''}" draggable="true" data-kind="${it.kind}" data-id="${it.id}" data-slot="${it.slot}" data-label="${it.name}">
-      ${it.ic}
       <div class="wi-tag">${it.tag} ${it.eq ? '· ✔' : ''}</div>
       <div class="wi-name">${it.name}</div>
-      <div class="wi-hint">Arrastra a tu equipo</div>
+      <div class="wi-hint">Arrastra o toca</div>
     </div>
   `).join('');
 }
@@ -2581,19 +2544,47 @@ function renderSquadLobbyUI() {
   const leaveBtn = document.getElementById('sqLeaveTeamBtn');
   if (leaveBtn) leaveBtn.classList.toggle('hidden', !mp.active);
 
+  const slots = [];
   const otherFriendsCount = mp.active ? (mp.members || []).filter((m) => m.id !== mp.sessionId).length : 0;
+  slots.push({ name: profile.tag, role: mp.active ? (mp.isHost ? 'LÍDER' : 'MIEMBRO') : 'TÚ', wep: WEAPON_DB[profile.primary]?.name || 'AK-47', cls: 'filled', id: null });
+
+  if (mp.active) {
+    const myId = mp.sessionId;
+    for (const m of mp.members) {
+      if (m.id === myId || slots.length >= 4) continue;
+      slots.push({ name: m.tag || 'Amigo', role: m.isHost ? 'LÍDER' : 'AMIGO', wep: WEAPON_DB[m.wep]?.name || 'M16A4', cls: 'filled', id: m.id });
+    }
+  }
+  if (includeBots) {
+    for (const d of BOT_SQUAD_DEFS) {
+      if (slots.length >= 4) break;
+      slots.push({ name: d.name, role: 'BOT IA', wep: WEAPON_DB[d.wep]?.name || 'M16A4', cls: 'bot', id: null });
+    }
+  }
+  while (slots.length < 4) {
+    slots.push({ name: 'Espacio libre', role: 'INVITA UN AMIGO', wep: '—', cls: 'empty', id: null });
+  }
+
+  // Etiqueta automática implícita (sin selector de modo!)
   const modeLbl = document.getElementById('sqAutoModeLabel');
   if (modeLbl) {
     if (mp.active && otherFriendsCount > 0) {
-      modeLbl.textContent = includeBots ? `EQUIPO (${otherFriendsCount + 1}/4 + BOTS)` : `EQUIPO (${otherFriendsCount + 1}/4)`;
+      modeLbl.textContent = includeBots ? `EQUIPO (${otherFriendsCount + 1} JUG. + BOTS)` : `EQUIPO MULTIJUGADOR (${otherFriendsCount + 1}/4)`;
     } else if (mp.active) {
-      modeLbl.textContent = includeBots ? 'EQUIPO · CON BOTS' : 'EQUIPO CREADO';
+      modeLbl.textContent = includeBots ? 'EQUIPO CREADO · CON BOTS' : 'EQUIPO CREADO · ESPERANDO AMIGOS';
     } else if (includeBots) {
-      modeLbl.textContent = 'SOLITARIO + BOTS';
+      modeLbl.textContent = 'SOLITARIO + BOTS IA';
     } else {
       modeLbl.textContent = 'SOLITARIO';
     }
   }
+
+  document.getElementById('sqSlotsList').innerHTML = slots.map((s) => `
+    <div class="sq-slot ${s.cls}" ${s.id ? `style="cursor:pointer;" data-viewplayer="${s.id}"` : ''}>
+      <div><b>${s.name}</b> <span style="font-size:9px;color:#94a3b8;">· ${s.role}</span></div>
+      <span style="color:#fbbf24;font-size:10px;">${s.wep}</span>
+    </div>
+  `).join('');
 
   renderFriendsListUI();
 
@@ -2784,8 +2775,6 @@ function renderViewPlayerModal(p) {
 
   document.getElementById('vpSkin').textContent = SWAT_SKINS[p.skin]?.name || 'S.A.S. Negro';
   document.getElementById('vpHg').textContent = HEADGEAR_MODES[p.headgear]?.name || 'Sin Casco';
-  const vpvEl = document.getElementById('vpVest');
-  if (vpvEl) vpvEl.textContent = VEST_MODES[p.vest]?.name || 'Sin Chaleco';
   document.getElementById('vpPrim').textContent = WEAPON_DB[p.wep]?.name || 'AK-47';
   document.getElementById('vpSec').textContent = WEAPON_DB[p.secondary]?.name || 'Glock 17';
 
@@ -2858,7 +2847,7 @@ function upsertRemotePlayer(data) {
   if (!data || !data.id || data.id === mp.sessionId) return;
   let rp = remotePlayers.get(data.id);
   if (!rp) {
-    const mesh = createSwatCharacter(data.skin || 'woodland', '#34d399', data.headgear || 'helmet', data.vest || 'none');
+    const mesh = createSwatCharacter(data.skin || 'woodland', '#34d399', data.headgear || 'helmet', data.vestCamo || 'blackops');
     equipCharacterWeapon(mesh, data.wep || 'm16a4');
     const nameplate = createPlayerNameplate(data.tag || 'AMIGO');
     mesh.add(nameplate);
@@ -2874,12 +2863,17 @@ function upsertRemotePlayer(data) {
       rel: 0, ins: 0, blt: 0, magDropped: false,
       hp: data.hp ?? 100, downed: !!data.downed, dead: !!data.dead, bleedT: data.bleedT ?? 30,
       wep: data.wep || 'm16a4', skin: data.skin || 'woodland', headgear: data.headgear || 'helmet',
+      vestCamo: data.vestCamo || 'blackops',
       lastSeen: performance.now()
     };
     remotePlayers.set(data.id, rp);
   }
   if (rp.mesh.parent !== worldGroup) worldGroup.add(rp.mesh);
   if (data.tag) rp.tag = data.tag;
+  if (data.vestCamo && data.vestCamo !== rp.vestCamo) {
+    rp.vestCamo = data.vestCamo;
+    setCharacterVestCamo(rp.mesh, rp.vestCamo);
+  }
   if (data.wep && data.wep !== rp.wep) {
     rp.wep = data.wep;
     equipCharacterWeapon(rp.mesh, rp.wep);
@@ -2934,8 +2928,7 @@ function startMatch(fromRemoteStart = false) {
   if (lobbySquadGroup) { scene.remove(lobbySquadGroup); lobbySquadGroup = null; lobbyMembers = []; }
 
   buildMap(selectedMap);
-  player.maxHp = 100 + (VEST_MODES[profile.vest]?.bonusHp || 0);
-  player.hp = player.maxHp;
+  player.hp = player.maxHp = 100;
   player.downed = false; player.dead = false; player.downedBlend = 0;
   player.bleedT = player.maxBleedT = 30.0;
   player.revivingPeerId = null; player.reviveProg = 0; player.reviveHeld = false;
@@ -2961,7 +2954,7 @@ function startMatch(fromRemoteStart = false) {
   player.slots = [makeSlotWep(profile.primary), makeSlotWep(profile.secondary)];
   player.activeSlot = 0;
 
-  player.char3d = createSwatCharacter(profile.skin, (SWAT_SKINS[profile.skin] || SWAT_SKINS.sas_black).badge, profile.headgear, profile.vest);
+  player.char3d = createSwatCharacter(profile.skin, (SWAT_SKINS[profile.skin] || SWAT_SKINS.sas_black).badge, profile.headgear, profile.vestCamo);
   worldGroup.add(player.char3d);
   equipActiveWeapon();
   spawnBots();
@@ -2978,7 +2971,7 @@ function startMatch(fromRemoteStart = false) {
       if (!m || m.id === myId) continue;
       const sx = (i - (count - 1) * 0.5) * 1.9;
       upsertRemotePlayer({
-        id: m.id, tag: m.tag, skin: m.skin, headgear: m.headgear, vest: m.vest, wep: m.wep,
+        id: m.id, tag: m.tag, skin: m.skin, vestCamo: m.vestCamo, headgear: m.headgear, wep: m.wep,
         x: sx, y: 0, z: 8, yaw: 0, hp: 100, downed: false, dead: false, bleedT: 30
       });
     }
@@ -4016,10 +4009,17 @@ bindTap('lshopBackBtn', () => setLobbySubScreen('main'));
 document.getElementById('lshopTabPick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lstab]'); if (!b) return;
   lobbyShopTab = b.dataset.lstab;
-  lobbyShopSelectedId = lobbyShopTab === 'weapons' ? 'm16a4' : (lobbyShopTab === 'headgear' ? 'helmet' : (lobbyShopTab === 'vests' ? 'vest_light' : 'woodland'));
+  lobbyShopSelectedId = lobbyShopTab === 'weapons' ? 'm16a4' : (lobbyShopTab === 'headgear' ? 'helmet' : (lobbyShopTab === 'vest' ? 'molle_vest' : 'woodland'));
+  if (lobbyShopTab === 'vest') lobbyVestPreviewCamo = profile.vestCamo || 'blackops';
   renderLobbyShopUI();
 });
 document.getElementById('lshopStrip').addEventListener('click', (e) => {
+  const vestChoice = e.target.closest('[data-vest-camo]');
+  if (vestChoice) {
+    lobbyVestPreviewCamo = vestChoice.dataset.vestCamo;
+    renderLobbyShopUI();
+    return;
+  }
   const c = e.target.closest('[data-lsitem]'); if (!c) return;
   lobbyShopSelectedId = c.dataset.lsitem;
   renderLobbyShopUI();
@@ -4223,6 +4223,7 @@ async function handleSocialClick(e) {
 
 document.getElementById('friendsModal').addEventListener('click', handleSocialClick);
 document.getElementById('friendsListBox').addEventListener('click', handleSocialClick);
+document.getElementById('sqSlotsList').addEventListener('click', handleSocialClick);
 
 // Acciones dentro del modal de Ver Perfil de otro jugador
 document.getElementById('vpActionsRow').addEventListener('click', async (e) => {
@@ -4998,8 +4999,8 @@ function loop(now) {
           accountId: getMyAccountId(),
           tag: profile.tag,
           skin: profile.skin,
+          vestCamo: profile.vestCamo,
           headgear: profile.headgear,
-          vest: profile.vest,
           wep: curS ? curS.id : profile.primary,
           x: pPos.x, y: pPos.y - 0.91, z: pPos.z,
           yaw: player.yaw, pitch: player.pitch,
@@ -5716,12 +5717,6 @@ function loop(now) {
       if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
     });
 
-    preloadWeaponIcons(() => {
-      if (state === 'playing') updateHud();
-      else if (lobbySubScreen === 'armory') renderArmoryUI();
-      else if (lobbySubScreen === 'shop') renderLobbyShopUI();
-      else if (lobbySubScreen === 'inventory') renderInventoryUI();
-    });
     window.__nxsBooted = true;
     document.getElementById('playBtn').disabled = false;
     enterLobby();

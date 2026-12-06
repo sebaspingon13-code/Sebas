@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=41';
+import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=42';
 
 
 // ===== BATCHING ESTÁTICO DE ESCENARIO (UNE ~350 MESHES EN ~18 DRAW CALLS -> +20 FPS EN CELULAR!) =====

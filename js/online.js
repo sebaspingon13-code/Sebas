@@ -1,4 +1,7 @@
-import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, VEST_MODES, ACHIEVEMENTS_DB } from './config.js?v=41';
+import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=42';
+
+const VALID_VEST_CAMOS = new Set(['woodland', 'multicam', 'urban', 'blackops']);
+const safeVestCamo = (value) => VALID_VEST_CAMOS.has(value) ? value : 'blackops';
 
 let supabase = null;
 let supabaseReady = false;
@@ -127,13 +130,12 @@ export const profile = {
   tag: (localStorage.getItem('nxs3d_name') || 'OPERADOR').trim() || 'OPERADOR',
   naes: Math.max(0, parseInt(localStorage.getItem('nxs3d_naes') || '1200', 10) || 1200),
   skin: localStorage.getItem('nxs3d_skin') || 'sas_black',
+  vestCamo: safeVestCamo(localStorage.getItem('nxs3d_vest_camo') || 'blackops'),
   headgear: localStorage.getItem('nxs3d_headgear') || 'none',
-  vest: localStorage.getItem('nxs3d_vest') || 'none',
   primary: localStorage.getItem('nxs3d_primary') || 'ak47',
   secondary: localStorage.getItem('nxs3d_secondary') || 'glock18',
   ownedWeapons: readJsonLS('nxs3d_owned_weps', ['glock18', 'ak47']),
   ownedHeadgear: readJsonLS('nxs3d_owned_hg', ['none']),
-  ownedVests: readJsonLS('nxs3d_owned_vests', ['none']),
   ownedSkins: readJsonLS('nxs3d_owned_skins', ['sas_black']),
   logros: readJsonLS('nxs3d_logros', []),
   legacyLogroMeta: readJsonLS('nxs3d_logros_meta', {}),
@@ -174,8 +176,6 @@ function sanitizeProfile() {
 
   if (!Array.isArray(profile.ownedHeadgear)) profile.ownedHeadgear = ['none'];
   if (!profile.ownedHeadgear.includes('none')) profile.ownedHeadgear.push('none');
-  if (!Array.isArray(profile.ownedVests)) profile.ownedVests = ['none'];
-  if (!profile.ownedVests.includes('none')) profile.ownedVests.push('none');
 
   if (!Array.isArray(profile.ownedSkins)) profile.ownedSkins = ['sas_black'];
   if (!profile.ownedSkins.includes('sas_black')) profile.ownedSkins.push('sas_black');
@@ -185,8 +185,8 @@ function sanitizeProfile() {
   if (!Array.isArray(profile.incomingRequests)) profile.incomingRequests = [];
   if (!Array.isArray(profile.outgoingRequests)) profile.outgoingRequests = [];
   if (!SWAT_SKINS[profile.skin] || !profile.ownedSkins.includes(profile.skin)) profile.skin = 'sas_black';
+  profile.vestCamo = safeVestCamo(profile.vestCamo);
   if (!HEADGEAR_MODES[profile.headgear] || !profile.ownedHeadgear.includes(profile.headgear)) profile.headgear = 'none';
-  if (!VEST_MODES[profile.vest] || !profile.ownedVests.includes(profile.vest)) profile.vest = 'none';
   if (!WEAPON_DB[profile.primary] || !profile.ownedWeapons.includes(profile.primary)) profile.primary = 'ak47';
   if (!WEAPON_DB[profile.secondary] || !profile.ownedWeapons.includes(profile.secondary)) profile.secondary = 'glock18';
   if (!Number.isFinite(profile.naes) || profile.naes < 0) profile.naes = 0;
@@ -200,13 +200,12 @@ export function saveProfileLocal() {
   localStorage.setItem('nxs3d_name', profile.tag);
   localStorage.setItem('nxs3d_naes', String(Math.floor(profile.naes)));
   localStorage.setItem('nxs3d_skin', profile.skin);
+  localStorage.setItem('nxs3d_vest_camo', safeVestCamo(profile.vestCamo));
   localStorage.setItem('nxs3d_headgear', profile.headgear);
-  localStorage.setItem('nxs3d_vest', profile.vest);
   localStorage.setItem('nxs3d_primary', profile.primary);
   localStorage.setItem('nxs3d_secondary', profile.secondary);
   localStorage.setItem('nxs3d_owned_weps', JSON.stringify(profile.ownedWeapons));
   localStorage.setItem('nxs3d_owned_hg', JSON.stringify(profile.ownedHeadgear));
-  localStorage.setItem('nxs3d_owned_vests', JSON.stringify(profile.ownedVests));
   localStorage.setItem('nxs3d_owned_skins', JSON.stringify(profile.ownedSkins));
   localStorage.setItem('nxs3d_logros', JSON.stringify(profile.logros));
   localStorage.setItem('nxs3d_logros_meta', JSON.stringify(profile.legacyLogroMeta || {}));
@@ -301,8 +300,8 @@ function buildPlayerCardFromRows(fid, pRow, jRow) {
     tag: String(displayTag).slice(0, 18),
     avatarUrl: pRow?.foto_url || jRow?.avatar_url || ap.avatarUrl || '',
     skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'sas_black',
+    vestCamo: safeVestCamo(ap.vestCamo),
     headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'none',
-    vest: ap.vest && VEST_MODES[ap.vest] ? ap.vest : 'none',
     wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'ak47',
     secondary: ap.secondary && WEAPON_DB[ap.secondary] ? ap.secondary : 'glock18',
     bajas_totales: Math.max(Number(est.bajas_totales ?? est.bajas ?? est.kills ?? 0) || 0, Number(jRow?.bajas_totales) || 0),
@@ -476,8 +475,8 @@ export async function searchPlayersByQuery(rawQuery) {
         tag: profile.tag,
         avatarUrl: profile.avatarUrl || '',
         skin: profile.skin,
+        vestCamo: profile.vestCamo,
         headgear: profile.headgear,
-      vest: profile.vest,
         wep: profile.primary,
         secondary: profile.secondary,
         bajas_totales: profile.bajas_totales,
@@ -617,11 +616,10 @@ export async function loadCloudProfile(user) {
     }
     if (Array.isArray(ap.ownedWeapons)) profile.ownedWeapons = Array.from(new Set([...ap.ownedWeapons, ...profile.ownedWeapons]));
     if (Array.isArray(ap.ownedHeadgear)) profile.ownedHeadgear = Array.from(new Set([...ap.ownedHeadgear, ...profile.ownedHeadgear]));
-    if (Array.isArray(ap.ownedVests)) profile.ownedVests = Array.from(new Set([...ap.ownedVests, ...profile.ownedVests]));
     if (Array.isArray(ap.ownedSkins)) profile.ownedSkins = Array.from(new Set([...ap.ownedSkins, ...profile.ownedSkins]));
     if (ap.skin && SWAT_SKINS[ap.skin]) profile.skin = ap.skin;
+    profile.vestCamo = safeVestCamo(ap.vestCamo ?? profile.vestCamo);
     if (ap.headgear && HEADGEAR_MODES[ap.headgear]) profile.headgear = ap.headgear;
-    if (ap.vest && VEST_MODES[ap.vest]) profile.vest = ap.vest;
     if (ap.primary && WEAPON_DB[ap.primary]) profile.primary = ap.primary;
     if (ap.secondary && WEAPON_DB[ap.secondary]) profile.secondary = ap.secondary;
 
@@ -644,14 +642,13 @@ export async function saveCloudProfile(immediate = false) {
       numero: profile.playerCode,
       avatarUrl: profile.avatarUrl || '',
       skin: profile.skin,
+      vestCamo: safeVestCamo(profile.vestCamo),
       headgear: profile.headgear,
-      vest: profile.vest,
       primary: profile.primary,
       secondary: profile.secondary,
       naes: Math.floor(profile.naes),
       ownedWeapons: profile.ownedWeapons,
       ownedHeadgear: profile.ownedHeadgear,
-      ownedVests: profile.ownedVests,
       ownedSkins: profile.ownedSkins
     };
     profile.extraApariencia = mergedAp;
@@ -1022,6 +1019,7 @@ function getMyMemberObj() {
     tag: profile.tag,
     avatarUrl: profile.avatarUrl || '',
     skin: profile.skin,
+    vestCamo: safeVestCamo(profile.vestCamo),
     headgear: profile.headgear,
     wep: profile.primary,
     isHost: mp.isHost

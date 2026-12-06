@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance, VEST_MODES } from './config.js?v=41';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=41';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=42';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=42';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -460,11 +460,12 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
   const groupSpecs = [
     { key: 'uniform',     matIdx: 0, cats: [0] },          // Uniforme torso/pantalones camo
     { key: 'fpSleeves',   matIdx: 0, cats: [13] },         // Mangas de brazos camo (3ªP y 1ªP!)
-    { key: 'vest',        matIdx: 1, cats: [1] },          // Chaleco antibalas separado (equipable/ocultable!)
-    { key: 'backpack',    matIdx: 1, cats: [2] },          // Mochila trasera táctica
+    { key: 'backpackCloth', matIdx: 1, cats: [2] },       // Mochila: conserva su acabado textil independiente
+    { key: 'vestCloth',     matIdx: 7, cats: [1] },       // ÚNICO chaleco MOLLE: camuflaje independiente del uniforme
     { key: 'bodyPoly',    matIdx: 2, cats: [3, 11] },      // Botas y hebillas -> polímero táctico
     { key: 'gloves',      matIdx: 2, cats: [4] },          // Guantes tácticos (3ªP y 1ªP!)
-    { key: 'headFace',    matIdx: 3, cats: [5, 6] },       // Rostro y cabeza -> piel LISA humana
+    { key: 'headCover',   matIdx: 3, cats: [5] },         // Cuello / cobertura de cabeza
+    { key: 'faceSkin',    matIdx: 6, cats: [6] },         // Piel facial con microtextura propia
     { key: 'eyes',        matIdx: 4, cats: [7] },          // Ojos humanos
     { key: 'helmetCloth', matIdx: 1, cats: [8] },          // Funda superior del casco -> TELA TÁCTICA CAMUFLAJE!
     { key: 'helmetPoly',  matIdx: 2, cats: [12] },         // Partes rígidas del casco (rieles, ComTac, micro) -> POLÍMERO!
@@ -700,21 +701,20 @@ function normalizeBoneKey(name) {
 const _swatSkinGeoCache = new Map();
 const _swatGearMatCache = new Map();
 
-function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson = false, vestMode = 'vest_tactical') {
+function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson = false) {
   const ng = geo?.userData?.namedGroups;
   if (!ng) return;
   geo.clearGroups();
   const add = (k) => { if (ng[k] && ng[k].count > 0) geo.addGroup(ng[k].start, ng[k].count, ng[k].materialIndex); };
   add('uniform');
   if (!isFirstPerson) add('fpSleeves');
-  if (vestMode && vestMode !== 'none') {
-    add('vest');
-    add('backpack');
-  }
+  add('vestCloth');
+  add('backpackCloth');
   add('bodyPoly');
   if (!isFirstPerson) add('gloves');
   if (!isFirstPerson) {
-    add('headFace');
+    add('headCover');
+    add('faceSkin');
     add('eyes');
     if (headgearMode === 'helmet_nvg' || headgearMode === 'helmet') {
       add('helmetCloth');
@@ -727,11 +727,62 @@ function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson
   }
 }
 
-function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', vestMode = 'vest_tactical') {
+const VEST_CAMO_PRESETS = Object.freeze({
+  woodland: 'armor_camo_woodland',
+  multicam: 'armor_camo_multicam',
+  urban: 'armor_camo_urban',
+  blackops: 'armor_camo_blackops'
+});
+
+function getVestCamoMaterial(vestCamo = 'blackops') {
+  const preset = VEST_CAMO_PRESETS[vestCamo] || VEST_CAMO_PRESETS.blackops;
+  let mat = _swatGearMatCache.get(`vest_${preset}`);
+  if (!mat) {
+    mat = getPbrMaterial(preset, '#ffffff', 5).clone();
+    mat.vertexColors = true;
+    mat.needsUpdate = true;
+    _swatGearMatCache.set(`vest_${preset}`, mat);
+  }
+  return mat;
+}
+
+function createHumanSkinDetailTexture() {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#fffdf9';
+  ctx.fillRect(0, 0, 256, 256);
+  // Variación tonal muy suave, para que la piel no parezca plástico uniforme.
+  for (let i = 0; i < 38; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 3 + Math.random() * 13;
+    ctx.fillStyle = i % 2 ? 'rgba(190,112,91,0.025)' : 'rgba(130,91,71,0.018)';
+    ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+  }
+  // Poros minúsculos y discretos: se perciben con la luz rasante, no como ruido grueso.
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256;
+    const r = 0.25 + Math.random() * 0.55;
+    ctx.fillStyle = Math.random() > 0.52 ? 'rgba(116,78,63,0.09)' : 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1.35, 1.15);
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+const _humanSkinDetailMap = createHumanSkinDetailTexture();
+
+function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', vestCamo = 'blackops') {
   const baseGeo = skinnedMesh.geometry;
   const bareHead = (headgearMode === 'none');
-  const vestCfg = VEST_MODES[vestMode] || VEST_MODES.vest_tactical;
-  const cacheKey = `${skinCfg.id}|${bareHead ? 'bare' : 'cov'}|${vestCfg.id}`;
+  const cacheKey = `${skinCfg.id}|${bareHead ? 'bare' : 'cov'}`;
   let coloredGeo = _swatSkinGeoCache.get(cacheKey);
   if (!coloredGeo && baseGeo?.userData?.vertCats) {
     coloredGeo = baseGeo.clone();
@@ -742,17 +793,17 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
     const vZ = baseGeo.userData.vertBindZ;
     const cols = new Float32Array(vCats.length * 3);
 
-    const colSkin      = new THREE.Color('#dfa982'); // Piel humana cálida y limpia
-    const colSkinShade = new THREE.Color('#c88e68'); // Sombra suave en cuello/bajo mandíbula
+    const colSkin      = new THREE.Color('#dba88b'); // Piel humana cálida, con variación natural
+    const colSkinShade = new THREE.Color('#bd856a'); // Sombra suave en cuello/bajo mandíbula
     const colBrow      = new THREE.Color('#2b211b'); // Cejas sutiles
     const colHair      = new THREE.Color('#201a16'); // Cabello corto oscuro al ir sin casco
-    const colSclera    = new THREE.Color('#f6f5f0'); // Blanco del ojo bien visible!
-    const colIris      = new THREE.Color('#3b2516'); // Iris castaño oscuro realista!
-    const colPupil     = new THREE.Color('#090a0d'); // Pupila negra nítida!
+    const colSclera    = new THREE.Color('#eee9e2'); // Esclerótica cálida, no blanco puro
+    const colIris      = new THREE.Color('#5b3825'); // Iris marrón con borde limbal
+    const colPupil     = new THREE.Color('#08090b'); // Pupila profunda
 
     const palette = [
       new THREE.Color('#ffffff'),             // 0: uniform (camo)
-      new THREE.Color(vestCfg.useCamo ? '#f4f4f2' : (vestCfg.hex || '#343b46')), // 1: chaleco antibalas independiente!
+      new THREE.Color('#f4f4f2'),             // 1: chaleco/armadura (usa mapa de tela táctica camuflaje!)
       new THREE.Color('#dcdcd6'),             // 2: mochila (tela táctica camuflaje ligeramente más oscura)
       new THREE.Color(skinCfg.bootsHex),      // 3: botas (polímero/cuero)
       new THREE.Color(skinCfg.glovesHex),     // 4: guantes (polímero)
@@ -779,7 +830,8 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
         const eyeCz = 2.1152;
         if (vy < -0.142) {
           const rEye = Math.hypot(vx - eyeCx, vz - eyeCz);
-          if (rEye < 0.0046) c = colPupil;
+          if (rEye < 0.0042) c = colPupil;
+          else if (rEye < 0.0050) c = new THREE.Color('#21170f'); // Anillo limbal oscuro
           else if (rEye < 0.0098) c = colIris;
           else c = colSclera;
         } else {
@@ -795,7 +847,8 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
         const isBrow = vy < -0.140 && vz > 2.132 && vz < 2.147 && Math.abs(vx) > 0.011 && Math.abs(vx) < 0.062;
         if (vy < -0.145 && almond <= 1.0) {
           const rIris = Math.hypot(dxE, dzE);
-          if (rIris < 0.0042) c = colPupil;
+          if (rIris < 0.0038) c = colPupil;
+          else if (rIris < 0.0046) c = new THREE.Color('#21170f');
           else if (rIris < 0.0082) c = colIris;
           else c = colSclera;
         } else if (vy < -0.145 && upperLid <= 1.0 && dzE > 0.003) {
@@ -803,7 +856,17 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
         } else if (isBrow) {
           c = colBrow;
         } else {
-          c = colSkin;
+          // Diferencia labios, puente nasal, pómulos y zona periocular sin pintar la cara como una máscara.
+          const ax = Math.abs(vx);
+          const mouth = vy < -0.148 && vz > 2.075 && vz < 2.092 && ax < 0.030;
+          const noseBridge = vy < -0.148 && vz > 2.096 && vz < 2.122 && ax < 0.012;
+          const cheek = vy < -0.148 && vz > 2.085 && vz < 2.118 && ax > 0.035 && ax < 0.060;
+          const underEye = vy < -0.148 && vz > 2.103 && vz < 2.119 && ax > 0.018 && ax < 0.056;
+          if (mouth) c = new THREE.Color('#aa776a');
+          else if (noseBridge) c = new THREE.Color('#e5b79a');
+          else if (cheek) c = new THREE.Color('#dfaa91');
+          else if (underEye) c = new THREE.Color('#d3a18a');
+          else c = colSkin;
         }
       } else if (cat === 5) {
         if (bareHead) {
@@ -821,11 +884,11 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
   if (coloredGeo) {
     const instGeo = coloredGeo.clone();
     instGeo.userData = coloredGeo.userData;
-    applySwatHeadgearGroups(instGeo, headgearMode, false, vestMode);
+    applySwatHeadgearGroups(instGeo, headgearMode, false);
     skinnedMesh.geometry = instGeo;
   }
 
-  // Material 1: TELA TÁCTICA CAMUFLAJE (Cordura/ripstop) para chaleco/armadura, mochila y funda superior del casco!
+  // Material 1: TELA TÁCTICA CAMUFLAJE para mochila y funda de casco; el chaleco se asigna por separado en material 7.
   const armorPreset = 'armor_' + (skinCfg.uniformPreset || 'camo_blackops');
   let armorClothMat = _swatGearMatCache.get(armorPreset);
   if (!armorClothMat) {
@@ -835,7 +898,7 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
     armorClothMat.needsUpdate = true;
     _swatGearMatCache.set(armorPreset, armorClothMat);
   }
-  // Material 2: POLÍMERO BALÍSTICO MATE para rieles del casco, auriculares ComTac, micro, NVG, guantes y botas!
+  // Material 2: POLÍMERO BALÍSTICO MATE para piezas rígidas del casco, guantes, hebillas y botas.
   let polyMat = _swatGearMatCache.get('helmet_polymer_mat');
   if (!polyMat) {
     const base = getPbrMaterial('helmet_polymer', '#ffffff', 4);
@@ -844,22 +907,30 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
     polyMat.needsUpdate = true;
     _swatGearMatCache.set('helmet_polymer_mat', polyMat);
   }
-  // Material 3: Piel humana completamente lisa
-  let faceMat = _swatGearMatCache.get('smooth_skin_mat');
-  if (!faceMat) {
-    faceMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff', vertexColors: true, roughness: 0.60, metalness: 0.02
-    });
-    _swatGearMatCache.set('smooth_skin_mat', faceMat);
+  // Material 3: cobertura de cabeza/cuello (pasamontañas y zonas de piel cubiertas).
+  let headCoverMat = _swatGearMatCache.get('head_cover_mat');
+  if (!headCoverMat) {
+    headCoverMat = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.82, metalness: 0.0 });
+    _swatGearMatCache.set('head_cover_mat', headCoverMat);
   }
-  // Material 4: Ojos humanos
+  // Material 4: ojos con brillo húmedo moderado y reflejos definidos.
   let eyeMat = _swatGearMatCache.get('human_eye_mat');
   if (!eyeMat) {
-    eyeMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff', vertexColors: true, roughness: 0.12, metalness: 0.05
-    });
+    eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.18, metalness: 0.0, clearcoat: 0.56, clearcoatRoughness: 0.10 });
     _swatGearMatCache.set('human_eye_mat', eyeMat);
   }
+  // Material 6: piel facial independiente, con microtextura y poros muy sutiles.
+  let faceSkinMat = _swatGearMatCache.get('human_face_skin_mat');
+  if (!faceSkinMat) {
+    faceSkinMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff', vertexColors: true, map: _humanSkinDetailMap || null,
+      bumpMap: _humanSkinDetailMap || null, bumpScale: _humanSkinDetailMap ? 0.006 : 0,
+      roughness: 0.72, metalness: 0.0, clearcoat: 0.025, clearcoatRoughness: 0.72
+    });
+    _swatGearMatCache.set('human_face_skin_mat', faceSkinMat);
+  }
+  // Material 7: el chaleco MOLLE usa SIEMPRE el camuflaje elegido para el chaleco, no el del uniforme.
+  const vestCamoMat = getVestCamoMaterial(vestCamo);
   // Material 5: Lentes NVG
   const nvgLensMat = new THREE.MeshStandardMaterial({
     color: skinCfg.lensHex, emissive: skinCfg.lensHex, emissiveIntensity: 0.72, metalness: 0.92, roughness: 0.08
@@ -867,15 +938,17 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
 
   skinnedMesh.material = [
     getPbrMaterial(skinCfg.uniformPreset, skinCfg.uniformHex, 8), // 0: Uniforme camo
-    armorClothMat,                                                // 1: Armadura / chaleco / funda casco en TELA TÁCTICA CAMUFLAJE
-    polyMat,                                                      // 2: Casco (rieles/ComTac/micro), NVG, guantes y botas en POLÍMERO
-    faceMat,                                                      // 3: Piel humana lisa
-    eyeMat,                                                       // 4: Ojos humanos
-    nvgLensMat                                                    // 5: Lentes NVG
+    armorClothMat,                                                // 1: Mochila y funda de casco
+    polyMat,                                                      // 2: Polímero táctico
+    headCoverMat,                                                 // 3: Cabeza/cuello cubiertos
+    eyeMat,                                                       // 4: Ojos
+    nvgLensMat,                                                   // 5: Lentes NVG
+    faceSkinMat,                                                  // 6: Piel facial detallada
+    vestCamoMat                                                   // 7: Chaleco MOLLE independiente
   ];
 }
 
-export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headgearMode = 'helmet_nvg', vestMode = 'vest_tactical') {
+export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headgearMode = 'helmet_nvg', vestCamo = 'blackops') {
   const skinCfg = SWAT_SKINS[skinId] || SWAT_SKINS.sas_black;
   const root = new THREE.Group();
   if (!swatProto) return root;
@@ -927,7 +1000,7 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
         restQuats[k] = b.quaternion.clone();
       }
     }
-    applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode, vestMode);
+    applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode, vestCamo);
   }
 
   // Piernas paralelas y naturales
@@ -941,7 +1014,23 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
   fixStance('LeftUpLeg',  -0.105);
   fixStance('RightUpLeg', +0.130);
 
-  // Cerrar de forma táctica todos los dedos de ambas manos para agarrar el pistol-grip y el guardamanos (adiós manos abiertas de maniquí!)
+  // Guardar la pose anatómica relajada para poder abrir/cerrar los dedos durante recargas e inspecciones.
+  const fingerBoneNames = [
+    'RightHandIndex1','RightHandIndex2','RightHandIndex3',
+    'RightHandMiddle1','RightHandMiddle2','RightHandMiddle3',
+    'RightHandRing1','RightHandRing2','RightHandRing3',
+    'RightHandPinky1','RightHandPinky2','RightHandPinky3',
+    'RightHandThumb1','RightHandThumb2','RightHandThumb3',
+    'LeftHandIndex1','LeftHandIndex2','LeftHandIndex3',
+    'LeftHandMiddle1','LeftHandMiddle2','LeftHandMiddle3',
+    'LeftHandRing1','LeftHandRing2','LeftHandRing3',
+    'LeftHandPinky1','LeftHandPinky2','LeftHandPinky3',
+    'LeftHandThumb1','LeftHandThumb2','LeftHandThumb3'
+  ];
+  const fingerNeutralQuats = {};
+  for (const bn of fingerBoneNames) if (bones[bn]) fingerNeutralQuats[bn] = bones[bn].quaternion.clone();
+
+  // Flexión anatómica moderada: el índice queda más extendido para el disparador y los demás dedos cierran alrededor del agarre.
   const curlFinger = (bn, rx, ry = 0, rz = 0) => {
     if (!bones[bn] || !restQuats[bn]) return;
     _eTmp.set(rx, ry, rz, 'XYZ');
@@ -949,18 +1038,27 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
     restQuats[bn].multiply(_qTmp);
     bones[bn].quaternion.copy(restQuats[bn]);
   };
-  // Mano derecha (empuñadura + dedo índice ligeramente listo en el gatillo)
-  curlFinger('RightHandIndex1',  0.34, 0, 0); curlFinger('RightHandIndex2',  0.42, 0, 0); curlFinger('RightHandIndex3',  0.28, 0, 0);
-  curlFinger('RightHandMiddle1', 0.88, 0, 0); curlFinger('RightHandMiddle2', 1.05, 0, 0); curlFinger('RightHandMiddle3', 0.72, 0, 0);
-  curlFinger('RightHandRing1',   0.92, 0, 0); curlFinger('RightHandRing2',   1.08, 0, 0); curlFinger('RightHandRing3',   0.75, 0, 0);
-  curlFinger('RightHandPinky1',  0.90, 0, 0); curlFinger('RightHandPinky2',  1.05, 0, 0); curlFinger('RightHandPinky3',  0.72, 0, 0);
-  curlFinger('RightHandThumb1',  0.30, 0.35, -0.35); curlFinger('RightHandThumb2', 0.42, 0, -0.18); curlFinger('RightHandThumb3', 0.35, 0, 0);
-  // Mano izquierda (soporte firme en cuna / C-clamp rodeando el guardamanos)
-  curlFinger('LeftHandIndex1',   0.62, 0, 0); curlFinger('LeftHandIndex2',   0.76, 0, 0); curlFinger('LeftHandIndex3',   0.52, 0, 0);
-  curlFinger('LeftHandMiddle1',  0.72, 0, 0); curlFinger('LeftHandMiddle2',  0.86, 0, 0); curlFinger('LeftHandMiddle3',  0.58, 0, 0);
-  curlFinger('LeftHandRing1',    0.76, 0, 0); curlFinger('LeftHandRing2',    0.88, 0, 0); curlFinger('LeftHandRing3',    0.60, 0, 0);
-  curlFinger('LeftHandPinky1',   0.74, 0, 0); curlFinger('LeftHandPinky2',   0.85, 0, 0); curlFinger('LeftHandPinky3',   0.56, 0, 0);
-  curlFinger('LeftHandThumb1',   0.26, -0.32, 0.32); curlFinger('LeftHandThumb2', 0.36, 0, 0.16); curlFinger('LeftHandThumb3', 0.28, 0, 0);
+  // Mano derecha: empuñadura firme, con índice separado para alcanzar el gatillo sin atravesar el armazón.
+  curlFinger('RightHandIndex1',  0.15, 0, 0); curlFinger('RightHandIndex2',  0.27, 0, 0); curlFinger('RightHandIndex3',  0.18, 0, 0);
+  curlFinger('RightHandMiddle1', 0.48, 0, 0); curlFinger('RightHandMiddle2', 0.66, 0, 0); curlFinger('RightHandMiddle3', 0.40, 0, 0);
+  curlFinger('RightHandRing1',   0.52, 0, 0); curlFinger('RightHandRing2',   0.69, 0, 0); curlFinger('RightHandRing3',   0.42, 0, 0);
+  curlFinger('RightHandPinky1',  0.50, 0, 0); curlFinger('RightHandPinky2',  0.66, 0, 0); curlFinger('RightHandPinky3',  0.40, 0, 0);
+  curlFinger('RightHandThumb1',  0.19, 0.23, -0.22); curlFinger('RightHandThumb2', 0.28, 0, -0.12); curlFinger('RightHandThumb3', 0.22, 0, 0);
+  // Mano izquierda: dedos envolviendo el guardamanos con menor compresión de las falanges.
+  curlFinger('LeftHandIndex1',   0.40, 0, 0); curlFinger('LeftHandIndex2',   0.55, 0, 0); curlFinger('LeftHandIndex3',   0.34, 0, 0);
+  curlFinger('LeftHandMiddle1',  0.46, 0, 0); curlFinger('LeftHandMiddle2',  0.60, 0, 0); curlFinger('LeftHandMiddle3',  0.38, 0, 0);
+  curlFinger('LeftHandRing1',    0.49, 0, 0); curlFinger('LeftHandRing2',    0.62, 0, 0); curlFinger('LeftHandRing3',    0.40, 0, 0);
+  curlFinger('LeftHandPinky1',   0.46, 0, 0); curlFinger('LeftHandPinky2',   0.60, 0, 0); curlFinger('LeftHandPinky3',   0.38, 0, 0);
+  curlFinger('LeftHandThumb1',   0.20, -0.23, 0.22); curlFinger('LeftHandThumb2', 0.28, 0, 0.12); curlFinger('LeftHandThumb3', 0.22, 0, 0);
+
+  const fingerGripQuats = {};
+  const fingerTriggerQuats = {};
+  const triggerFingerDelta = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.16);
+  for (const bn of fingerBoneNames) {
+    if (!bones[bn]) continue;
+    fingerGripQuats[bn] = bones[bn].quaternion.clone();
+    if (bn.startsWith('RightHandIndex')) fingerTriggerQuats[bn] = bones[bn].quaternion.clone().multiply(triggerFingerDelta);
+  }
 
   const badgeCol = badgeHex || skinCfg.badge;
   const badge = new THREE.Mesh(
@@ -983,11 +1081,15 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
     skinnedMesh,
     contactShadow,
     skinId: skinCfg.id,
+    vestCamo: VEST_CAMO_PRESETS[vestCamo] ? vestCamo : 'blackops',
     headgearMode,
-    vestMode,
     baseModelY: model.position.y,
     bones,
     restQuats,
+    fingerBoneNames,
+    fingerNeutralQuats,
+    fingerGripQuats,
+    fingerTriggerQuats,
     handSocket,
     idleSocketPos: new THREE.Vector3(),
     idleSocketQuat: new THREE.Quaternion(),
@@ -1010,6 +1112,18 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
   return root;
 }
 
+
+export function setCharacterVestCamo(charRoot, vestCamo = 'blackops') {
+  const ud = charRoot?.userData;
+  const mesh = ud?.skinnedMesh;
+  if (!mesh || !Array.isArray(mesh.material)) return;
+  const valid = VEST_CAMO_PRESETS[vestCamo] ? vestCamo : 'blackops';
+  const material = getVestCamoMaterial(valid);
+  mesh.material[7] = material;
+  mesh.material = [...mesh.material];
+  ud.vestCamo = valid;
+}
+
 export function setCharacterFirstPersonBody(charRoot, isFirstPerson) {
   const ud = charRoot?.userData;
   if (!ud || !ud.bones) return;
@@ -1020,7 +1134,7 @@ export function setCharacterFirstPersonBody(charRoot, isFirstPerson) {
     if (ud.bones[bn]) ud.bones[bn].scale.setScalar(hideScale);
   });
   if (ud.skinnedMesh?.geometry) {
-    applySwatHeadgearGroups(ud.skinnedMesh.geometry, ud.headgearMode || 'helmet_nvg', isFirstPerson, ud.vestMode || 'vest_tactical');
+    applySwatHeadgearGroups(ud.skinnedMesh.geometry, ud.headgearMode || 'helmet_nvg', isFirstPerson);
   }
   if (ud.handSocket) ud.handSocket.visible = !isFirstPerson;
   if (ud.badge) ud.badge.visible = !isFirstPerson;
@@ -1087,25 +1201,24 @@ function solveTwoBoneArmIKFull(charRoot, upperBone, foreBone, handBone, midBone,
   const L2 = _vE.distanceTo(_vW);
   if (L1 < 0.01 || L2 < 0.01) return;
 
-  // Construir base ortonormal exacta de la mano en mundo: X=lado pulgar, Y=dirección dedos, Z=normal palma
+  // Base ortonormal estable: proyectar el eje del pulgar fuera del eje de los dedos evita torsiones y muñecas invertidas.
   _vY.copy(handY).normalize();
-  _vZ.copy(handZ).normalize();
-  _vX.crossVectors(_vY, _vZ).normalize();
-  if (_vX.lengthSq() < 1e-5) _vX.copy(handX).normalize();
+  _vX.copy(handX).addScaledVector(_vY, -handX.dot(_vY));
+  if (_vX.lengthSq() < 1e-5) _vX.crossVectors(_vY, handZ);
+  _vX.normalize();
   _vZ.crossVectors(_vX, _vY).normalize();
-  // Verificar signo de X respecto a handX deseado
-  if (_vX.dot(handX) < 0) { _vX.negate(); _vZ.negate(); }
+  // El eje Z debe coincidir con la cara de la palma indicada por cada arma/mano.
+  if (_vZ.dot(handZ) < 0) { _vX.negate(); _vZ.negate(); }
   _mBasis.makeBasis(_vX, _vY, _vZ);
   _qHandWorld.setFromRotationMatrix(_mBasis);
 
-  // Desplazar la muñeca atrás por la longitud media de la palma (~0.062m en -Y local) y ~0.018m en -Z local (detrás de la palma)
-  // así el CENTRO INTERIOR DE LA PALMA queda pegado exacto al grip/guardamanos!
-  let palmLen = 0.060;
+  // El nodo del arma representa el centro de agarre; desplazar solo media palma evita que la muñeca se aleje o estire.
+  let palmLen = 0.038;
   if (midBone) {
     midBone.getWorldPosition(_vCur);
-    palmLen = Math.min(0.072, Math.max(0.045, _vW.distanceTo(_vCur) * 0.56));
+    palmLen = Math.min(0.054, Math.max(0.032, _vW.distanceTo(_vCur) * 0.66));
   }
-  _vT.copy(targetWorld).addScaledVector(_vY, -palmLen).addScaledVector(_vZ, -0.018);
+  _vT.copy(targetWorld).addScaledVector(_vY, -palmLen).addScaledVector(_vZ, -0.010);
 
   const distRaw = _vS.distanceTo(_vT);
   const maxReach = (L1 + L2) * 0.992;
@@ -1154,6 +1267,39 @@ const _poleMinigunL = new THREE.Vector3( 0.68, 1.38,  0.16);
 const _poleBlendR   = new THREE.Vector3();
 const _poleBlendL   = new THREE.Vector3();
 const _gripWorld    = new THREE.Vector3();
+
+function animationBlend(dt, rate) {
+  return 1 - Math.exp(-Math.max(0, Math.min(0.1, dt || 0)) * rate);
+}
+function smooth01(value) {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+function reloadFingerOpen(progress) {
+  const p = Math.max(0, Math.min(1, progress || 0));
+  if (p < 0.26) return 0.78 * smooth01(p / 0.26);
+  if (p < 0.44) return 0.78;
+  if (p < 0.72) return 0.78 - 0.48 * smooth01((p - 0.44) / 0.28);
+  if (p < 0.92) return 0.30;
+  return 0.30 * (1 - smooth01((p - 0.92) / 0.08));
+}
+function applyCharacterHandPose(ud, rightOpen = 0, leftOpen = 0, trigger = 0) {
+  if (!ud?.fingerGripQuats || !ud?.fingerNeutralQuats) return;
+  const r = Math.max(0, Math.min(1, rightOpen));
+  const l = Math.max(0, Math.min(1, leftOpen));
+  const trig = Math.max(0, Math.min(1, trigger));
+  for (const name of (ud.fingerBoneNames || [])) {
+    const gripQ = ud.fingerGripQuats[name];
+    if (!gripQ) continue;
+    const bone = ud.bones?.[name];
+    const neutralQ = ud.fingerNeutralQuats[name];
+    if (!bone || !neutralQ) continue;
+    const open = name.startsWith('Right') ? r : l;
+    bone.quaternion.copy(gripQ).slerp(neutralQ, open);
+    const triggerQ = ud.fingerTriggerQuats?.[name];
+    if (triggerQ && trig > 0) bone.quaternion.slerp(triggerQ, trig * (1 - open * 0.45));
+  }
+}
 const _foreWorld    = new THREE.Vector3();
 const _muzWorld     = new THREE.Vector3();
 const _wepFwdDir    = new THREE.Vector3();
@@ -1353,6 +1499,7 @@ export function triggerSwatRagdoll(charRoot, impulseDir = null) {
       kneeR: -(0.15 + Math.random() * 0.45)
     }
   };
+  applyCharacterHandPose(ud, 0.48, 0.56, 0);
   if (ud.handSocket) ud.handSocket.visible = false;
   if (ud.contactShadow) ud.contactShadow.scale.setScalar(1.35);
 }
@@ -1457,10 +1604,10 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
   const landComp = ud.landDip * ud.landDip;
 
   const targetBlend = grounded ? Math.min(1, speedNorm * 1.12) : 0;
-  ud.moveBlend += (targetBlend - ud.moveBlend) * Math.min(1, dt * 11);
-  ud.turnSmooth = (ud.turnSmooth || 0) + (Math.max(-1, Math.min(1, turnRate || 0)) - (ud.turnSmooth || 0)) * Math.min(1, dt * 9);
+  ud.moveBlend += (targetBlend - ud.moveBlend) * animationBlend(dt, 11);
+  ud.turnSmooth = (ud.turnSmooth || 0) + (Math.max(-1, Math.min(1, turnRate || 0)) - (ud.turnSmooth || 0)) * animationBlend(dt, 9);
   if (firing) triggerCharacterMuzzleFlash(charRoot);
-  ud.recoilKick = Math.max(0, ud.recoilKick - dt * 10.0);
+  ud.recoilKick = (ud.recoilKick || 0) * Math.exp(-Math.max(0, dt) * 10.0);
   ud.flashTimer = Math.max(0, (ud.flashTimer || 0) - dt);
   ud.aimHoldTimer = Math.max(0, (ud.aimHoldTimer || 0) - dt);
 
@@ -1470,14 +1617,25 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
 
   const wantAim = (!isReloading && !isInspecting && (aiming || ud.aimHoldTimer > 0)) ? 1.0 : 0.0;
   const aimRate = wantAim > ud.aimBlend ? 12.0 : 4.8;
-  ud.aimBlend += (wantAim - ud.aimBlend) * Math.min(1, dt * aimRate);
+  ud.aimBlend += (wantAim - ud.aimBlend) * animationBlend(dt, aimRate);
 
   const a = ud.aimBlend;
   const c = Math.max(0, Math.min(1, crouchBlend || 0));
 
   // ===== ANIMACIÓN TÁCTICA MEJORADA DE ARRASTRE AL ESTAR DERRIBADO (SOLO PISTOLA EN MANO DERECHA) =====
   if (ud.ragdoll) return;
-  ud.downedBlend = (ud.downedBlend || 0) + ((downed ? 1 : 0) - (ud.downedBlend || 0)) * Math.min(1, dt * 8.5);
+  ud.downedBlend = (ud.downedBlend || 0) + ((downed ? 1 : 0) - (ud.downedBlend || 0)) * animationBlend(dt, 8.5);
+  ud.triggerPulse = firing ? 1 : Math.max(0, (ud.triggerPulse || 0) - dt * 7.5);
+  const reloadOpen = isReloading ? reloadFingerOpen(reloadProg) : 0;
+  const inspectOpen = isInspecting ? Math.sin(inspectProg * Math.PI) : 0;
+  const boltOpen = (isBolting && ud.currentSpec?.isBoltAction)
+    ? 0.42 * smooth01((boltProg - 0.12) / 0.18) * (1 - smooth01((boltProg - 0.68) / 0.18)) : 0;
+  applyCharacterHandPose(
+    ud,
+    Math.max(inspectOpen * 0.22, boltOpen, ud.downedBlend * 0.12),
+    Math.max(reloadOpen, inspectOpen * 0.46, ud.downedBlend * 0.08),
+    ud.triggerPulse * 0.9
+  );
   if (ud.downedBlend > 0.04) {
     const db = ud.downedBlend;
     const crawlMove = Math.min(1, speedNorm * 2.4);
@@ -1581,7 +1739,7 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
   if (speedNorm > 0.04 && grounded) {
     ud.animPhase += dt * cycleRate * dirSign;
   }
-  ud.strafeSmooth = (ud.strafeSmooth || 0) + (Math.max(-1, Math.min(1, strafeNorm)) - (ud.strafeSmooth || 0)) * Math.min(1, dt * 8);
+  ud.strafeSmooth = (ud.strafeSmooth || 0) + (Math.max(-1, Math.min(1, strafeNorm)) - (ud.strafeSmooth || 0)) * animationBlend(dt, 8);
   const strf = ud.strafeSmooth;
 
   const m = ud.moveBlend;
@@ -2776,6 +2934,15 @@ export function updateFirstPersonArms(fpRig, fpArms, spec, reloadProg = 0, downe
     fpRig.position.z + 0.22
   );
 
+  // Abrir/cerrar los dedos de forma sincronizada con la recarga: la mano suelta el guardamanos, toma el cargador y vuelve a cerrar.
+  const fpReloadActive = reloadProg > 0 && reloadProg < 1;
+  applyCharacterHandPose(
+    ud,
+    downed ? 0.18 : 0,
+    downed ? 0.68 : (fpReloadActive ? reloadFingerOpen(reloadProg) : 0),
+    0
+  );
+
   // Restaurar pose neutra de brazos antes del 2-Bone IK
   ['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand'].forEach((bn) => {
     if (ud.bones[bn] && ud.restQuats[bn]) ud.bones[bn].quaternion.copy(ud.restQuats[bn]);
@@ -2821,7 +2988,7 @@ export function updateFirstPersonArms(fpRig, fpArms, spec, reloadProg = 0, downe
   }
 
   rUd.lHand.getWorldPosition(_lTarget);
-  const isReloading = reloadProg > 0 && reloadProg < 1;
+  const isReloading = fpReloadActive;
 
   if (isReloading) {
     _hxL.copy(_wepUpVec).negate();
@@ -2984,37 +3151,4 @@ export function updatePlayerNameplate(sp, tag, hp = 100, downed = false, dead = 
     c.fillRect(46, 52, 228 * pct, 12);
   }
   sp.userData.tex.needsUpdate = true;
-}
-
-
-export function createLobbyNameplate(name = 'OPERADOR', role = 'TÚ', wepName = '', accentHex = '#34d399') {
-  const cv = document.createElement('canvas');
-  cv.width = 360; cv.height = 104;
-  const c = cv.getContext('2d');
-
-  c.fillStyle = 'rgba(10, 16, 26, 0.86)';
-  c.strokeStyle = accentHex;
-  c.lineWidth = 3.5;
-  c.beginPath();
-  c.roundRect(10, 8, 340, 88, 14);
-  c.fill(); c.stroke();
-
-  c.font = '700 28px "Chakra Petch", sans-serif';
-  c.textAlign = 'center';
-  c.fillStyle = '#ffffff';
-  c.fillText(String(name || 'OPERADOR').slice(0, 16), 180, 44);
-
-  c.font = '700 18px "Chakra Petch", sans-serif';
-  c.fillStyle = accentHex;
-  const sub = wepName ? `${role} · ${wepName}` : role;
-  c.fillText(sub.slice(0, 28), 180, 76);
-
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
-  const sp = new THREE.Sprite(mat);
-  sp.scale.set(1.24, 0.36, 1);
-  sp.position.set(0, 2.08, 0);
-  sp.renderOrder = 25;
-  return sp;
 }

@@ -17,15 +17,6 @@ export const HEADGEAR_MODES = {
 };
 export const HEADGEAR_LIST = ['none', 'helmet', 'helmet_nvg'];
 
-export const VEST_MODES = {
-  none:          { id: 'none',          name: 'Sin Chaleco',           price: 0,    bonusHp: 0,   useCamo: false, hex: '#22272e', desc: 'Sin protección balística (100 HP base)' },
-  vest_light:    { id: 'vest_light',    name: 'Chaleco Kevlar Ligero', price: 1400, bonusHp: 30,  useCamo: false, hex: '#343b46', desc: 'Chaleco antibalas ligero (+30 HP máx)' },
-  vest_tactical: { id: 'vest_tactical', name: 'Chaleco Táctico MOLLE', price: 3200, bonusHp: 60,  useCamo: true,  hex: '#f4f4f2', desc: 'Chaleco camuflado MOLLE (+60 HP máx)' },
-  vest_heavy:    { id: 'vest_heavy',    name: 'Chaleco Blindado Élite',price: 6800, bonusHp: 100, useCamo: false, hex: '#161a20', desc: 'Placas balísticas pesadas (+100 HP máx)' }
-};
-export const VEST_LIST = ['none', 'vest_light', 'vest_tactical', 'vest_heavy'];
-
-
 export const ACHIEVEMENTS_DB = [
   { id: 'first_blood',    name: 'Primera Sangre',     desc: 'Elimina a tu primer zombie',                  reward: 150,  icon: '🩸', check: (p) => p.bajas_totales >= 1 },
   { id: 'hunter_25',      name: 'Cazador Urbano',     desc: 'Acumula 25 bajas de zombies',                 reward: 350,  icon: '🎯', check: (p) => p.bajas_totales >= 25 },
