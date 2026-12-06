@@ -679,6 +679,22 @@
     }
     #squadWipeOverlay h2 { font-size: clamp(24px, 5vw, 42px); color: #f87171; letter-spacing: 0.12em; text-shadow: 0 4px 20px #000; }
     #squadWipeOverlay p { font-size: 13px; color: #e2e8f0; letter-spacing: 0.08em; }
+
+    /* Modo Espectador Limpio: oculta controles táctiles, arma, mira, tienda y barra de teclas al estar muerto */
+    body.spectating #touchUI,
+    body.spectating #wepTapBox,
+    body.spectating #crosshair,
+    body.spectating #scopeOverlay,
+    body.spectating #reviveNearBtn,
+    body.spectating #shopNearBtn,
+    body.spectating #shopBtn,
+    body.spectating #frontCamBtn,
+    body.spectating #viewBtn,
+    body.spectating #downedBanner,
+    body.spectating #downedVignette,
+    body.spectating .hint {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -745,7 +761,7 @@
       </button>
     </div>
 
-    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v37</div>
+    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v38</div>
     <div class="lb-bot-right">
       <div class="lb-deploy-meta" id="lobbyPoseToggle" title="Alternar pose reposo / apuntado">
         <span id="metaWepName">AK-47</span> · <b id="metaHeadName">Sin Casco</b>
@@ -821,7 +837,7 @@
         <button type="button" class="hbtn hidden" id="sqLeaveTeamBtn" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">SALIR EQUIPO</button>
       </div>
 
-      <label class="sq-bots-row">
+      <label class="sq-bots-row" id="sqBotsRow">
         <span>🤖 AGREGAR BOTS IA (OPCIONAL)</span>
         <input type="checkbox" id="sqBotsToggle" />
       </label>
@@ -1352,6 +1368,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./js/main.js?v=37"></script>
+  <script type="module" src="./js/main.js?v=38"></script>
 </body>
 </html>
