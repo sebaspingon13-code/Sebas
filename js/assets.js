@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=41';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance, VEST_MODES } from './config.js?v=41';
 import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=41';
 
 let _contactShadowGeo = null;
