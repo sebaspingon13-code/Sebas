@@ -1,4 +1,4 @@
-import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=42';
+import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=43';
 
 const VALID_VEST_CAMOS = new Set(['woodland', 'multicam', 'urban', 'blackops']);
 const safeVestCamo = (value) => VALID_VEST_CAMOS.has(value) ? value : 'blackops';
@@ -120,52 +120,105 @@ const savedPeerId = localStorage.getItem('nxs3d_peer_id') || ('p_' + Math.random
 localStorage.setItem('nxs3d_peer_id', savedPeerId);
 const liveSessionId = 's_' + Date.now().toString(36).slice(-4) + '_' + Math.random().toString(36).slice(2, 8);
 
+// Los perfiles locales quedan separados: el invitado nunca debe reutilizar
+// el progreso de la última cuenta Google que inició sesión en este navegador.
+const GUEST_PROFILE_STORAGE_KEY = 'nxs3d_profile_v2:guest';
+const USER_PROFILE_STORAGE_PREFIX = 'nxs3d_profile_v2:user:';
+const PROFILE_SNAPSHOT_FIELDS = [
+  'playerCode', 'tag', 'avatarUrl', 'naes', 'skin', 'vestCamo', 'headgear',
+  'primary', 'secondary', 'ownedWeapons', 'ownedHeadgear', 'ownedSkins',
+  'logros', 'legacyLogroMeta', 'friends', 'bajas_totales', 'jefes_derrotados',
+  'ronda_maxima', 'partidas_jugadas', 'extraApariencia', 'extraEstadisticas'
+];
+
+function makeDefaultProfileData(seed = savedPeerId) {
+  return {
+    playerCode: cleanNumericCode('', seed),
+    tag: 'OPERADOR',
+    avatarUrl: '',
+    naes: 1200,
+    skin: 'sas_black',
+    vestCamo: 'blackops',
+    headgear: 'none',
+    primary: 'ak47',
+    secondary: 'glock18',
+    ownedWeapons: ['glock18', 'ak47'],
+    ownedHeadgear: ['none'],
+    ownedSkins: ['sas_black'],
+    logros: [],
+    legacyLogroMeta: {},
+    friends: [],
+    incomingRequests: [],
+    outgoingRequests: [],
+    rlsWarning: '',
+    bajas_totales: 0,
+    jefes_derrotados: 0,
+    ronda_maxima: 0,
+    partidas_jugadas: 0,
+    extraApariencia: {},
+    extraEstadisticas: {}
+  };
+}
+
+function accountProfileStorageKey(userId) {
+  return USER_PROFILE_STORAGE_PREFIX + encodeURIComponent(String(userId || ''));
+}
+
+function preserveLegacySharedProfile() {
+  // Copia los datos antiguos a una copia de seguridad no visible en modo invitado.
+  // No se borran para que el progreso antiguo pueda recuperarse si hiciera falta.
+  const backupKey = 'nxs3d_profile_legacy_backup_v1';
+  if (localStorage.getItem(backupKey)) return;
+  const legacyKeys = [
+    'nxs3d_player_code', 'nxs3d_avatar', 'nxs3d_name', 'nxs3d_naes',
+    'nxs3d_skin', 'nxs3d_vest_camo', 'nxs3d_headgear', 'nxs3d_primary',
+    'nxs3d_secondary', 'nxs3d_owned_weps', 'nxs3d_owned_hg',
+    'nxs3d_owned_skins', 'nxs3d_logros', 'nxs3d_logros_meta',
+    'nxs3d_friends', 'nxs3d_kills', 'nxs3d_bosses', 'nxs3d_maxwave',
+    'nxs3d_matches'
+  ];
+  const backup = {};
+  for (const key of legacyKeys) {
+    const value = localStorage.getItem(key);
+    if (value !== null) backup[key] = value;
+  }
+  if (Object.keys(backup).length) {
+    try { localStorage.setItem(backupKey, JSON.stringify(backup)); } catch {}
+  }
+}
+preserveLegacySharedProfile();
+
 export const profile = {
   userId: null,
   perfilRowId: null,
   email: null,
-  avatarUrl: localStorage.getItem('nxs3d_avatar') || '',
   isGoogle: false,
-  playerCode: cleanNumericCode(localStorage.getItem('nxs3d_player_code'), savedPeerId),
-  tag: (localStorage.getItem('nxs3d_name') || 'OPERADOR').trim() || 'OPERADOR',
-  naes: Math.max(0, parseInt(localStorage.getItem('nxs3d_naes') || '1200', 10) || 1200),
-  skin: localStorage.getItem('nxs3d_skin') || 'sas_black',
-  vestCamo: safeVestCamo(localStorage.getItem('nxs3d_vest_camo') || 'blackops'),
-  headgear: localStorage.getItem('nxs3d_headgear') || 'none',
-  primary: localStorage.getItem('nxs3d_primary') || 'ak47',
-  secondary: localStorage.getItem('nxs3d_secondary') || 'glock18',
-  ownedWeapons: readJsonLS('nxs3d_owned_weps', ['glock18', 'ak47']),
-  ownedHeadgear: readJsonLS('nxs3d_owned_hg', ['none']),
-  ownedSkins: readJsonLS('nxs3d_owned_skins', ['sas_black']),
-  logros: readJsonLS('nxs3d_logros', []),
-  legacyLogroMeta: readJsonLS('nxs3d_logros_meta', {}),
-  friends: readJsonLS('nxs3d_friends', []),
-  incomingRequests: [],
-  outgoingRequests: [],
-  rlsWarning: '',
-  bajas_totales: parseInt(localStorage.getItem('nxs3d_kills') || '0', 10) || 0,
-  jefes_derrotados: parseInt(localStorage.getItem('nxs3d_bosses') || '0', 10) || 0,
-  ronda_maxima: parseInt(localStorage.getItem('nxs3d_maxwave') || '0', 10) || 0,
-  partidas_jugadas: parseInt(localStorage.getItem('nxs3d_matches') || '0', 10) || 0,
-  extraApariencia: {},
-  extraEstadisticas: {}
+  ...makeDefaultProfileData(savedPeerId)
 };
 
-{
-  const legacyLocal = scanLocalStorageLegacyLogros(profile.legacyLogroMeta);
-  if (legacyLocal.length) profile.logros = Array.from(new Set([...profile.logros, ...legacyLocal]));
+function applyProfileSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return;
+  for (const field of PROFILE_SNAPSHOT_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(snapshot, field)) {
+      const value = snapshot[field];
+      try { profile[field] = value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value; }
+      catch { profile[field] = value; }
+    }
+  }
 }
 
-export function getMyAccountId() {
-  return profile.perfilRowId || profile.userId || savedPeerId;
+function readProfileSnapshot(storageKey) {
+  const snapshot = readJsonLS(storageKey, null);
+  return snapshot && typeof snapshot === 'object' ? snapshot : null;
 }
 
-function getAllMyCloudUuids() {
-  const set = new Set();
-  if (profile.userId) set.add(profile.userId);
-  if (profile.perfilRowId) set.add(profile.perfilRowId);
-  if (cachedJugadorRowId) set.add(cachedJugadorRowId);
-  return Array.from(set);
+function resetProfileData(seed = savedPeerId) {
+  Object.assign(profile, makeDefaultProfileData(seed), {
+    userId: null,
+    perfilRowId: null,
+    email: null,
+    isGoogle: false
+  });
 }
 
 function sanitizeProfile() {
@@ -184,37 +237,83 @@ function sanitizeProfile() {
   if (!Array.isArray(profile.friends)) profile.friends = [];
   if (!Array.isArray(profile.incomingRequests)) profile.incomingRequests = [];
   if (!Array.isArray(profile.outgoingRequests)) profile.outgoingRequests = [];
+  if (!profile.legacyLogroMeta || typeof profile.legacyLogroMeta !== 'object') profile.legacyLogroMeta = {};
+  if (!profile.extraApariencia || typeof profile.extraApariencia !== 'object') profile.extraApariencia = {};
+  if (!profile.extraEstadisticas || typeof profile.extraEstadisticas !== 'object') profile.extraEstadisticas = {};
   if (!SWAT_SKINS[profile.skin] || !profile.ownedSkins.includes(profile.skin)) profile.skin = 'sas_black';
   profile.vestCamo = safeVestCamo(profile.vestCamo);
   if (!HEADGEAR_MODES[profile.headgear] || !profile.ownedHeadgear.includes(profile.headgear)) profile.headgear = 'none';
   if (!WEAPON_DB[profile.primary] || !profile.ownedWeapons.includes(profile.primary)) profile.primary = 'ak47';
   if (!WEAPON_DB[profile.secondary] || !profile.ownedWeapons.includes(profile.secondary)) profile.secondary = 'glock18';
   if (!Number.isFinite(profile.naes) || profile.naes < 0) profile.naes = 0;
+  for (const field of ['bajas_totales', 'jefes_derrotados', 'ronda_maxima', 'partidas_jugadas']) {
+    const n = Number(profile[field]);
+    profile[field] = Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  }
 }
+
+// Al iniciar, se recupera SOLO el perfil invitado; jamás las antiguas claves
+// compartidas, que podían contener datos de una cuenta autenticada.
+applyProfileSnapshot(readProfileSnapshot(GUEST_PROFILE_STORAGE_KEY));
 sanitizeProfile();
+
+function activateGuestProfile() {
+  resetProfileData(savedPeerId);
+  applyProfileSnapshot(readProfileSnapshot(GUEST_PROFILE_STORAGE_KEY));
+  profile.userId = null;
+  profile.perfilRowId = null;
+  profile.email = null;
+  profile.isGoogle = false;
+  profile.incomingRequests = [];
+  profile.outgoingRequests = [];
+  cachedJugadorRowId = null;
+  if (typeof onlineFriendIds !== 'undefined') onlineFriendIds.clear();
+  sanitizeProfile();
+  saveProfileLocal();
+}
+
+function activateAccountProfile(user) {
+  const userId = String(user?.id || '');
+  resetProfileData(userId || savedPeerId);
+  applyProfileSnapshot(readProfileSnapshot(accountProfileStorageKey(userId)));
+  profile.userId = userId || null;
+  profile.perfilRowId = userId || null;
+  profile.email = user?.email || '';
+  profile.isGoogle = !!userId;
+  profile.incomingRequests = [];
+  profile.outgoingRequests = [];
+  sanitizeProfile();
+}
+
+export function getMyAccountId() {
+  return profile.perfilRowId || profile.userId || savedPeerId;
+}
+
+function getAllMyCloudUuids() {
+  const set = new Set();
+  if (profile.userId) set.add(profile.userId);
+  if (profile.perfilRowId) set.add(profile.perfilRowId);
+  if (cachedJugadorRowId) set.add(cachedJugadorRowId);
+  return Array.from(set);
+}
 
 export function saveProfileLocal() {
   sanitizeProfile();
-  localStorage.setItem('nxs3d_player_code', profile.playerCode);
-  localStorage.setItem('nxs3d_avatar', profile.avatarUrl || '');
-  localStorage.setItem('nxs3d_name', profile.tag);
-  localStorage.setItem('nxs3d_naes', String(Math.floor(profile.naes)));
-  localStorage.setItem('nxs3d_skin', profile.skin);
-  localStorage.setItem('nxs3d_vest_camo', safeVestCamo(profile.vestCamo));
-  localStorage.setItem('nxs3d_headgear', profile.headgear);
-  localStorage.setItem('nxs3d_primary', profile.primary);
-  localStorage.setItem('nxs3d_secondary', profile.secondary);
-  localStorage.setItem('nxs3d_owned_weps', JSON.stringify(profile.ownedWeapons));
-  localStorage.setItem('nxs3d_owned_hg', JSON.stringify(profile.ownedHeadgear));
-  localStorage.setItem('nxs3d_owned_skins', JSON.stringify(profile.ownedSkins));
-  localStorage.setItem('nxs3d_logros', JSON.stringify(profile.logros));
-  localStorage.setItem('nxs3d_logros_meta', JSON.stringify(profile.legacyLogroMeta || {}));
-  localStorage.setItem('nxs3d_friends', JSON.stringify(profile.friends));
-  localStorage.setItem('nxs3d_kills', String(profile.bajas_totales));
-  localStorage.setItem('nxs3d_bosses', String(profile.jefes_derrotados));
-  localStorage.setItem('nxs3d_maxwave', String(profile.ronda_maxima));
-  localStorage.setItem('nxs3d_matches', String(profile.partidas_jugadas));
+  const storageKey = profile.userId
+    ? accountProfileStorageKey(profile.userId)
+    : GUEST_PROFILE_STORAGE_KEY;
+  const snapshot = {};
+  for (const field of PROFILE_SNAPSHOT_FIELDS) {
+    const value = profile[field];
+    try { snapshot[field] = value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value; }
+    catch { snapshot[field] = value; }
+  }
+  try { localStorage.setItem(storageKey, JSON.stringify(snapshot)); }
+  catch (e) { console.warn('No se pudo guardar el perfil local:', e?.message); }
 }
+
+// Inicializa el espacio del invitado sin leer ni sobrescribir las claves antiguas compartidas.
+saveProfileLocal();
 
 export function isSupabaseConnected() { return supabaseReady && !!supabase; }
 
@@ -249,21 +348,17 @@ export async function initSupabaseSession(onProfileUpdated) {
     if (data?.session?.user) {
       await loadCloudProfile(data.session.user);
       onProfileUpdated?.();
+    } else {
+      activateGuestProfile();
+      onProfileUpdated?.();
     }
     await subscribePersonalInboxAndPresence();
     sb.auth.onAuthStateChange(async (_evt, session) => {
       if (session?.user) {
         await loadCloudProfile(session.user);
       } else {
-        profile.userId = null;
-        profile.perfilRowId = null;
-        profile.email = null;
-        profile.avatarUrl = '';
-        profile.isGoogle = false;
-        profile.incomingRequests = [];
-        profile.outgoingRequests = [];
-        cachedJugadorRowId = null;
-        saveProfileLocal();
+        if (profile.userId) saveProfileLocal();
+        activateGuestProfile();
       }
       await subscribePersonalInboxAndPresence();
       onProfileUpdated?.();
@@ -535,6 +630,7 @@ export async function fetchPlayerFullProfile(targetId, fallbackCard = null) {
 
 export async function loadCloudProfile(user) {
   if (!supabase || !user) return;
+  if (profile.userId !== user.id) activateAccountProfile(user);
   profile.userId = user.id;
   profile.email = user.email || '';
   profile.isGoogle = true;
@@ -757,17 +853,16 @@ export async function loginWithGoogle() {
 }
 
 export async function logoutGoogle() {
-  if (!supabase) return;
-  await supabase.auth.signOut();
-  profile.userId = null;
-  profile.perfilRowId = null;
-  profile.email = null;
-  profile.avatarUrl = '';
-  profile.isGoogle = false;
-  profile.incomingRequests = [];
-  profile.outgoingRequests = [];
-  cachedJugadorRowId = null;
-  saveProfileLocal();
+  if (!supabase) {
+    activateGuestProfile();
+    return { error: null };
+  }
+  // Conserva el perfil de la cuenta bajo su propio ID antes de cerrar sesión.
+  if (profile.userId) saveProfileLocal();
+  const { error } = await supabase.auth.signOut();
+  if (error) return { error: error.message || 'No se pudo cerrar la sesión' };
+  activateGuestProfile();
+  return { error: null };
 }
 
 export function checkAndUnlockAchievements(onUnlock) {
