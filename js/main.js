@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate } from './assets.js';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js';
-import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=37';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=37';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate } from './assets.js?v=37';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js?v=37';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=37';
+import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js?v=37';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -951,14 +951,8 @@ function triggerExploderBlast(x, y, z, broadcast = false) {
         if (oz.hp <= 0) killZombie(i, dir, 14, false, null, false);
       }
     }
-    if (mp.active && mp.isHost) {
-      for (const [pid, rp] of remotePlayers.entries()) {
-        const dr = Math.hypot(rp.x - x, rp.z - z);
-        if (dr < 5.6) {
-          broadcastZombieFx({ kind: 'pdmg', toId: pid, dmg: Math.round(38 * (1 - dr / 6.2)), shake: 0.55, msg: '💥 ¡Un Volátil explotó cerca de ti!' });
-        }
-      }
-      if (broadcast) broadcastZombieFx({ kind: 'explode', x, y: pos.y, z });
+    if (mp.active && mp.isHost && broadcast) {
+      broadcastZombieFx({ kind: 'explode', x, y: pos.y, z });
     }
   }
 }
@@ -1006,8 +1000,8 @@ function killZombie(idx, hitDir, kb, headshot = false, killerId = 'LOCAL', fromN
     triggerExploderBlast(z.x, z.y + 0.9, z.z, true);
   }
 
-  const myId = getMyAccountId();
-  const resolvedKiller = killerId === 'LOCAL' ? myId : killerId;
+  const myId = mp.sessionId;
+  const resolvedKiller = (killerId === 'LOCAL' || killerId === getMyAccountId()) ? myId : killerId;
 
   if (!fromNet && mp.active && mp.isHost) {
     broadcastZombieKill({
@@ -1725,6 +1719,7 @@ function fireWeapon() {
 
   const pellets = spec.pellets || 1;
   let hitAny = false;
+  const clientHitBatch = (mp.active && !mp.isHost) ? new Map() : null;
 
   for (let p = 0; p < pellets; p++) {
     const dir = baseAimDir.clone();
@@ -1750,25 +1745,34 @@ function fireWeapon() {
       }
     }
 
-    // Raycast preciso por EXTREMIDAD del zombie vivo O cadáveres en el suelo (ragdolls)!
     const zHit = raycastZombieLimbs(origin, dir, bestDist);
     if (zHit) {
       hitAny = true;
       endPt.copy(zHit.point);
       const hitZ = zombies[zHit.idx];
-      if (mp.active && !mp.isHost && hitZ) {
+      if (clientHitBatch && hitZ) {
         spawnImpactFx(zHit.point, true, zHit.limb === 'head' ? 14 : 9);
-        broadcastZombieHit({
-          zid: hitZ.id,
-          limb: zHit.limb,
-          dmg: spec.dmg,
-          dir: [dir.x, dir.y, dir.z],
-          kb: spec.kb,
-          pt: [zHit.point.x, zHit.point.y, zHit.point.z],
-          shooterId: getMyAccountId()
-        });
+        const fg = limbFlinchGroup(zHit.limb);
+        if (hitZ.mesh?.userData?.flinch && fg in hitZ.mesh.userData.flinch) {
+          hitZ.mesh.userData.flinch[fg] = Math.min(1.6, hitZ.mesh.userData.flinch[fg] + 1.0);
+        }
+        const prev = clientHitBatch.get(hitZ.id);
+        if (prev) {
+          prev.dmg += spec.dmg;
+          if (zHit.limb === 'head' || (zHit.limb === 'torso' && prev.limb !== 'head')) prev.limb = zHit.limb;
+        } else {
+          clientHitBatch.set(hitZ.id, {
+            zid: hitZ.id,
+            limb: zHit.limb,
+            dmg: spec.dmg,
+            dir: [dir.x, dir.y, dir.z],
+            kb: spec.kb,
+            pt: [zHit.point.x, zHit.point.y, zHit.point.z],
+            shooterId: mp.sessionId
+          });
+        }
       } else {
-        damageZombieLimb(zHit.idx, zHit.limb, spec.dmg, dir, spec.kb, zHit.point, getMyAccountId());
+        damageZombieLimb(zHit.idx, zHit.limb, spec.dmg, dir, spec.kb, zHit.point, mp.sessionId);
       }
     } else {
       const cHit = physics.raycastRagdolls(origin, dir, bestDist);
@@ -1785,9 +1789,12 @@ function fireWeapon() {
 
     addBallisticTracer(muzzleStart, endPt);
   }
+  if (clientHitBatch && clientHitBatch.size > 0) {
+    for (const hitMsg of clientHitBatch.values()) broadcastZombieHit(hitMsg);
+  }
   spawnMuzzleSmoke(muzzleStart);
   if (mp.active) {
-    broadcastPlayerShot({ id: getMyAccountId(), from: [muzzleStart.x, muzzleStart.y, muzzleStart.z], dir: [baseAimDir.x, baseAimDir.y, baseAimDir.z] });
+    broadcastPlayerShot({ id: mp.sessionId, from: [muzzleStart.x, muzzleStart.y, muzzleStart.z], dir: [baseAimDir.x, baseAimDir.y, baseAimDir.z] });
   }
 
   if (hitAny) {
@@ -2011,7 +2018,7 @@ function rebuildLobbySquad(showTeammates = false, previewOverride = null) {
   } else {
     const lineup = [{ skin: mySkin, badge: (SWAT_SKINS[mySkin] || SWAT_SKINS.sas_black).badge, hg: myHg, wep: myWep }];
     if (mp.active) {
-      const myId = getMyAccountId();
+      const myId = mp.sessionId;
       for (const m of mp.members) {
         if (m.id === myId || lineup.length >= 4) continue;
         lineup.push({ skin: m.skin || 'woodland', badge: '#34d399', hg: m.headgear || 'helmet', wep: m.wep || 'm16a4' });
@@ -2384,7 +2391,7 @@ function renderFriendsListUI() {
     </div>`;
     return;
   }
-  const inRoomIds = new Set((mp.members || []).map((m) => m.id));
+  const inRoomIds = new Set((mp.members || []).flatMap((m) => [m.id, m.accountId, String(m.playerCode || '')]).filter(Boolean));
   box.innerHTML = profile.friends.map((f) => {
     const isOnline = onlineFriendIds.has(f.id) || onlineFriendIds.has(String(f.playerCode));
     const inSquad = inRoomIds.has(f.id);
@@ -2413,11 +2420,11 @@ function renderSquadLobbyUI() {
   if (leaveBtn) leaveBtn.classList.toggle('hidden', !mp.active);
 
   const slots = [];
-  const otherFriendsCount = mp.active ? (mp.members || []).filter((m) => m.id !== getMyAccountId()).length : 0;
+  const otherFriendsCount = mp.active ? (mp.members || []).filter((m) => m.id !== mp.sessionId).length : 0;
   slots.push({ name: profile.tag, role: mp.active ? (mp.isHost ? 'LÍDER' : 'MIEMBRO') : 'TÚ', wep: WEAPON_DB[profile.primary]?.name || 'AK-47', cls: 'filled', id: null });
 
   if (mp.active) {
-    const myId = getMyAccountId();
+    const myId = mp.sessionId;
     for (const m of mp.members) {
       if (m.id === myId || slots.length >= 4) continue;
       slots.push({ name: m.tag || 'Amigo', role: m.isHost ? 'LÍDER' : 'AMIGO', wep: WEAPON_DB[m.wep]?.name || 'M16A4', cls: 'filled', id: m.id });
@@ -2499,7 +2506,7 @@ function renderSocialModal() {
       Usa la pestaña <b style="color:#34d399;">🔍 BUSCAR POR ID</b> para encontrar personas y enviarles solicitud.
     </div>`;
   } else {
-    const inRoomIds = new Set((mp.members || []).map((m) => m.id));
+    const inRoomIds = new Set((mp.members || []).flatMap((m) => [m.id, m.accountId, String(m.playerCode || '')]).filter(Boolean));
     fPanel.innerHTML = profile.friends.map((f) => {
       const isOnline = onlineFriendIds.has(f.id) || onlineFriendIds.has(String(f.playerCode));
       const inSquad = inRoomIds.has(f.id);
@@ -2712,8 +2719,7 @@ function clearRemotePlayers() {
 }
 
 function upsertRemotePlayer(data) {
-  const myId = getMyAccountId();
-  if (!data || !data.id || data.id === myId) return;
+  if (!data || !data.id || data.id === mp.sessionId) return;
   let rp = remotePlayers.get(data.id);
   if (!rp) {
     const mesh = createSwatCharacter(data.skin || 'woodland', '#34d399', data.headgear || 'helmet');
@@ -2728,13 +2734,15 @@ function upsertRemotePlayer(data) {
     rp = {
       mesh, nameplate, id: data.id, tag: data.tag || 'AMIGO',
       x: sx, y: sy, z: sz, tx: sx, ty: sy, tz: sz,
-      yaw: data.yaw || 0, tyaw: data.yaw || 0, pitch: 0, crouch: 0, aim: false,
+      yaw: data.yaw || 0, tyaw: data.yaw || 0, pitch: 0, crouch: 0, aim: false, gnd: true,
+      rel: 0, ins: 0, blt: 0, magDropped: false,
       hp: data.hp ?? 100, downed: !!data.downed, dead: !!data.dead, bleedT: data.bleedT ?? 30,
       wep: data.wep || 'm16a4', skin: data.skin || 'woodland', headgear: data.headgear || 'helmet',
       lastSeen: performance.now()
     };
     remotePlayers.set(data.id, rp);
   }
+  if (rp.mesh.parent !== worldGroup) worldGroup.add(rp.mesh);
   if (data.tag) rp.tag = data.tag;
   if (data.wep && data.wep !== rp.wep) {
     rp.wep = data.wep;
@@ -2747,6 +2755,20 @@ function upsertRemotePlayer(data) {
   rp.pitch = data.pitch ?? rp.pitch;
   rp.crouch = data.crouch ?? 0;
   rp.aim = !!data.aim;
+  rp.gnd = data.gnd !== false;
+  if (typeof data.rel === 'number') {
+    if (data.rel <= 0.02) rp.magDropped = false;
+    else if (data.rel > 0.18 && !rp.magDropped) {
+      rp.magDropped = true;
+      const rSpec = WEAPON_DB[rp.wep];
+      if (rSpec?.magFbx) {
+        dropEmptyMag(rSpec, rp.mesh?.userData?.currentWep?.userData?.magMesh || null);
+      }
+    }
+    rp.rel = data.rel;
+  }
+  if (typeof data.ins === 'number') rp.ins = data.ins;
+  if (typeof data.blt === 'number') rp.blt = data.blt;
   if (typeof data.hp === 'number') rp.hp = data.hp;
   if (typeof data.downed === 'boolean') rp.downed = data.downed;
   if (typeof data.dead === 'boolean') rp.dead = data.dead;
@@ -2781,7 +2803,7 @@ function startMatch(fromRemoteStart = false) {
   player.revivingPeerId = null; player.reviveProg = 0; player.reviveHeld = false;
   player.beingRevivedProg = 0; player.beingRevivedBy = ''; player.beingRevivedTimer = 0;
   player.squadWipeT = 0;
-  ['downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay'].forEach((id) => {
+  ['downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay', 'spectatorBanner'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   player.coins = profile.naes;
@@ -2811,7 +2833,7 @@ function startMatch(fromRemoteStart = false) {
 
   // En multijugador: separa el punto inicial de cada jugador y crea de inmediato a todos los compañeros reales!
   if (mp.active && Array.isArray(mp.members) && mp.members.length > 0) {
-    const myId = getMyAccountId();
+    const myId = mp.sessionId;
     const count = mp.members.length;
     const myIdx = Math.max(0, mp.members.findIndex((m) => m.id === myId));
     const mySpawnX = (myIdx - (count - 1) * 0.5) * 1.9;
@@ -2841,7 +2863,7 @@ function enterLobby() {
   document.body.classList.remove('in-game');
   document.exitPointerLock?.();
   player.downed = false; player.dead = false; player.squadWipeT = 0;
-  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay'].forEach((id) => {
+  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay', 'spectatorBanner'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById('scopeOverlay').classList.remove('show');
@@ -2857,7 +2879,7 @@ function enterLobby() {
   renderer.shadowMap.needsUpdate = true;
 
   saveCloudProfile(true);
-  setLobbySubScreen('main');
+  setLobbySubScreen(mp.active ? 'squad' : 'main');
 }
 
 function updateHud() {
@@ -4220,6 +4242,9 @@ mp.onStartMatch = (payload) => {
   if (payload?.map) selectedMap = payload.map;
   if (payload?.diff) selectedDiff = payload.diff;
   if (typeof payload?.fillBots === 'boolean') includeBots = payload.fillBots;
+  if (Array.isArray(payload?.members) && payload.members.length > 0 && mp.members.length < payload.members.length) {
+    mp.members = payload.members;
+  }
   if (state !== 'playing') startMatch(true);
 };
 
@@ -4238,7 +4263,7 @@ mp.onPeerShot = (payload) => {
 };
 mp.onPeerRevive = (payload) => {
   if (state !== 'playing' || !payload) return;
-  if (payload.targetId === getMyAccountId()) {
+  if (payload.targetId === mp.sessionId || payload.targetId === getMyAccountId()) {
     if (payload.done) {
       reviveLocalPlayer(payload.fromTag || 'Tu compañero');
     } else if (player.downed) {
@@ -4260,7 +4285,14 @@ mp.onSquadWipe = (payload) => {
 
 mp.onPeerZombieHit = (payload) => {
   if (state !== 'playing' || !mp.active || !mp.isHost || !payload) return;
-  const idx = zombies.findIndex((z) => z.id === payload.zid);
+  let idx = zombies.findIndex((z) => z.id === payload.zid);
+  if (idx < 0 && Array.isArray(payload.pt)) {
+    let bestD = 2.4;
+    for (let i = 0; i < zombies.length; i++) {
+      const d = Math.hypot(zombies[i].x - payload.pt[0], zombies[i].z - payload.pt[2]);
+      if (d < bestD) { bestD = d; idx = i; }
+    }
+  }
   if (idx < 0) return;
   const dir = new THREE.Vector3(...(payload.dir || [0, 0, 1])).normalize();
   const pt  = new THREE.Vector3(...(payload.pt  || [zombies[idx].x, 1.1, zombies[idx].z]));
@@ -4272,6 +4304,7 @@ mp.onZombieSync = (payload) => {
   if (typeof payload.w === 'number' && payload.w !== player.wave) {
     player.wave = payload.w;
     if (player.wave > profile.ronda_maxima) profile.ronda_maxima = player.wave;
+    if (player.dead || player.downed) reviveLocalPlayer('NUEVA RONDA');
     showToast(`🔥 RONDA ${player.wave}`);
   }
   if (typeof payload.rem === 'number') zombiesToSpawn = payload.rem;
@@ -4332,7 +4365,7 @@ mp.onZombieKill = (payload) => {
   const dir = new THREE.Vector3(...(payload.dir || [0, 0.2, 1]));
   if (idx >= 0) {
     killZombie(idx, dir, Number(payload.kb) || 8, !!payload.hs, payload.killerId, true);
-  } else if (payload.killerId === getMyAccountId()) {
+  } else if (payload.killerId === mp.sessionId || payload.killerId === getMyAccountId()) {
     awardLocalZombieKill(payload.variant || 'walker');
   }
 };
@@ -4343,7 +4376,7 @@ mp.onZombieFx = (payload) => {
     spawnAcidSpit(new THREE.Vector3(...payload.from), new THREE.Vector3(...payload.to));
   } else if (payload.kind === 'explode') {
     triggerExploderBlast(payload.x, payload.y || 0.8, payload.z, false);
-  } else if (payload.kind === 'pdmg' && payload.toId === getMyAccountId()) {
+  } else if (payload.kind === 'pdmg' && (payload.toId === mp.sessionId || payload.toId === getMyAccountId())) {
     applyLocalPlayerDamage(Number(payload.dmg) || 10, Number(payload.shake) || 0.25, payload.msg || null);
   }
 };
@@ -4484,7 +4517,23 @@ function loop(now) {
 
 
     // Cuerpo 3D del jugador: en 1ª persona se desplaza 0.22m atrás para que al mirar abajo veas tus piernas y botas animadas!
+    const _curW3 = player.slots[player.activeSlot];
+    const _sp3 = _curW3 ? WEAPON_DB[_curW3.id] : WEAPON_DB.ak47;
+    let curRel3P = 0;
+    if (player.shellReload) curRel3P = Math.min(0.99, Math.max(0.01, player.shellReload.t / Math.max(0.01, player.shellReload.dur)));
+    else if (player.reloading > 0) {
+      curRel3P = Math.min(0.99, Math.max(0.01, 1 - player.reloading / Math.max(0.01, _sp3.reload)));
+      if (viewMode !== '1p' && curRel3P > 0.18 && player.reloadStageSfx < 1 && _sp3.magFbx) {
+        player.reloadStageSfx = 1;
+        playMechSfx(390, 180, 0.07, 0.18);
+        dropEmptyMag(_sp3, player.char3d?.userData?.currentWep?.userData?.magMesh || null);
+      }
+    }
+    const curIns3P = player.inspectT > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.inspectT / 2.6)) : 0;
+    const curBlt3P = player.boltCycle > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.boltCycle / Math.max(0.01, _sp3.boltCycleTime || 0.92))) : 0;
+
     if (player.char3d) {
+      player.char3d.visible = !player.dead;
       const backOff = viewMode === '1p' ? (0.26 + Math.max(0, -player.pitch) * 0.14) : 0;
       player.char3d.position.set(
         pPos.x + Math.sin(player.yaw) * backOff,
@@ -4497,20 +4546,7 @@ function loop(now) {
       const rgtDirX =  Math.cos(player.yaw), rgtDirZ = -Math.sin(player.yaw);
       const localFwd = (moveDx * fwdDirX + moveDz * fwdDirZ) / Math.max(dt * 6.0, 0.001);
       const localStr = (moveDx * rgtDirX + moveDz * rgtDirZ) / Math.max(dt * 6.0, 0.001);
-      const _curW3 = player.slots[player.activeSlot];
-      const _sp3 = _curW3 ? WEAPON_DB[_curW3.id] : WEAPON_DB.ak47;
-      let _rel3P = 0;
-      if (player.shellReload) _rel3P = Math.min(0.99, Math.max(0.01, player.shellReload.t / Math.max(0.01, player.shellReload.dur)));
-      else if (player.reloading > 0) {
-        _rel3P = Math.min(0.99, Math.max(0.01, 1 - player.reloading / Math.max(0.01, _sp3.reload)));
-        if (viewMode !== '1p' && _rel3P > 0.18 && player.reloadStageSfx < 1 && _sp3.magFbx) {
-          player.reloadStageSfx = 1;
-          playMechSfx(390, 180, 0.07, 0.18);
-          dropEmptyMag(_sp3, player.char3d?.userData?.currentWep?.userData?.magMesh || null);
-        }
-      }
-      const _ins3P = player.inspectT > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.inspectT / 2.6)) : 0;
-      const _blt3P = player.boltCycle > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.boltCycle / Math.max(0.01, _sp3.boltCycleTime || 0.92))) : 0;
+      const _rel3P = curRel3P, _ins3P = curIns3P, _blt3P = curBlt3P;
       let dYaw = player.yaw - player.prevYaw;
       if (dYaw > Math.PI) dYaw -= Math.PI * 2; if (dYaw < -Math.PI) dYaw += Math.PI * 2;
       player.prevYaw = player.yaw;
@@ -4522,7 +4558,30 @@ function loop(now) {
     const shX = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
     const shY = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
     const crouchEyeDrop = player.crouchBlend * 0.46 + player.downedBlend * 0.94;
-    if (viewMode === '1p') {
+    const specBanner = document.getElementById('spectatorBanner');
+    let spectatingPeer = null;
+    if (player.dead && mp.active) {
+      for (const rp of remotePlayers.values()) {
+        if (!rp.dead) { spectatingPeer = rp; break; }
+      }
+    }
+    if (specBanner) {
+      specBanner.classList.toggle('hidden', !spectatingPeer);
+      if (spectatingPeer) {
+        const st = document.getElementById('spectatorText');
+        if (st) st.textContent = `👁️ ESPECTANDO A ${spectatingPeer.tag}`;
+      }
+    }
+    if (spectatingPeer) {
+      if (player.fpRig) player.fpRig.visible = false;
+      const sy = spectatingPeer.yaw || 0;
+      camPersp.position.set(
+        spectatingPeer.x + Math.sin(sy) * 3.4,
+        spectatingPeer.y + 2.35,
+        spectatingPeer.z + Math.cos(sy) * 3.4
+      );
+      camPersp.lookAt(spectatingPeer.x, spectatingPeer.y + 1.15, spectatingPeer.z);
+    } else if (viewMode === '1p') {
       camPersp.position.set(pPos.x + shX, pPos.y + 0.65 - crouchEyeDrop + shY, pPos.z);
       camPersp.rotation.order = 'YXZ';
       camPersp.rotation.set(player.pitch + shY * 0.4, player.yaw + shX * 0.4, shX * 0.25);
@@ -4711,6 +4770,7 @@ function loop(now) {
         checkAndUnlockAchievements((ach) => { player.coins = profile.naes; showToast(`🏆 Logro: ${ach.name} (+${ach.reward} Naes)`); });
         saveCloudProfile(false);
         zombiesToSpawn = Math.round((10 + player.wave * 4) * DIFFICULTIES[selectedDiff].count);
+        if (player.dead || player.downed) reviveLocalPlayer('NUEVA RONDA');
         showToast(`🔥 RONDA ${player.wave} (+${waveBonus} Naes)`);
         updateHud();
       }
@@ -4758,14 +4818,15 @@ function loop(now) {
       }
     }
 
-    // ===== MULTIJUGADOR EN VIVO: ENVIAR MI ESTADO Y ANIMAR COMPAÑEROS REALES =====
+    // ===== MULTIJUGADOR EN VIVO: ENVIAR MI ESTADO (CON RECARGA/INSPECCIÓN/DERRIBO) Y ANIMAR COMPAÑEROS REALES =====
     if (mp.active) {
       mpStateSendAccum += dt;
       if (mpStateSendAccum >= 0.066) {
         mpStateSendAccum = 0;
         const curS = player.slots[player.activeSlot];
         broadcastPlayerState({
-          id: getMyAccountId(),
+          id: mp.sessionId,
+          accountId: getMyAccountId(),
           tag: profile.tag,
           skin: profile.skin,
           headgear: profile.headgear,
@@ -4773,18 +4834,20 @@ function loop(now) {
           x: pPos.x, y: pPos.y - 0.91, z: pPos.z,
           yaw: player.yaw, pitch: player.pitch,
           crouch: player.crouchBlend, aim: !!(mouse.right || mouse.down) && !player.downed,
-          hp: player.hp, downed: player.downed, dead: player.dead, bleedT: player.bleedT
+          gnd: player.grounded,
+          rel: +curRel3P.toFixed(3), ins: +curIns3P.toFixed(3), blt: +curBlt3P.toFixed(3),
+          hp: player.hp, downed: player.downed, dead: player.dead, bleedT: +player.bleedT.toFixed(1)
         });
       }
       const nowMs = performance.now();
       for (const [pid, rp] of remotePlayers.entries()) {
-        if (nowMs - rp.lastSeen > 22000) {
+        if (nowMs - rp.lastSeen > 25000) {
           if (rp.mesh.parent) rp.mesh.parent.remove(rp.mesh);
           remotePlayers.delete(pid);
           continue;
         }
         const prevRx = rp.x, prevRz = rp.z;
-        const alpha = Math.min(1, dt * 12);
+        const alpha = Math.min(1, dt * 13);
         rp.x += (rp.tx - rp.x) * alpha;
         rp.y += ((rp.ty ?? rp.y) - rp.y) * alpha;
         rp.z += (rp.tz - rp.z) * alpha;
@@ -4798,7 +4861,11 @@ function loop(now) {
         rp.mesh.rotation.y = rp.yaw + Math.PI;
         rp.mesh.visible = !rp.dead;
         if (!rp.dead) {
-          animateSwatCharacter(rp.mesh, rSpd / 6.0, dt, true, false, rp.aim && !rp.downed, rp.pitch, 1, 0, rp.crouch, false, 0, 0, 0, 0, rp.downed);
+          animateSwatCharacter(
+            rp.mesh, rSpd / 6.0, dt, rp.gnd !== false, false,
+            rp.aim && !rp.downed && !(rp.rel > 0), rp.pitch, 1, 0, rp.crouch,
+            false, rp.rel || 0, rp.ins || 0, rp.blt || 0, 0, rp.downed
+          );
         }
         if (rp.nameplate) {
           rp.nameplate.position.y = rp.downed ? 0.95 : 2.15;
@@ -4829,7 +4896,7 @@ function loop(now) {
           if (rvTxt) rvTxt.textContent = `❤️ REVIVIENDO A ${nearDowned.tag} (${Math.round(player.reviveProg * 100)}%)`;
           if (rvFill) rvFill.style.width = `${Math.round(player.reviveProg * 100)}%`;
           if (player.reviveProg >= 1) {
-            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: getMyAccountId(), fromTag: profile.tag, prog: 1, done: true });
+            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: mp.sessionId, fromTag: profile.tag, prog: 1, done: true });
             nearDowned.downed = false; nearDowned.hp = 65;
             player.reviveProg = 0; player.reviveHeld = false;
             player.coins += 50; profile.naes = player.coins; saveCloudProfile(false);
@@ -4837,7 +4904,7 @@ function loop(now) {
             showToast(`❤️ ¡Reviviste a ${nearDowned.tag}! (+50 Naes)`);
             updateHud();
           } else if (frameTick % 4 === 0) {
-            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: getMyAccountId(), fromTag: profile.tag, prog: player.reviveProg, done: false });
+            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: mp.sessionId, fromTag: profile.tag, prog: player.reviveProg, done: false });
           }
         } else {
           player.reviveProg = Math.max(0, player.reviveProg - dt * 1.5);
@@ -4852,16 +4919,19 @@ function loop(now) {
       }
     }
 
-    // ===== COMPROBACIÓN AUTOMÁTICA DE DERROTA TOTAL (SI TODOS CAEN/MUEREN -> VOLVER AL LOBBY) =====
+    // ===== DERROTA TOTAL AUTOMÁTICA: SOLO SI TODOS LOS JUGADORES ESTÁN DERRIBADOS/MUERTOS =====
     if (player.squadWipeT <= 0) {
       if (mp.active) {
-        const peerList = Array.from(remotePlayers.values());
-        const anyPeerStanding = peerList.some((rp) => !rp.downed && !rp.dead);
-        const anyBotsToSave = bots.length > 0 && !player.dead;
-        if ((player.downed || player.dead) && !anyPeerStanding && !anyBotsToSave) {
-          // Si todos los jugadores reales están tumbados o muertos y no hay bots salvadores -> fin automático!
-          if (peerList.length > 0 || player.dead) {
-            triggerSquadWipe(false, player.wave);
+        if (mp.isHost) {
+          const peerList = Array.from(remotePlayers.values());
+          const expectedPeers = Math.max(0, (mp.members?.length || 1) - 1);
+          const allPeersLoaded = peerList.length >= expectedPeers;
+          const anyPeerStanding = peerList.some((rp) => !rp.downed && !rp.dead);
+          const anyBotsToSave = bots.length > 0 && !player.dead;
+          if ((player.downed || player.dead) && !anyPeerStanding && !anyBotsToSave) {
+            if ((expectedPeers > 0 && allPeersLoaded) || (expectedPeers === 0 && player.dead)) {
+              triggerSquadWipe(false, player.wave);
+            }
           }
         }
       } else if (player.dead) {
@@ -5031,7 +5101,7 @@ function loop(now) {
 
     // ===== ZOMBIES SINCRONIZADOS (HOST AUTORITATIVO CON MULTI-OBJETIVO + INFECTADOS ESPECIALES / CLIENTE INTERPOLADO) =====
     const rawTargets = [];
-    if (!player.dead) rawTargets.push({ id: getMyAccountId(), x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true, downed: player.downed });
+    if (!player.dead) rawTargets.push({ id: mp.sessionId, x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true, downed: player.downed });
     if (mp.active) {
       for (const [pid, rp] of remotePlayers.entries()) {
         if (!rp.dead) rawTargets.push({ id: pid, x: rp.x, y: rp.y + 0.91, z: rp.z, isLocal: false, downed: rp.downed });

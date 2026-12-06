@@ -1,4 +1,4 @@
-import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js';
+import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=37';
 
 let supabase = null;
 let supabaseReady = false;
@@ -115,6 +115,7 @@ function scanLocalStorageLegacyLogros(metaOut) {
 
 const savedPeerId = localStorage.getItem('nxs3d_peer_id') || ('p_' + Math.random().toString(36).slice(2, 10));
 localStorage.setItem('nxs3d_peer_id', savedPeerId);
+const liveSessionId = 's_' + Date.now().toString(36).slice(-4) + '_' + Math.random().toString(36).slice(2, 8);
 
 export const profile = {
   userId: null,
@@ -886,6 +887,7 @@ export async function removeFriend(friendId) {
 // =========================================================================
 export const mp = {
   myPeerId: savedPeerId,
+  sessionId: liveSessionId,
   active: false,
   isHost: false,
   roomCode: null,
@@ -998,7 +1000,8 @@ function makeRoomCode() {
 
 function getMyMemberObj() {
   return {
-    id: getMyAccountId(),
+    id: mp.sessionId,
+    accountId: getMyAccountId(),
     playerCode: profile.playerCode,
     tag: profile.tag,
     avatarUrl: profile.avatarUrl || '',
@@ -1200,7 +1203,7 @@ export async function broadcastMatchStart(payload) {
   if (supabase && mp.isHost && mp.roomCode) {
     try { await supabase.from('salas_multiplayer').update({ estado: 'playing', ultimo_latido: new Date().toISOString() }).eq('codigo', mp.roomCode); } catch {}
   }
-  mp.channel.send({ type: 'broadcast', event: 'start', payload });
+  mp.channel.send({ type: 'broadcast', event: 'start', payload: { ...payload, members: mp.members } });
 }
 
 export function broadcastPlayerState(payload) {
