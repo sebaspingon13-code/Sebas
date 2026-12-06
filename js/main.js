@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js';
 import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos } from './assets.js';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, updateMyPresenceLoadout } from './online.js';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate } from './assets.js';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js';
 import { PhysicsWorld, setMaxRagdolls } from './physics.js';
 import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js';
 
@@ -645,6 +645,10 @@ scene.add(worldGroup);
 
 const player = {
   hp: 100, maxHp: 100, coins: 400, kills: 0, wave: 1,
+  downed: false, dead: false, downedBlend: 0, bleedT: 30, maxBleedT: 30,
+  revivingPeerId: null, reviveProg: 0, reviveHeld: false,
+  beingRevivedProg: 0, beingRevivedBy: '', beingRevivedTimer: 0,
+  squadWipeT: 0,
   yaw: 0, prevYaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, crouched: false, crouchBlend: 0, sprintToggle: false, autoRunLocked: false, sprinting: false, frontView3P: false, frontOrbitYaw: 0,
   slots: [null, null], activeSlot: 0,
   fireCd: 0, reloading: 0, reloadStageSfx: 0, shellReload: null, boltCycle: 0, boltSfxDone: 0, pumpT: 0, inspectT: 0, flashT: 0, ads: 0, recoil: 0, bob: 0,
@@ -845,15 +849,81 @@ function spawnAcidSpit(fromPos, targetPos) {
   acidSpits.push({ mesh: m, vx, vy, vz, life: 2.2 });
 }
 
+function triggerSquadWipe(fromNet = false, waveNum = null) {
+  if (state !== 'playing' || player.squadWipeT > 0) return;
+  player.squadWipeT = 2.4;
+  mouse.down = false; mouse.right = false;
+  if (!fromNet && mp.active) {
+    broadcastSquadWipe({ wave: player.wave });
+  }
+  const ov = document.getElementById('squadWipeOverlay');
+  const sub = document.getElementById('squadWipeSub');
+  if (sub) sub.textContent = `Ronda ${waveNum ?? player.wave} · ${player.kills} bajas · Volviendo al lobby...`;
+  if (ov) ov.classList.remove('hidden');
+  document.getElementById('downedBanner')?.classList.add('hidden');
+  document.getElementById('reviveNearBtn')?.classList.add('hidden');
+}
+
+function enterDownedState() {
+  if (player.downed || player.dead) return;
+  player.downed = true;
+  player.hp = 0;
+  player.bleedT = player.maxBleedT = 30.0;
+  player.beingRevivedProg = 0;
+  player.beingRevivedBy = '';
+  player.beingRevivedTimer = 0;
+  player.revivingPeerId = null;
+  player.reviveProg = 0;
+  player.reviveHeld = false;
+  player.sprintToggle = false;
+  player.autoRunLocked = false;
+  player.sprinting = false;
+  if (player.crouched) toggleCrouch(false);
+  syncSprintBtnUI();
+  document.getElementById('downedVignette')?.classList.remove('hidden');
+  document.getElementById('downedBanner')?.classList.remove('hidden');
+  showToast('🩸 ¡ESTÁS DERRIBADO! Arrástrate para que te revivan');
+  updateHud();
+}
+
+function reviveLocalPlayer(rescuerName = 'COMPAÑERO') {
+  if (!player.downed && !player.dead) return;
+  player.downed = false;
+  player.dead = false;
+  player.hp = 65;
+  player.bleedT = player.maxBleedT;
+  player.beingRevivedProg = 0;
+  player.beingRevivedBy = '';
+  player.beingRevivedTimer = 0;
+  document.getElementById('downedVignette')?.classList.add('hidden');
+  document.getElementById('downedBanner')?.classList.add('hidden');
+  playMechSfx(520, 880, 0.12, 0.24);
+  showToast(`❤️ ¡${rescuerName} te ha revivido!`);
+  updateHud();
+}
+
 function applyLocalPlayerDamage(dmg, shake = 0.26, msg = null) {
-  if (state !== 'playing') return;
-  player.hp -= dmg;
+  if (state !== 'playing' || player.dead || player.squadWipeT > 0) return;
   camShake = Math.min(0.85, camShake + shake);
   if (msg) showToast(msg);
-  updateHud();
+
+  if (player.downed) {
+    // Si ya estás tumbado y te golpean los zombies, te desangras más rápido
+    player.bleedT = Math.max(0, player.bleedT - Math.max(2.2, dmg * 0.22));
+    if (player.bleedT <= 0) {
+      player.downed = false;
+      player.dead = true;
+      showToast('☠️ Te desangraste. Esperando al escuadrón...');
+    }
+    updateHud();
+    return;
+  }
+
+  player.hp -= dmg;
   if (player.hp <= 0) {
-    alert(`Caíste en la ronda ${player.wave} (${player.kills} bajas)`);
-    enterLobby();
+    enterDownedState();
+  } else {
+    updateHud();
   }
 }
 
@@ -1576,6 +1646,8 @@ function doShove() {
 }
 
 function fireWeapon() {
+  if (player.dead || player.squadWipeT > 0) return;
+  if (player.reviveHeld) { player.reviveHeld = false; player.reviveProg = 0; }
   const cur = player.slots[player.activeSlot];
   if (!cur || player.fireCd > 0 || player.boltCycle > 0) return;
   const spec = WEAPON_DB[cur.id];
@@ -1715,7 +1787,7 @@ function fireWeapon() {
   }
   spawnMuzzleSmoke(muzzleStart);
   if (mp.active) {
-    broadcastPlayerShot({ id: profile.userId || mp.myPeerId, from: [muzzleStart.x, muzzleStart.y, muzzleStart.z], dir: [baseAimDir.x, baseAimDir.y, baseAimDir.z] });
+    broadcastPlayerShot({ id: getMyAccountId(), from: [muzzleStart.x, muzzleStart.y, muzzleStart.z], dir: [baseAimDir.x, baseAimDir.y, baseAimDir.z] });
   }
 
   if (hitAny) {
@@ -2640,27 +2712,50 @@ function clearRemotePlayers() {
 }
 
 function upsertRemotePlayer(data) {
-  if (!data || !data.id || data.id === (profile.userId || mp.myPeerId)) return;
+  const myId = getMyAccountId();
+  if (!data || !data.id || data.id === myId) return;
   let rp = remotePlayers.get(data.id);
   if (!rp) {
     const mesh = createSwatCharacter(data.skin || 'woodland', '#34d399', data.headgear || 'helmet');
     equipCharacterWeapon(mesh, data.wep || 'm16a4');
+    const nameplate = createPlayerNameplate(data.tag || 'AMIGO');
+    mesh.add(nameplate);
+    const sx = Number.isFinite(data.x) ? data.x : 0;
+    const sy = Number.isFinite(data.y) ? data.y : 0;
+    const sz = Number.isFinite(data.z) ? data.z : 8;
+    mesh.position.set(sx, sy, sz);
     worldGroup.add(mesh);
-    rp = { mesh, id: data.id, x: data.x || 0, y: data.y || 0, z: data.z || 8, yaw: data.yaw || 0, pitch: 0, crouch: 0, aim: false, wep: data.wep || 'm16a4', skin: data.skin || 'woodland', headgear: data.headgear || 'helmet', lastSeen: performance.now(), tx: data.x || 0, tz: data.z || 8 };
+    rp = {
+      mesh, nameplate, id: data.id, tag: data.tag || 'AMIGO',
+      x: sx, y: sy, z: sz, tx: sx, ty: sy, tz: sz,
+      yaw: data.yaw || 0, tyaw: data.yaw || 0, pitch: 0, crouch: 0, aim: false,
+      hp: data.hp ?? 100, downed: !!data.downed, dead: !!data.dead, bleedT: data.bleedT ?? 30,
+      wep: data.wep || 'm16a4', skin: data.skin || 'woodland', headgear: data.headgear || 'helmet',
+      lastSeen: performance.now()
+    };
     remotePlayers.set(data.id, rp);
   }
+  if (data.tag) rp.tag = data.tag;
   if (data.wep && data.wep !== rp.wep) {
     rp.wep = data.wep;
     equipCharacterWeapon(rp.mesh, rp.wep);
   }
-  rp.tx = data.x ?? rp.tx;
-  rp.y = data.y ?? rp.y;
-  rp.tz = data.z ?? rp.tz;
-  rp.yaw = data.yaw ?? rp.yaw;
-  rp.pitch = data.pitch ?? 0;
+  if (Number.isFinite(data.x)) rp.tx = data.x;
+  if (Number.isFinite(data.y)) rp.ty = data.y;
+  if (Number.isFinite(data.z)) rp.tz = data.z;
+  if (Number.isFinite(data.yaw)) rp.tyaw = data.yaw;
+  rp.pitch = data.pitch ?? rp.pitch;
   rp.crouch = data.crouch ?? 0;
   rp.aim = !!data.aim;
+  if (typeof data.hp === 'number') rp.hp = data.hp;
+  if (typeof data.downed === 'boolean') rp.downed = data.downed;
+  if (typeof data.dead === 'boolean') rp.dead = data.dead;
+  if (typeof data.bleedT === 'number') rp.bleedT = data.bleedT;
   rp.lastSeen = performance.now();
+  if (rp.nameplate) {
+    rp.nameplate.position.y = rp.downed ? 0.95 : 2.15;
+    updatePlayerNameplate(rp.nameplate, rp.tag, rp.hp, rp.downed, rp.dead, rp.bleedT);
+  }
 }
 
 function startMatch(fromRemoteStart = false) {
@@ -2681,6 +2776,14 @@ function startMatch(fromRemoteStart = false) {
 
   buildMap(selectedMap);
   player.hp = player.maxHp = 100;
+  player.downed = false; player.dead = false; player.downedBlend = 0;
+  player.bleedT = player.maxBleedT = 30.0;
+  player.revivingPeerId = null; player.reviveProg = 0; player.reviveHeld = false;
+  player.beingRevivedProg = 0; player.beingRevivedBy = ''; player.beingRevivedTimer = 0;
+  player.squadWipeT = 0;
+  ['downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay'].forEach((id) => {
+    document.getElementById(id)?.classList.add('hidden');
+  });
   player.coins = profile.naes;
   player.kills = 0; player.wave = 1;
   profile.partidas_jugadas++;
@@ -2705,6 +2808,25 @@ function startMatch(fromRemoteStart = false) {
   worldGroup.add(player.char3d);
   equipActiveWeapon();
   spawnBots();
+
+  // En multijugador: separa el punto inicial de cada jugador y crea de inmediato a todos los compañeros reales!
+  if (mp.active && Array.isArray(mp.members) && mp.members.length > 0) {
+    const myId = getMyAccountId();
+    const count = mp.members.length;
+    const myIdx = Math.max(0, mp.members.findIndex((m) => m.id === myId));
+    const mySpawnX = (myIdx - (count - 1) * 0.5) * 1.9;
+    try { physics.playerBody.setNextKinematicTranslation({ x: mySpawnX, y: 1.05, z: 8 }); } catch {}
+    for (let i = 0; i < count; i++) {
+      const m = mp.members[i];
+      if (!m || m.id === myId) continue;
+      const sx = (i - (count - 1) * 0.5) * 1.9;
+      upsertRemotePlayer({
+        id: m.id, tag: m.tag, skin: m.skin, headgear: m.headgear, wep: m.wep,
+        x: sx, y: 0, z: 8, yaw: 0, hp: 100, downed: false, dead: false, bleedT: 30
+      });
+    }
+    mpStateSendAccum = 0.1; // Enviar mi posición real en el primer frame!
+  }
   zombiesToSpawn = (selectedMap === 'range' || (mp.active && !mp.isHost)) ? 0 : Math.round(10 * DIFFICULTIES[selectedDiff].count);
   setView(viewMode);
   applyTouchLayout();
@@ -2718,7 +2840,8 @@ function enterLobby() {
   clearRemotePlayers();
   document.body.classList.remove('in-game');
   document.exitPointerLock?.();
-  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn'].forEach((id) => {
+  player.downed = false; player.dead = false; player.squadWipeT = 0;
+  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById('scopeOverlay').classList.remove('show');
@@ -3479,7 +3602,8 @@ window.addEventListener('keydown', (e) => {
   if (isEditingControls) { if (e.code === 'Escape') closeControlsEditor(false); return; }
   if (e.code === 'KeyP') { toggleSettings(); return; }
   if (state !== 'playing' && state !== 'shop') return;
-  if (e.code === 'KeyT' || e.code === 'KeyE') toggleShop();
+  if (e.code === 'KeyT') { toggleShop(); return; }
+  if (e.code === 'KeyE') { if (player.revivingPeerId || !document.getElementById('reviveNearBtn')?.classList.contains('hidden')) { player.reviveHeld = true; } else { toggleShop(); } return; }
   if (state !== 'playing') return;
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyI' || e.code === 'KeyY') { if (player.reloading <= 0) player.inspectT = 2.6; }
@@ -3706,6 +3830,14 @@ bindTap('viewBtn', () => setView(viewMode === '1p' ? '3p' : viewMode === '3p' ? 
 bindTap('frontCamBtn', () => toggleFrontView3P());
 bindTap('shopBtn', toggleShop);
 bindTap('shopNearBtn', toggleShop);
+const reviveNearBtnEl = document.getElementById('reviveNearBtn');
+if (reviveNearBtnEl) {
+  const startRev = (e) => { e.preventDefault(); player.reviveHeld = true; };
+  reviveNearBtnEl.addEventListener('touchstart', startRev, { passive: false });
+  reviveNearBtnEl.addEventListener('mousedown', startRev);
+  reviveNearBtnEl.addEventListener('click', (e) => { e.preventDefault(); player.reviveHeld = true; });
+}
+
 bindTap('closeShopBtn', toggleShop);
 bindTap('lobbyBtn', enterLobby);
 bindTap('wepTapBox', startReload);
@@ -4091,6 +4223,41 @@ mp.onStartMatch = (payload) => {
   if (state !== 'playing') startMatch(true);
 };
 
+mp.onPeerState = (payload) => {
+  if (state === 'playing') upsertRemotePlayer(payload);
+};
+mp.onPeerShot = (payload) => {
+  if (state !== 'playing' || !payload) return;
+  const rp = remotePlayers.get(payload.id);
+  if (rp) triggerCharacterMuzzleFlash(rp.mesh);
+  if (payload.from && payload.dir) {
+    const a = new THREE.Vector3(...payload.from);
+    const b = a.clone().addScaledVector(new THREE.Vector3(...payload.dir).normalize(), 28);
+    addBallisticTracer(a, b);
+  }
+};
+mp.onPeerRevive = (payload) => {
+  if (state !== 'playing' || !payload) return;
+  if (payload.targetId === getMyAccountId()) {
+    if (payload.done) {
+      reviveLocalPlayer(payload.fromTag || 'Tu compañero');
+    } else if (player.downed) {
+      player.beingRevivedProg = Math.max(0, Math.min(1, Number(payload.prog) || 0));
+      player.beingRevivedBy = payload.fromTag || 'Tu compañero';
+      player.beingRevivedTimer = 0.65;
+    }
+  } else if (payload.done) {
+    const rp = remotePlayers.get(payload.targetId);
+    if (rp) {
+      rp.downed = false; rp.dead = false; rp.hp = 65;
+      if (rp.nameplate) updatePlayerNameplate(rp.nameplate, rp.tag, rp.hp, false, false, 30);
+    }
+  }
+};
+mp.onSquadWipe = (payload) => {
+  if (state === 'playing') triggerSquadWipe(true, payload?.wave);
+};
+
 mp.onPeerZombieHit = (payload) => {
   if (state !== 'playing' || !mp.active || !mp.isHost || !payload) return;
   const idx = zombies.findIndex((z) => z.id === payload.zid);
@@ -4260,7 +4427,16 @@ function loop(now) {
     }
     const effIz = ((player.autoRunLocked || player.sprintToggle) && !movingInput && !player.crouched) ? -1 : iz;
     player.crouchBlend += ((player.crouched ? 1 : 0) - player.crouchBlend) * Math.min(1, dt * 11);
-    const spd = player.crouched ? 3.5 : (sprint ? 9.1 : (mouse.right ? 4.0 : 6.1));
+    // Si el escuadrón fue eliminado, cuenta atrás y vuelve automáticamente al lobby!
+    if (player.squadWipeT > 0) {
+      player.squadWipeT -= dt;
+      if (player.squadWipeT <= 0) { enterLobby(); return; }
+      renderer.render(scene, viewMode === '2d' ? camOrtho : camPersp);
+      return;
+    }
+
+    player.downedBlend += ((player.downed || player.dead ? 1 : 0) - player.downedBlend) * Math.min(1, dt * 8.5);
+    const spd = player.dead ? 0 : (player.downed ? 1.65 : (player.crouched ? 3.5 : (sprint ? 9.1 : (mouse.right ? 4.0 : 6.1))));
 
     let mvX = 0, mvZ = 0;
     if (viewMode === '2d') {
@@ -4282,7 +4458,7 @@ function loop(now) {
     player.vx += (targetVx - player.vx) * blendV;
     player.vz += (targetVz - player.vz) * blendV;
 
-    if (keys.Space && player.grounded) { if (player.crouched) toggleCrouch(false); player.vy = 8.4; }
+    if (keys.Space && player.grounded && !player.downed && !player.dead) { if (player.crouched) toggleCrouch(false); player.vy = 8.4; }
     player.vy = Math.max(-28, player.vy - 22.0 * dt);
 
     const prevX = physics.playerBody.translation().x;
@@ -4345,7 +4521,7 @@ function loop(now) {
     camShake = Math.max(0, camShake - dt * 2.4);
     const shX = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
     const shY = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
-    const crouchEyeDrop = player.crouchBlend * 0.46;
+    const crouchEyeDrop = player.crouchBlend * 0.46 + player.downedBlend * 0.94;
     if (viewMode === '1p') {
       camPersp.position.set(pPos.x + shX, pPos.y + 0.65 - crouchEyeDrop + shY, pPos.z);
       camPersp.rotation.order = 'YXZ';
@@ -4541,37 +4717,155 @@ function loop(now) {
     }
 
 
-    // ===== MULTIJUGADOR EN VIVO: ENVIAR MI ESTADO Y ANIMAR AMIGOS CONECTADOS =====
+    // ===== DERRIBO, DESANGRADO, REANIMACIÓN DE COMPAÑEROS Y FIN DE ESCUADRÓN AUTOMÁTICO =====
+    if (player.downed) {
+      if (player.beingRevivedTimer > 0) {
+        player.beingRevivedTimer = Math.max(0, player.beingRevivedTimer - dt);
+      } else {
+        player.beingRevivedProg = 0;
+        player.beingRevivedBy = '';
+        player.bleedT = Math.max(0, player.bleedT - dt);
+      }
+
+      // Dejar rastro de sangre al arrastrarse herido
+      if (Math.hypot(player.vx, player.vz) > 0.3 && Math.random() < dt * 3.5) {
+        spawnBloodTrailMark(pPos.x, pPos.z, 'smear', 0.65, -player.yaw + Math.PI * 0.5);
+      }
+
+      const dBan = document.getElementById('downedBanner');
+      const dTitle = document.getElementById('downedTitle');
+      const dFill = document.getElementById('downedFill');
+      const dSub = document.getElementById('downedSub');
+      if (dBan && dTitle && dFill) {
+        dBan.classList.remove('hidden');
+        if (player.beingRevivedTimer > 0) {
+          dBan.classList.add('reviving');
+          dTitle.textContent = `❤️ ${player.beingRevivedBy || 'COMPAÑERO'} TE ESTÁ REVIVIENDO (${Math.round(player.beingRevivedProg * 100)}%)`;
+          dFill.style.width = `${Math.round(player.beingRevivedProg * 100)}%`;
+          if (dSub) dSub.textContent = 'Quédate quieto mientras te levantan...';
+        } else {
+          dBan.classList.remove('reviving');
+          dTitle.textContent = `🩸 DERRIBADO — ARRÁSTRATE A UN COMPAÑERO (${Math.ceil(player.bleedT)}s)`;
+          dFill.style.width = `${Math.round((player.bleedT / player.maxBleedT) * 100)}%`;
+          if (dSub) dSub.textContent = (mp.active || bots.length > 0) ? 'Tus compañeros o bots pueden acercarse a revivirte' : 'Sin compañeros cerca — te desangrarás al llegar a 0s';
+        }
+      }
+
+      if (player.bleedT <= 0) {
+        player.downed = false;
+        player.dead = true;
+        document.getElementById('downedBanner')?.classList.add('hidden');
+      }
+    }
+
+    // ===== MULTIJUGADOR EN VIVO: ENVIAR MI ESTADO Y ANIMAR COMPAÑEROS REALES =====
     if (mp.active) {
       mpStateSendAccum += dt;
       if (mpStateSendAccum >= 0.066) {
         mpStateSendAccum = 0;
         const curS = player.slots[player.activeSlot];
         broadcastPlayerState({
-          id: profile.userId || mp.myPeerId,
+          id: getMyAccountId(),
           tag: profile.tag,
           skin: profile.skin,
           headgear: profile.headgear,
           wep: curS ? curS.id : profile.primary,
           x: pPos.x, y: pPos.y - 0.91, z: pPos.z,
           yaw: player.yaw, pitch: player.pitch,
-          crouch: player.crouchBlend, aim: !!(mouse.right || mouse.down)
+          crouch: player.crouchBlend, aim: !!(mouse.right || mouse.down) && !player.downed,
+          hp: player.hp, downed: player.downed, dead: player.dead, bleedT: player.bleedT
         });
       }
       const nowMs = performance.now();
       for (const [pid, rp] of remotePlayers.entries()) {
-        if (nowMs - rp.lastSeen > 12000) {
+        if (nowMs - rp.lastSeen > 22000) {
           if (rp.mesh.parent) rp.mesh.parent.remove(rp.mesh);
           remotePlayers.delete(pid);
           continue;
         }
         const prevRx = rp.x, prevRz = rp.z;
-        rp.x += (rp.tx - rp.x) * Math.min(1, dt * 12);
-        rp.z += (rp.tz - rp.z) * Math.min(1, dt * 12);
+        const alpha = Math.min(1, dt * 12);
+        rp.x += (rp.tx - rp.x) * alpha;
+        rp.y += ((rp.ty ?? rp.y) - rp.y) * alpha;
+        rp.z += (rp.tz - rp.z) * alpha;
+        let dyaw = (rp.tyaw ?? rp.yaw) - rp.yaw;
+        if (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        if (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        rp.yaw += dyaw * alpha;
+
         const rSpd = Math.hypot(rp.x - prevRx, rp.z - prevRz) / Math.max(dt, 0.001);
         rp.mesh.position.set(rp.x, rp.y, rp.z);
         rp.mesh.rotation.y = rp.yaw + Math.PI;
-        animateSwatCharacter(rp.mesh, rSpd / 6.0, dt, true, false, rp.aim, rp.pitch, 1, 0, rp.crouch, false);
+        rp.mesh.visible = !rp.dead;
+        if (!rp.dead) {
+          animateSwatCharacter(rp.mesh, rSpd / 6.0, dt, true, false, rp.aim && !rp.downed, rp.pitch, 1, 0, rp.crouch, false, 0, 0, 0, 0, rp.downed);
+        }
+        if (rp.nameplate) {
+          rp.nameplate.position.y = rp.downed ? 0.95 : 2.15;
+          updatePlayerNameplate(rp.nameplate, rp.tag, rp.hp, rp.downed, rp.dead, rp.bleedT);
+        }
+      }
+    }
+
+    // ===== REVIVIR COMPAÑERO REAL CERCANO (TÁCTIL O TECLA E) =====
+    {
+      let nearDowned = null, nearD = 2.85;
+      if (!player.downed && !player.dead && mp.active) {
+        for (const [pid, rp] of remotePlayers.entries()) {
+          if (!rp.downed || rp.dead) continue;
+          const d = Math.hypot(rp.x - pPos.x, rp.z - pPos.z);
+          if (d < nearD) { nearD = d; nearDowned = rp; }
+        }
+      }
+      const rvBtn = document.getElementById('reviveNearBtn');
+      const rvTxt = document.getElementById('reviveNearText');
+      const rvFill = document.getElementById('reviveFill');
+      if (nearDowned) {
+        player.revivingPeerId = nearDowned.id;
+        if (rvBtn) rvBtn.classList.remove('hidden');
+        const wantRev = player.reviveHeld || keys.KeyE;
+        if (wantRev) {
+          player.reviveProg = Math.min(1, player.reviveProg + dt / 3.0);
+          if (rvTxt) rvTxt.textContent = `❤️ REVIVIENDO A ${nearDowned.tag} (${Math.round(player.reviveProg * 100)}%)`;
+          if (rvFill) rvFill.style.width = `${Math.round(player.reviveProg * 100)}%`;
+          if (player.reviveProg >= 1) {
+            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: getMyAccountId(), fromTag: profile.tag, prog: 1, done: true });
+            nearDowned.downed = false; nearDowned.hp = 65;
+            player.reviveProg = 0; player.reviveHeld = false;
+            player.coins += 50; profile.naes = player.coins; saveCloudProfile(false);
+            playMechSfx(540, 920, 0.12, 0.24);
+            showToast(`❤️ ¡Reviviste a ${nearDowned.tag}! (+50 Naes)`);
+            updateHud();
+          } else if (frameTick % 4 === 0) {
+            broadcastPlayerRevive({ targetId: nearDowned.id, fromId: getMyAccountId(), fromTag: profile.tag, prog: player.reviveProg, done: false });
+          }
+        } else {
+          player.reviveProg = Math.max(0, player.reviveProg - dt * 1.5);
+          if (rvTxt) rvTxt.textContent = `❤️ REVIVIR A ${nearDowned.tag} [E]`;
+          if (rvFill) rvFill.style.width = `${Math.round(player.reviveProg * 100)}%`;
+        }
+      } else {
+        player.revivingPeerId = null;
+        player.reviveProg = 0;
+        player.reviveHeld = false;
+        if (rvBtn) rvBtn.classList.add('hidden');
+      }
+    }
+
+    // ===== COMPROBACIÓN AUTOMÁTICA DE DERROTA TOTAL (SI TODOS CAEN/MUEREN -> VOLVER AL LOBBY) =====
+    if (player.squadWipeT <= 0) {
+      if (mp.active) {
+        const peerList = Array.from(remotePlayers.values());
+        const anyPeerStanding = peerList.some((rp) => !rp.downed && !rp.dead);
+        const anyBotsToSave = bots.length > 0 && !player.dead;
+        if ((player.downed || player.dead) && !anyPeerStanding && !anyBotsToSave) {
+          // Si todos los jugadores reales están tumbados o muertos y no hay bots salvadores -> fin automático!
+          if (peerList.length > 0 || player.dead) {
+            triggerSquadWipe(false, player.wave);
+          }
+        }
+      } else if (player.dead) {
+        triggerSquadWipe(false, player.wave);
       }
     }
 
@@ -4604,9 +4898,21 @@ function loop(now) {
       const formX = pPos.x + (fo[0] * cosY + fo[1] * sinY);
       const formZ = pPos.z + (-fo[0] * sinY + fo[1] * cosY);
 
-      // 3) Vector de movimiento deseado: retroceder/kitear si un zombie está encima (< 4.6m), si no ir a su puesto en formación!
+      // 3) Si el jugador está DERRIBADO, el bot 0 corre a revivirlo automáticamente!
       let desX = 0, desZ = 0, moveSpd = 0;
-      if (nearestZ && nearestZD < 4.6) {
+      if (player.downed && !player.dead && bi === 0) {
+        const dxP = pPos.x - b.x, dzP = pPos.z - b.z;
+        const dP = Math.hypot(dxP, dzP);
+        if (dP > 1.75) {
+          desX = dxP / (dP || 1); desZ = dzP / (dP || 1);
+          moveSpd = 6.8;
+        } else {
+          player.beingRevivedBy = b.name || 'BOT';
+          player.beingRevivedTimer = 0.55;
+          player.beingRevivedProg = Math.min(1, (player.beingRevivedProg || 0) + dt / 3.2);
+          if (player.beingRevivedProg >= 1) reviveLocalPlayer(b.name || 'BOT');
+        }
+      } else if (nearestZ && nearestZD < 4.6) {
         // Kiting táctico: retrocede del zombie y strafea lateralmente mientras le dispara
         const awayX = (b.x - nearestZ.x) / (nearestZD || 1);
         const awayZ = (b.z - nearestZ.z) / (nearestZD || 1);
@@ -4724,12 +5030,15 @@ function loop(now) {
     }
 
     // ===== ZOMBIES SINCRONIZADOS (HOST AUTORITATIVO CON MULTI-OBJETIVO + INFECTADOS ESPECIALES / CLIENTE INTERPOLADO) =====
-    const allTargets = [{ id: getMyAccountId(), x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true }];
+    const rawTargets = [];
+    if (!player.dead) rawTargets.push({ id: getMyAccountId(), x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true, downed: player.downed });
     if (mp.active) {
       for (const [pid, rp] of remotePlayers.entries()) {
-        allTargets.push({ id: pid, x: rp.x, y: rp.y + 0.91, z: rp.z, isLocal: false });
+        if (!rp.dead) rawTargets.push({ id: pid, x: rp.x, y: rp.y + 0.91, z: rp.z, isLocal: false, downed: rp.downed });
       }
     }
+    const standingTargets = rawTargets.filter((t) => !t.downed);
+    const allTargets = standingTargets.length > 0 ? standingTargets : (rawTargets.length > 0 ? rawTargets : [{ id: getMyAccountId(), x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true, downed: true }]);
 
     if (isAuthority) {
       for (let zi = zombies.length - 1; zi >= 0; zi--) {

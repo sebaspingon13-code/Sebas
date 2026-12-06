@@ -1274,7 +1274,7 @@ function apply3PWeaponReloadParts(charRoot, ud, wUd, spec, rp) {
   return _lTarget;
 }
 
-export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, firing = false, aiming = false, aimPitch = 0, fwdNorm = 1, strafeNorm = 0, crouchBlend = 0, skipIK = false, reloadProg = 0, inspectProg = 0, boltProg = 0, turnRate = 0) {
+export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, firing = false, aiming = false, aimPitch = 0, fwdNorm = 1, strafeNorm = 0, crouchBlend = 0, skipIK = false, reloadProg = 0, inspectProg = 0, boltProg = 0, turnRate = 0, downed = false) {
   const ud = charRoot?.userData;
   if (!ud || !ud.bones || !ud.restQuats) return;
 
@@ -1303,6 +1303,42 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
 
   const a = ud.aimBlend;
   const c = Math.max(0, Math.min(1, crouchBlend || 0));
+
+  // ===== ANIMACIÓN DE DERRIBADO / TUMBADO ARRASTRÁNDOSE EN EL SUELO =====
+  ud.downedBlend = (ud.downedBlend || 0) + ((downed ? 1 : 0) - (ud.downedBlend || 0)) * Math.min(1, dt * 8.5);
+  if (ud.downedBlend > 0.04) {
+    const db = ud.downedBlend;
+    if (ud.model) {
+      ud.model.rotation.x = db * 1.38; // Tumbado boca abajo al ras del suelo
+      ud.model.position.y = ud.baseModelY * (1 - db) + 0.18 * db;
+      ud.model.position.z = -0.34 * db;
+    }
+    if (downed) {
+      const crawlMove = Math.min(1, speedNorm * 2.2);
+      if (crawlMove > 0.08) ud.animPhase += dt * (4.8 + crawlMove * 2.4);
+      const cp = ud.animPhase;
+      const sC = Math.sin(cp), cC = Math.cos(cp);
+      setBoneOffset(ud, 'Hips', 0, sC * 0.12 * crawlMove, sC * 0.06 * crawlMove);
+      setBoneOffset(ud, 'Spine', -0.22, -sC * 0.10 * crawlMove, 0);
+      setBoneOffset(ud, 'Spine1', -0.24, 0, 0);
+      setBoneOffset(ud, 'Neck', -0.52, 0, 0);
+      setBoneOffset(ud, 'Head', -0.38, Math.sin(ud.idlePhase * 0.7) * 0.12, 0);
+      setBoneOffset(ud, 'LeftUpLeg',  0.18 + Math.max(0, sC) * 0.34 * crawlMove, 0, -0.10);
+      setBoneOffset(ud, 'LeftLeg',   -0.25 - Math.max(0, cC) * 0.45 * crawlMove, 0, 0);
+      setBoneOffset(ud, 'RightUpLeg', 0.18 + Math.max(0, -sC) * 0.34 * crawlMove, 0,  0.10);
+      setBoneOffset(ud, 'RightLeg',  -0.25 - Math.max(0, -cC) * 0.45 * crawlMove, 0, 0);
+      setBoneOffset(ud, 'LeftArm',   -1.35 + sC * 0.55 * crawlMove, 0, -0.22);
+      setBoneOffset(ud, 'LeftForeArm', -0.55 - Math.max(0, -cC) * 0.45 * crawlMove, 0, 0);
+      setBoneOffset(ud, 'RightArm',  -1.35 - sC * 0.55 * crawlMove, 0,  0.22);
+      setBoneOffset(ud, 'RightForeArm', -0.55 - Math.max(0, cC) * 0.45 * crawlMove, 0, 0);
+      if (ud.handSocket) ud.handSocket.visible = false;
+      return;
+    }
+  } else if (ud.model) {
+    ud.model.rotation.x = 0;
+    ud.model.position.z = 0;
+  }
+  if (ud.handSocket && !ud.fpBodyOnly) ud.handSocket.visible = true;
   ud.lastCrouch = c;
   const st = ud.stanceCfg || getWeapon3PStance(ud.currentSpec);
 
@@ -2527,4 +2563,62 @@ export function buildFirstPersonRig(weaponId, skinId = 'sas_black') {
     spec
   };
   return rig;
+}
+
+
+export function createPlayerNameplate(tag = 'AMIGO') {
+  const cv = document.createElement('canvas');
+  cv.width = 320; cv.height = 84;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(1.45, 0.38, 1);
+  sp.position.set(0, 2.15, 0);
+  sp.renderOrder = 20;
+  sp.userData = { cv, tex, lastKey: '' };
+  updatePlayerNameplate(sp, tag, 100, false, false, 0);
+  return sp;
+}
+
+export function updatePlayerNameplate(sp, tag, hp = 100, downed = false, dead = false, bleedT = 0) {
+  if (!sp?.userData?.cv) return;
+  const key = `${tag}|${Math.round(hp / 5)}|${downed ? 1 : 0}|${dead ? 1 : 0}|${Math.ceil(bleedT)}`;
+  if (sp.userData.lastKey === key) return;
+  sp.userData.lastKey = key;
+
+  const cv = sp.userData.cv;
+  const c = cv.getContext('2d');
+  c.clearRect(0, 0, cv.width, cv.height);
+
+  // Fondo redondeado semitransparente
+  c.fillStyle = downed ? 'rgba(153, 27, 27, 0.90)' : (dead ? 'rgba(30, 41, 59, 0.85)' : 'rgba(10, 18, 28, 0.80)');
+  c.strokeStyle = downed ? '#fca5a5' : (dead ? '#94a3b8' : '#34d399');
+  c.lineWidth = 3;
+  c.beginPath();
+  c.roundRect(14, 10, 292, 64, 14);
+  c.fill(); c.stroke();
+
+  c.font = '700 24px "Chakra Petch", sans-serif';
+  c.textAlign = 'center';
+  c.fillStyle = '#ffffff';
+  c.fillText(String(tag || 'AMIGO').slice(0, 16), 160, 38);
+
+  if (dead) {
+    c.font = '700 18px "Chakra Petch", sans-serif';
+    c.fillStyle = '#cbd5e1';
+    c.fillText('☠️ CAÍDO', 160, 64);
+  } else if (downed) {
+    c.font = '700 19px "Chakra Petch", sans-serif';
+    c.fillStyle = '#fef08a';
+    c.fillText(`✚ REVIVIR (${Math.max(0, Math.ceil(bleedT))}s)`, 160, 64);
+  } else {
+    // Barra de vida verde del compañero
+    const pct = Math.max(0, Math.min(1, hp / 100));
+    c.fillStyle = 'rgba(255,255,255,0.18)';
+    c.fillRect(46, 52, 228, 12);
+    c.fillStyle = pct > 0.35 ? '#22c55e' : '#ef4444';
+    c.fillRect(46, 52, 228 * pct, 12);
+  }
+  sp.userData.tex.needsUpdate = true;
 }

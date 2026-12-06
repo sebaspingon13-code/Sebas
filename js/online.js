@@ -902,6 +902,8 @@ export const mp = {
   onZombieSever: null,
   onZombieKill: null,
   onZombieFx: null,
+  onPeerRevive: null,
+  onSquadWipe: null,
   onPeerLeft: null,
   onFriendOnlineChanged: null,
   onIncomingInvite: null,
@@ -1040,6 +1042,8 @@ async function subscribeRoomChannel(code) {
   ch.on('broadcast', { event: 'zsev' }, ({ payload }) => { mp.onZombieSever?.(payload); });
   ch.on('broadcast', { event: 'zkill' }, ({ payload }) => { mp.onZombieKill?.(payload); });
   ch.on('broadcast', { event: 'zfx' }, ({ payload }) => { mp.onZombieFx?.(payload); });
+  ch.on('broadcast', { event: 'revive' }, ({ payload }) => { mp.onPeerRevive?.(payload); });
+  ch.on('broadcast', { event: 'wipe' }, ({ payload }) => { mp.onSquadWipe?.(payload); });
 
   await new Promise((resolve) => {
     ch.subscribe(async (status) => {
@@ -1232,4 +1236,14 @@ export function broadcastZombieKill(payload) {
 export function broadcastZombieFx(payload) {
   if (!mp.active || !mp.channel) return;
   mp.channel.send({ type: 'broadcast', event: 'zfx', payload });
+}
+
+export function broadcastPlayerRevive(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'revive', payload });
+}
+
+export function broadcastSquadWipe(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'wipe', payload });
 }
