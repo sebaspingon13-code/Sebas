@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=43';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=43';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterVestCamo, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=43';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=43';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=43';
-import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=43';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=45';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=45';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterVestCamo, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=45';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastMatchSnapshot, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=45';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=45';
+import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=45';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -607,7 +607,7 @@ let state = 'lobby';
 let settingsPrevState = 'lobby';
 let selectedMap = 'port';
 let selectedDiff = 'normal';
-let includeBots = false;
+let includeBots = true;
 let viewMode = '1p';
 let socialTab = 'friends';
 let lastSearchResults = [];
@@ -661,6 +661,7 @@ const mouse = { down: false, right: false };
 const touchMove = { x: 0, y: 0 };
 const lobbyDrag = { active: false, x: 0, rotY: -0.32 };
 let bots = [], zombies = [], barrels = [], tracers = [], fxParticles = [], explosionFX = [];
+let nextSquadBotId = 1;
 let camShake = 0;
 let zombiesToSpawn = 0, spawnTimer = 0;
 let lobbySquadGroup = null, lobbyMembers = [], lobbyTestAim = false;
@@ -673,7 +674,7 @@ function makeSlotWep(id) {
 function buildMap(mapId) {
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
   physics.reset();
-  zombies = []; bots = []; tracers = []; shotTrails = []; fxParticles = []; explosionFX = []; bloodDrops = []; bloodPools = []; acidSpits = []; acidPools = []; nextZombieId = 1; camShake = 0;
+  zombies = []; bots = []; nextSquadBotId = 1; tracers = []; shotTrails = []; fxParticles = []; explosionFX = []; bloodDrops = []; bloodPools = []; acidSpits = []; acidPools = []; nextZombieId = 1; camShake = 0;
   barrels = buildGameMap(mapId, worldGroup, scene, physics);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -715,25 +716,27 @@ function equipActiveWeapon() {
 }
 
 function spawnBots() {
-  if (!includeBots) return;
+  if (!includeBots && !mp.active) return;
   if (mp.active && !mp.isHost) return;
 
   const humanIds = mp.active && Array.isArray(mp.members) && mp.members.length > 0
-    ? mp.members.map((m) => m.id)
+    ? mp.members.map((m) => m.id).filter(Boolean)
     : [mp.sessionId];
   const humanCount = Math.max(1, humanIds.length);
+  // En cooperativo siempre hay cuatro puestos: los bots rellenan los huecos vacíos.
   const desiredBots = Math.max(0, Math.min(BOT_SQUAD_DEFS.length, 4 - humanCount));
-  if (desiredBots <= 0) return;
 
-  for (let i = 0; i < desiredBots; i++) {
-    const d = BOT_SQUAD_DEFS[i];
-    let followId = humanIds[0];
-    if (humanCount === 2) {
-      followId = humanIds[i % 2];
-    } else if (humanCount === 3) {
-      followId = humanIds[Math.floor(Math.random() * humanIds.length)];
-    }
+  while (bots.length > desiredBots) {
+    const removed = bots.pop();
+    if (removed?.mesh?.parent) removed.mesh.parent.remove(removed.mesh);
+  }
 
+  while (bots.length < desiredBots) {
+    const usedDefs = new Set(bots.map((b) => b.defIndex));
+    let defIndex = BOT_SQUAD_DEFS.findIndex((_, idx) => !usedDefs.has(idx));
+    if (defIndex < 0) defIndex = bots.length % BOT_SQUAD_DEFS.length;
+    const d = BOT_SQUAD_DEFS[defIndex];
+    const followId = humanIds[Math.floor(Math.random() * humanIds.length)] || mp.sessionId;
     const mesh = createSwatCharacter(d.skin, d.color, d.headgear || 'helmet');
     const nameplate = createPlayerNameplate(d.name);
     mesh.add(nameplate);
@@ -742,13 +745,18 @@ function spawnBots() {
     worldGroup.add(mesh);
     const wSpec = WEAPON_DB[d.wep] || WEAPON_DB.m16a4;
     bots.push({
-      ...d, id: i, mesh, nameplate, followId,
+      ...d, id: nextSquadBotId++, defIndex, mesh, nameplate, followId,
       x: d.spawnPos[0], z: d.spawnPos[1], tx: d.spawnPos[0], tz: d.spawnPos[1],
       yaw: 0, tyaw: 0, hp: 100, fireCd: 0.4, mag: wSpec.mag, reloadT: 0,
       remoteAim: false, remoteRel: 0
     });
   }
+
+  for (const bot of bots) {
+    if (!humanIds.includes(bot.followId)) bot.followId = humanIds[Math.floor(Math.random() * humanIds.length)] || mp.sessionId;
+  }
 }
+
 
 const ZOMBIE_VARIANTS = ['walker', 'runner', 'brute', 'toxic', 'leaper', 'exploder'];
 const LIMB_BIT_KEYS = ['head', 'armL_u', 'armL_l', 'handL', 'armR_u', 'armR_l', 'handR', 'legL_u', 'legL_l', 'footL', 'legR_u', 'legR_l', 'footR'];
@@ -2825,12 +2833,12 @@ function renderViewPlayerModal(p) {
 
 async function inviteFriendAutoTeam(friend) {
   if (!friend) return;
-  showToast(`📨 Creando equipo e invitando a ${friend.tag}...`);
+  showToast(`${mp.active && state === 'playing' ? '📨 Invitando a la partida a' : '📨 Invitando a'} ${friend.tag}...`);
   const res = await sendDirectFriendInvite(friend, { map: selectedMap, diff: selectedDiff, fillBots: includeBots });
   if (res.error) { showToast('⚠️ ' + res.error); return; }
   const link = `${window.location.origin}${window.location.pathname}?room=${res.roomCode}`;
   if (navigator.clipboard) { try { await navigator.clipboard.writeText(link); } catch {} }
-  showToast(`✔ Invitación enviada a ${friend.tag} (equipo creado)`);
+  showToast(`✔ Invitación enviada a ${friend.tag}${state === 'playing' ? ' · podrá entrar a esta partida' : ''}`);
   rebuildLobbySquad(lobbySubScreen === 'squad');
   if (lobbySubScreen === 'squad') renderSquadLobbyUI();
   if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
@@ -2841,6 +2849,43 @@ function clearRemotePlayers() {
     if (rp.mesh && rp.mesh.parent) rp.mesh.parent.remove(rp.mesh);
   }
   remotePlayers.clear();
+}
+
+function syncRemotePlayersWithMembers(members = mp.members) {
+  if (state !== 'playing' || !mp.active || !Array.isArray(members)) return;
+  const liveIds = new Set(members.map((m) => m.id).filter((id) => id && id !== mp.sessionId));
+  const count = Math.max(1, members.length);
+  members.forEach((member, index) => {
+    if (!member?.id || member.id === mp.sessionId) return;
+    const sx = (index - (count - 1) * 0.5) * 1.9;
+    upsertRemotePlayer({
+      id: member.id, tag: member.tag, skin: member.skin, vestCamo: member.vestCamo,
+      headgear: member.headgear, wep: member.wep,
+      x: sx, y: 0, z: 8, yaw: 0, hp: 100, downed: false, dead: false, bleedT: 30
+    });
+  });
+  for (const [id, rp] of remotePlayers.entries()) {
+    if (!liveIds.has(id)) {
+      if (rp.mesh?.parent) rp.mesh.parent.remove(rp.mesh);
+      remotePlayers.delete(id);
+    }
+  }
+}
+
+function packCurrentBotState() {
+  return bots.map((b, index) => [
+    b.id, Number.isInteger(b.defIndex) ? b.defIndex : index,
+    +b.x.toFixed(2), +b.z.toFixed(2), +b.yaw.toFixed(2),
+    b.lastAim ? 1 : 0, +(b.lastRel || 0).toFixed(2)
+  ]);
+}
+
+function packCurrentZombieState() {
+  return zombies.map((z) => {
+    const vIdx = Math.max(0, ZOMBIE_VARIANTS.indexOf(z.variant));
+    const sProg = z.strikeT > 0 ? +(1 - z.strikeT / (z.strikeDur || 0.54)).toFixed(2) : 0;
+    return [z.id, vIdx, +z.x.toFixed(2), +z.y.toFixed(2), +z.z.toFixed(2), +z.yaw.toFixed(2), z.crawling ? 1 : 0, sProg, z.leapT > 0 ? 1 : 0, encodeSeveredMask(z.mesh?.userData?.severedParts)];
+  });
 }
 
 function upsertRemotePlayer(data) {
@@ -2913,7 +2958,7 @@ function upsertRemotePlayer(data) {
 function startMatch(fromRemoteStart = false) {
   syncProfileToLocals();
   if (!fromRemoteStart && mp.active && mp.isHost) {
-    broadcastMatchStart({ map: selectedMap, diff: selectedDiff, fillBots: includeBots });
+    broadcastMatchStart({ map: selectedMap, diff: selectedDiff, fillBots: true });
   }
 
   state = 'playing';
@@ -4135,6 +4180,7 @@ bindTap('profIdChip', async () => {
 
 // ===== LOBBY PRINCIPAL: ICONO DE AMIGOS + MODAL SOCIAL (AMIGOS / BUSCAR POR ID / SOLICITUDES) =====
 bindTap('lobbyFriendsBtn', () => openFriendsModal('friends'));
+bindTap('hudFriendsBtn', () => openFriendsModal('friends'));
 bindTap('sqOpenSearchBtn', () => openFriendsModal('search'));
 bindTap('closeFriendsModalBtn', () => document.getElementById('friendsModal').classList.add('hidden'));
 bindTap('closeViewPlayerBtn', () => document.getElementById('viewPlayerModal').classList.add('hidden'));
@@ -4297,15 +4343,16 @@ async function handleJoinRoomCode(code) {
   if (res.error) { showToast('⚠️ ' + res.error); return; }
   if (res.info?.mapa) selectedMap = res.info.mapa;
   if (res.info?.dificultad) selectedDiff = res.info.dificultad;
-  if (typeof res.info?.rellenar_bots === 'boolean') includeBots = res.info.rellenar_bots;
+  includeBots = true;
   showToast('✔ Te uniste al equipo');
   rebuildLobbySquad(lobbySubScreen === 'squad');
   if (lobbySubScreen === 'squad') renderSquadLobbyUI();
 }
 
 let pendingInvite = null;
+let expectMatchSnapshot = false;
 mp.onIncomingInvite = (payload) => {
-  if (!payload || !payload.roomCode || state === 'playing') return;
+  if (!payload || !payload.roomCode) return;
   pendingInvite = payload;
   document.getElementById('invitePopupText').textContent = `${payload.fromTag || 'Tu amigo'} te invitó a ${MAP_LABELS[payload.map] || 'jugar'}`;
   document.getElementById('invitePopup').classList.remove('hidden');
@@ -4317,7 +4364,9 @@ bindTap('acceptInviteBtn', async () => {
   if (!inv) return;
   if (inv.map) selectedMap = inv.map;
   if (inv.diff) selectedDiff = inv.diff;
-  setLobbySubScreen('squad');
+  const acceptingDuringMatch = state === 'playing';
+  if (acceptingDuringMatch) expectMatchSnapshot = true;
+  else setLobbySubScreen('squad');
   await handleJoinRoomCode(inv.roomCode);
 });
 bindTap('declineInviteBtn', () => {
@@ -4335,17 +4384,59 @@ mp.onSocialUpdated = (toastMsg) => {
   if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
   if (state === 'lobby' && lobbySubScreen === 'squad') renderSquadLobbyUI();
 };
-mp.onMembersChanged = () => {
-  if (state === 'lobby') {
+mp.onMembersChanged = (members) => {
+  if (state === 'playing' && mp.active) {
+    syncRemotePlayersWithMembers(members);
+    if (mp.isHost) {
+      spawnBots();
+      broadcastBotSync({ b: packCurrentBotState() });
+    }
+  } else if (state === 'lobby') {
     rebuildLobbySquad(lobbySubScreen === 'squad');
     if (lobbySubScreen === 'squad') renderSquadLobbyUI();
     if (!document.getElementById('friendsModal').classList.contains('hidden')) renderSocialModal();
   }
 };
+mp.onHostChanged = (leader, previousLeader) => {
+  if (state === 'playing' && mp.isHost) {
+    spawnBots();
+    broadcastBotSync({ b: packCurrentBotState() });
+    showToast('👑 Nuevo líder del equipo: tú');
+  } else if (leader?.tag) {
+    showToast(`👑 ${leader.tag} ahora dirige el equipo`);
+  }
+};
+mp.onLateJoinRequest = (payload) => {
+  if (!mp.active || !mp.isHost || state !== 'playing' || !payload?.fromId) return;
+  broadcastMatchSnapshot({
+    toId: payload.fromId,
+    map: selectedMap,
+    diff: selectedDiff,
+    fillBots: true,
+    wave: player.wave,
+    rem: zombiesToSpawn,
+    z: packCurrentZombieState(),
+    b: packCurrentBotState()
+  });
+};
+mp.onMatchSnapshot = (payload) => {
+  if (!payload || (payload.toId && payload.toId !== mp.sessionId)) return;
+  if (mp.isHost) return;
+  if (payload.map) selectedMap = payload.map;
+  if (payload.diff) selectedDiff = payload.diff;
+  includeBots = true;
+  if (expectMatchSnapshot || state !== 'playing') {
+    expectMatchSnapshot = false;
+    startMatch(true);
+  }
+  mp.onZombieSync?.({ w: Number(payload.wave) || 1, rem: Number(payload.rem) || 0, z: Array.isArray(payload.z) ? payload.z : [] });
+  mp.onBotSync?.({ b: Array.isArray(payload.b) ? payload.b : [] });
+  showToast('✔ Te uniste a la partida en curso');
+};
 mp.onStartMatch = (payload) => {
   if (payload?.map) selectedMap = payload.map;
   if (payload?.diff) selectedDiff = payload.diff;
-  if (typeof payload?.fillBots === 'boolean') includeBots = payload.fillBots;
+  includeBots = true;
   if (Array.isArray(payload?.members) && payload.members.length > 0 && mp.members.length < payload.members.length) {
     mp.members = payload.members;
   }
@@ -4409,7 +4500,7 @@ mp.onBotSync = (payload) => {
       equipCharacterWeapon(mesh, d.wep);
       worldGroup.add(mesh);
       b = {
-        ...d, id: bid, mesh, nameplate,
+        ...d, id: bid, defIndex: row[1] || 0, mesh, nameplate,
         x: row[2], z: row[3], tx: row[2], tz: row[3],
         yaw: row[4] || 0, tyaw: row[4] || 0,
         remoteAim: !!row[5], remoteRel: row[6] || 0
@@ -5307,16 +5398,11 @@ function loop(now) {
         animateSwatCharacter(b.mesh, bMoveSpd / 5.2, dt, true, fired, b.lastAim, 0, bLocalFwd, bLocalStr, 0, skipBotIK, botRelProg, 0, 0);
       }
 
-      if (mp.active && mp.isHost && bots.length > 0) {
+      if (mp.active && mp.isHost) {
         mpBotSyncAccum += dt;
         if (mpBotSyncAccum >= 0.082) {
           mpBotSyncAccum = 0;
-          const packedB = bots.map((b, bi) => [
-            b.id, bi,
-            +b.x.toFixed(2), +b.z.toFixed(2), +b.yaw.toFixed(2),
-            b.lastAim ? 1 : 0, +(b.lastRel || 0).toFixed(2)
-          ]);
-          broadcastBotSync({ b: packedB });
+          broadcastBotSync({ b: packCurrentBotState() });
         }
       }
     } else {

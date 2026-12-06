@@ -1,4 +1,4 @@
-import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=43';
+import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=45';
 
 const VALID_VEST_CAMOS = new Set(['woodland', 'multicam', 'urban', 'blackops']);
 const safeVestCamo = (value) => VALID_VEST_CAMOS.has(value) ? value : 'blackops';
@@ -32,6 +32,11 @@ export function makeNumericIdFromSeed(seedStr) {
 function cleanNumericCode(raw, fallbackSeed) {
   const digits = String(raw ?? '').replace(/\D+/g, '');
   return digits.length > 0 ? digits : makeNumericIdFromSeed(fallbackSeed);
+}
+
+function makeGuestPlayerCode(seed = savedPeerId) {
+  const digits = makeNumericIdFromSeed(seed).slice(-6).padStart(6, '0');
+  return `INV-${digits}`;
 }
 
 function extractLegacyLogros(raw, metaOut = null) {
@@ -133,7 +138,7 @@ const PROFILE_SNAPSHOT_FIELDS = [
 
 function makeDefaultProfileData(seed = savedPeerId) {
   return {
-    playerCode: cleanNumericCode('', seed),
+    playerCode: makeGuestPlayerCode(seed),
     tag: 'OPERADOR',
     avatarUrl: '',
     naes: 1200,
@@ -222,7 +227,13 @@ function resetProfileData(seed = savedPeerId) {
 }
 
 function sanitizeProfile() {
-  profile.playerCode = cleanNumericCode(profile.playerCode, getMyAccountId());
+  if (profile.userId) {
+    const accountDigits = String(profile.playerCode ?? '').replace(/\D+/g, '');
+    profile.playerCode = accountDigits || 'PENDIENTE';
+  } else {
+    const guestRaw = String(profile.playerCode ?? '');
+    profile.playerCode = /^INV-\d{6}$/.test(guestRaw) ? guestRaw : makeGuestPlayerCode(getMyAccountId());
+  }
   if (!Array.isArray(profile.ownedWeapons)) profile.ownedWeapons = ['glock18', 'ak47'];
   if (!profile.ownedWeapons.includes('glock18')) profile.ownedWeapons.push('glock18');
   if (!profile.ownedWeapons.includes('ak47')) profile.ownedWeapons.push('ak47');
@@ -671,9 +682,10 @@ export async function loadCloudProfile(user) {
     }
 
     if (perfilRow && perfilRow.numero != null && String(perfilRow.numero).trim() !== '') {
-      profile.playerCode = String(perfilRow.numero).replace(/\D+/g, '') || makeNumericIdFromSeed(user.id);
+      profile.playerCode = String(perfilRow.numero).replace(/\D+/g, '') || 'PENDIENTE';
     } else {
-      profile.playerCode = makeNumericIdFromSeed(user.id);
+      // La numeración real se asigna con una secuencia SQL; nunca se inventa en el navegador.
+      profile.playerCode = 'PENDIENTE';
     }
 
     const cloudTag = (perfilRow?.apodo_elegido && perfilRow?.apodo)
@@ -722,7 +734,7 @@ export async function loadCloudProfile(user) {
     await refreshFriendsFromCloud();
     checkAndUnlockAchievements(null);
     saveProfileLocal();
-    await saveCloudProfile(false);
+    await saveCloudProfile(profile.playerCode === 'PENDIENTE');
   } catch (e) {
     console.warn('Error cargando perfil Supabase:', e?.message);
   }
@@ -735,7 +747,7 @@ export async function saveCloudProfile(immediate = false) {
     const nowIso = new Date().toISOString();
     const mergedAp = {
       ...(profile.extraApariencia || {}),
-      numero: profile.playerCode,
+      numero: /^\d+$/.test(String(profile.playerCode)) ? Number(profile.playerCode) : null,
       avatarUrl: profile.avatarUrl || '',
       skin: profile.skin,
       vestCamo: safeVestCamo(profile.vestCamo),
@@ -771,7 +783,8 @@ export async function saveCloudProfile(immediate = false) {
         ultimo_acceso: nowIso
       }).eq('id', targetPerfilId).select('id, numero').maybeSingle();
 
-      if (!upd.data) {
+      let perfilSavedRow = upd.data || null;
+      if (!perfilSavedRow) {
         const ins = await supabase.from('perfiles').upsert({
           id: targetPerfilId,
           tag: profile.tag,
@@ -784,13 +797,15 @@ export async function saveCloudProfile(immediate = false) {
           estadisticas: mergedEst,
           ultimo_acceso: nowIso
         }, { onConflict: 'id' }).select('id, numero').maybeSingle();
-        if (ins.data?.numero != null) {
-          profile.playerCode = String(ins.data.numero).replace(/\D+/g, '');
-          saveProfileLocal();
-        }
-      } else if (upd.data.numero != null) {
-        profile.playerCode = String(upd.data.numero).replace(/\D+/g, '');
+        perfilSavedRow = ins.data || null;
+      }
+      if (perfilSavedRow?.numero != null) {
+        profile.playerCode = String(perfilSavedRow.numero).replace(/\D+/g, '');
+        mergedAp.numero = Number(profile.playerCode);
+        profile.extraApariencia = mergedAp;
         saveProfileLocal();
+        // Mantener el número asignado también dentro de apariencia.numero para clientes antiguos.
+        await supabase.from('perfiles').update({ apariencia: mergedAp }).eq('id', targetPerfilId);
       }
     } catch (e) {
       console.warn('Error guardando perfiles:', e?.message);
@@ -995,12 +1010,16 @@ export const mp = {
   sessionId: liveSessionId,
   active: false,
   isHost: false,
+  roomLeaderId: null,
   roomCode: null,
   roomInfo: null,
   members: [],
   channel: null,
   heartbeatTimer: null,
   onMembersChanged: null,
+  onHostChanged: null,
+  onLateJoinRequest: null,
+  onMatchSnapshot: null,
   onStartMatch: null,
   onPeerState: null,
   onPeerShot: null,
@@ -1137,12 +1156,33 @@ async function subscribeRoomChannel(code) {
     const list = [];
     for (const key of Object.keys(pState)) {
       const entries = pState[key];
-      if (entries && entries.length) list.push(entries[entries.length - 1]);
+      if (entries && entries.length) list.push({ ...entries[entries.length - 1], id: entries[entries.length - 1].id || key });
     }
-    list.sort((a, b) => (b.isHost ? 1 : 0) - (a.isHost ? 1 : 0));
-    mp.members = list;
-    mp.onMembersChanged?.(list);
-    if (mp.isHost) syncRoomRowMembers();
+    if (!list.length) return;
+
+    // Todos los clientes eligen el mismo líder: se conserva el host activo; si salió,
+    // se elige de forma pseudoaleatoria pero determinista entre los jugadores presentes.
+    const candidates = list.filter((m) => m.isHost);
+    const pool = candidates.length ? candidates : list;
+    const seedText = `${mp.roomCode || code}|${list.map((m) => m.id).sort().join('|')}`;
+    let seed = 2166136261 >>> 0;
+    for (let i = 0; i < seedText.length; i++) { seed ^= seedText.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; }
+    const leader = pool[seed % pool.length];
+    const previousLeader = mp.roomLeaderId;
+    const previousHostFlag = mp.isHost;
+    mp.roomLeaderId = leader.id;
+    mp.isHost = leader.id === mp.sessionId;
+    const normalized = list.map((m) => ({ ...m, isHost: m.id === leader.id }));
+    normalized.sort((a, b) => (a.id === leader.id ? -1 : b.id === leader.id ? 1 : String(a.id).localeCompare(String(b.id))));
+    mp.members = normalized;
+
+    if (previousLeader && previousLeader !== leader.id) mp.onHostChanged?.(leader, previousLeader);
+    mp.onMembersChanged?.(normalized);
+
+    // Actualiza la presencia propia para que todos vean el nuevo isHost.
+    if (previousHostFlag !== mp.isHost) {
+      ch.track(getMyMemberObj()).then(() => { if (mp.isHost) syncRoomRowMembers(); }).catch(() => {});
+    } else if (mp.isHost) syncRoomRowMembers();
   });
 
   ch.on('presence', { event: 'leave' }, ({ key }) => { mp.onPeerLeft?.(key); });
@@ -1159,6 +1199,8 @@ async function subscribeRoomChannel(code) {
   ch.on('broadcast', { event: 'bsync' }, ({ payload }) => { mp.onBotSync?.(payload); });
   ch.on('broadcast', { event: 'bshot' }, ({ payload }) => { mp.onBotShot?.(payload); });
   ch.on('broadcast', { event: 'return_lobby' }, ({ payload }) => { mp.onReturnToLobby?.(payload); });
+  ch.on('broadcast', { event: 'join_request' }, ({ payload }) => { mp.onLateJoinRequest?.(payload); });
+  ch.on('broadcast', { event: 'match_snapshot' }, ({ payload }) => { mp.onMatchSnapshot?.(payload); });
 
   await new Promise((resolve) => {
     ch.subscribe(async (status) => {
@@ -1181,19 +1223,25 @@ async function syncRoomRowMembers() {
   const nowIso = new Date().toISOString();
   try {
     if (mp.isHost) {
-      await supabase.from('salas_multiplayer').update({
-        num_jugadores: Math.max(1, mp.members.length),
-        ultimo_latido: nowIso
-      }).eq('codigo', mp.roomCode);
+      await supabase.from('sala_jugadores').update({ es_host: false }).eq('sala_codigo', mp.roomCode);
     }
     await supabase.from('sala_jugadores').upsert({
       sala_codigo: mp.roomCode,
-      jugador_id: getMyAccountId(),
+      jugador_id: mp.sessionId,
       jugador_tag: profile.tag,
       jugador_email: profile.email || '',
       es_host: mp.isHost,
       ultimo_latido: nowIso
     }, { onConflict: 'sala_codigo,jugador_id' });
+    if (mp.isHost) {
+      await supabase.from('salas_multiplayer').update({
+        host_id: mp.sessionId,
+        host_tag: profile.tag,
+        host_email: profile.email || '',
+        num_jugadores: mp.members.length,
+        ultimo_latido: nowIso
+      }).eq('codigo', mp.roomCode);
+    }
   } catch {}
 }
 
@@ -1211,6 +1259,7 @@ export async function createMultiplayerRoom({ map, diff, fillBots }) {
   const code = makeRoomCode();
   mp.active = true;
   mp.isHost = true;
+  mp.roomLeaderId = mp.sessionId;
   mp.roomCode = code;
   const me = getMyMemberObj();
   mp.members = [me];
@@ -1224,7 +1273,7 @@ export async function createMultiplayerRoom({ map, diff, fillBots }) {
     host_id: me.id,
     host_tag: profile.tag,
     host_email: profile.email || '',
-    rellenar_bots: !!fillBots,
+    rellenar_bots: true,
     estado: 'lobby',
     num_jugadores: 1,
     creada_en: nowIso,
@@ -1265,23 +1314,27 @@ export async function joinMultiplayerRoom(rawCode) {
 
   mp.active = true;
   mp.isHost = false;
+  mp.roomLeaderId = null;
   mp.roomCode = code;
   mp.roomInfo = info || { codigo: code, mapa: 'port', dificultad: 'normal', rellenar_bots: false, host_tag: 'Amigo' };
 
   try {
     await sb.from('sala_jugadores').upsert({
       sala_codigo: code,
-      jugador_id: getMyAccountId(),
+      jugador_id: mp.sessionId,
       jugador_tag: profile.tag,
       jugador_email: profile.email || '',
       es_host: false,
       ultimo_latido: new Date().toISOString()
-    });
+    }, { onConflict: 'sala_codigo,jugador_id' });
   } catch {}
 
   await subscribeRoomChannel(code);
   clearInterval(mp.heartbeatTimer);
   mp.heartbeatTimer = setInterval(syncRoomRowMembers, 12000);
+  if (String(mp.roomInfo?.estado || '').toLowerCase() === 'playing' && mp.channel) {
+    try { mp.channel.send({ type: 'broadcast', event: 'join_request', payload: { fromId: mp.sessionId, tag: profile.tag } }); } catch {}
+  }
   return { code, info: mp.roomInfo, error: null };
 }
 
@@ -1289,7 +1342,7 @@ export async function leaveMultiplayerRoom() {
   clearInterval(mp.heartbeatTimer);
   mp.heartbeatTimer = null;
   const oldCode = mp.roomCode;
-  const wasHost = mp.isHost;
+  const oldSessionId = mp.sessionId;
 
   if (supabase && mp.channel) {
     try { await mp.channel.untrack(); } catch {}
@@ -1298,14 +1351,24 @@ export async function leaveMultiplayerRoom() {
   mp.channel = null;
   mp.active = false;
   mp.isHost = false;
+  mp.roomLeaderId = null;
   mp.roomCode = null;
   mp.roomInfo = null;
   mp.members = [];
 
   if (supabase && oldCode) {
     try {
-      await supabase.from('sala_jugadores').delete().eq('sala_codigo', oldCode).eq('jugador_id', getMyAccountId());
-      if (wasHost) await supabase.from('salas_multiplayer').delete().eq('codigo', oldCode);
+      await supabase.from('sala_jugadores').delete().eq('sala_codigo', oldCode).eq('jugador_id', oldSessionId);
+      const cutoff = new Date(Date.now() - 65000).toISOString();
+      await supabase.from('sala_jugadores').delete().eq('sala_codigo', oldCode).lt('ultimo_latido', cutoff);
+      const remaining = await supabase.from('sala_jugadores').select('jugador_id').eq('sala_codigo', oldCode);
+      const activeRows = Array.isArray(remaining.data) ? remaining.data : [];
+      if (activeRows.length === 0) {
+        await supabase.from('sala_jugadores').delete().eq('sala_codigo', oldCode);
+        await supabase.from('salas_multiplayer').delete().eq('codigo', oldCode);
+      } else {
+        await supabase.from('salas_multiplayer').update({ num_jugadores: activeRows.length, ultimo_latido: new Date().toISOString() }).eq('codigo', oldCode);
+      }
     } catch {}
   }
 }
@@ -1316,6 +1379,11 @@ export async function broadcastMatchStart(payload) {
     try { await supabase.from('salas_multiplayer').update({ estado: 'playing', ultimo_latido: new Date().toISOString() }).eq('codigo', mp.roomCode); } catch {}
   }
   mp.channel.send({ type: 'broadcast', event: 'start', payload: { ...payload, members: mp.members } });
+}
+
+export function broadcastMatchSnapshot(payload) {
+  if (!mp.active || !mp.channel || !mp.isHost) return;
+  mp.channel.send({ type: 'broadcast', event: 'match_snapshot', payload });
 }
 
 export function broadcastPlayerState(payload) {

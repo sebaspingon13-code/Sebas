@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=43';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=43';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=45';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=45';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -428,10 +428,21 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
   for (let t = 0; t < triCount; t++) {
     const ck = triOrigMat[t] * 1000000 + find(vIds[t * 3]);
     let cId = compCat.get(ck) ?? 0;
+    const i0 = t * 3;
+    const cx = (pos.getX(i0) + pos.getX(i0 + 1) + pos.getX(i0 + 2)) / 3;
+    const cy = (pos.getY(i0) + pos.getY(i0 + 1) + pos.getY(i0 + 2)) / 3;
+    const cz = (pos.getZ(i0) + pos.getZ(i0 + 1) + pos.getZ(i0 + 2)) / 3;
+    // Algunas islas FBX mezclan cara y casco en un mismo componente. Reetiqueta los
+    // triángulos frontales del rostro por posición para que no hereden el material del pasamontañas.
+    if (triOrigMat[t] === 1 && cy < -0.118 && cy > -0.218 && cz > 2.035 && cz < 2.185 && Math.abs(cx) < 0.115) {
+      const eyeCx = cx >= 0 ? 0.0305 : -0.0380;
+      const eyeR = Math.hypot((cx - eyeCx) / 0.0135, (cz - 2.1150) / 0.0080);
+      if (eyeR < 1.0 && cy < -0.137) cId = 7;
+      else if (Math.abs(cx) < 0.102) cId = 6;
+    }
     if (cId === 0) {
-      const i0 = t * 3;
-      const avgAx = (Math.abs(pos.getX(i0)) + Math.abs(pos.getX(i0 + 1)) + Math.abs(pos.getX(i0 + 2))) / 3;
-      const avgZ  = (pos.getZ(i0) + pos.getZ(i0 + 1) + pos.getZ(i0 + 2)) / 3;
+      const avgAx = Math.abs(cx);
+      const avgZ  = cz;
       if (avgAx > 0.25 && avgZ > 1.35) cId = 13;
     }
     if (cId >= 0) buckets[cId].push(t);
@@ -746,38 +757,64 @@ function getVestCamoMaterial(vestCamo = 'blackops') {
   return mat;
 }
 
-function createHumanSkinDetailTexture() {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.fillStyle = '#fffdf9';
-  ctx.fillRect(0, 0, 256, 256);
-  // Variación tonal muy suave, para que la piel no parezca plástico uniforme.
-  for (let i = 0; i < 38; i++) {
-    const x = Math.random() * 256, y = Math.random() * 256;
-    const r = 3 + Math.random() * 13;
-    ctx.fillStyle = i % 2 ? 'rgba(190,112,91,0.025)' : 'rgba(130,91,71,0.018)';
-    ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r, Math.random() * Math.PI, 0, Math.PI * 2); ctx.fill();
+function createHumanSkinDetailMaps() {
+  if (typeof document === 'undefined') return { color: null, bump: null };
+  const size = 1024;
+  const colorCanvas = document.createElement('canvas');
+  const bumpCanvas = document.createElement('canvas');
+  colorCanvas.width = colorCanvas.height = size;
+  bumpCanvas.width = bumpCanvas.height = size;
+  const colorCtx = colorCanvas.getContext('2d');
+  const bumpCtx = bumpCanvas.getContext('2d');
+  if (!colorCtx || !bumpCtx) return { color: null, bump: null };
+
+  colorCtx.fillStyle = '#fffaf5';
+  colorCtx.fillRect(0, 0, size, size);
+  bumpCtx.fillStyle = '#888888';
+  bumpCtx.fillRect(0, 0, size, size);
+
+  // Manchas microscópicas de pigmentación y variación térmica, de baja amplitud.
+  for (let i = 0; i < 300; i++) {
+    const x = Math.random() * size, y = Math.random() * size;
+    const r = 2 + Math.random() * 16;
+    const alpha = 0.018 + Math.random() * 0.032;
+    colorCtx.fillStyle = i % 3 === 0 ? `rgba(165,83,67,${alpha})` : `rgba(128,92,72,${alpha * 0.72})`;
+    colorCtx.beginPath(); colorCtx.ellipse(x, y, r * (1.2 + Math.random() * 0.8), r, Math.random() * Math.PI, 0, Math.PI * 2); colorCtx.fill();
   }
-  // Poros minúsculos y discretos: se perciben con la luz rasante, no como ruido grueso.
-  for (let i = 0; i < 1800; i++) {
-    const x = Math.random() * 256, y = Math.random() * 256;
-    const r = 0.25 + Math.random() * 0.55;
-    ctx.fillStyle = Math.random() > 0.52 ? 'rgba(116,78,63,0.09)' : 'rgba(255,255,255,0.18)';
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  // Poros con relieve muy suave: se distribuyen en grupos para evitar ruido uniforme de plástico.
+  for (let i = 0; i < 11000; i++) {
+    const x = Math.random() * size, y = Math.random() * size;
+    const r = 0.45 + Math.random() * 1.1;
+    const shade = 95 + Math.floor(Math.random() * 75);
+    colorCtx.fillStyle = Math.random() > 0.48 ? `rgba(116,78,63,${0.055 + Math.random() * 0.075})` : `rgba(255,255,255,${0.09 + Math.random() * 0.11})`;
+    colorCtx.beginPath(); colorCtx.arc(x, y, r, 0, Math.PI * 2); colorCtx.fill();
+    bumpCtx.fillStyle = `rgb(${shade},${shade},${shade})`;
+    bumpCtx.beginPath(); bumpCtx.arc(x, y, r * 0.9, 0, Math.PI * 2); bumpCtx.fill();
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.35, 1.15);
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
+  // Trazos casi imperceptibles que rompen la superficie plana en zonas de pliegue.
+  for (let i = 0; i < 95; i++) {
+    const x = Math.random() * size, y = Math.random() * size;
+    colorCtx.strokeStyle = 'rgba(156,105,86,0.025)';
+    colorCtx.lineWidth = 0.35 + Math.random() * 0.45;
+    colorCtx.beginPath(); colorCtx.moveTo(x, y); colorCtx.quadraticCurveTo(x + Math.random() * 5, y + Math.random() * 3, x + 2 + Math.random() * 8, y + Math.random() * 5); colorCtx.stroke();
+    bumpCtx.strokeStyle = 'rgba(104,104,104,0.45)';
+    bumpCtx.lineWidth = 0.35;
+    bumpCtx.beginPath(); bumpCtx.moveTo(x, y); bumpCtx.lineTo(x + 3 + Math.random() * 5, y + Math.random() * 2); bumpCtx.stroke();
+  }
+
+  const color = new THREE.CanvasTexture(colorCanvas);
+  color.colorSpace = THREE.SRGBColorSpace;
+  const bump = new THREE.CanvasTexture(bumpCanvas);
+  for (const tex of [color, bump]) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.35, 1.15);
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+  }
+  return { color, bump };
 }
-const _humanSkinDetailMap = createHumanSkinDetailTexture();
+const _humanSkinMaps = createHumanSkinDetailMaps();
 
 function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', vestCamo = 'blackops') {
   const baseGeo = skinnedMesh.geometry;
@@ -830,9 +867,17 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
         const eyeCz = 2.1152;
         if (vy < -0.142) {
           const rEye = Math.hypot(vx - eyeCx, vz - eyeCz);
-          if (rEye < 0.0042) c = colPupil;
-          else if (rEye < 0.0050) c = new THREE.Color('#21170f'); // Anillo limbal oscuro
-          else if (rEye < 0.0098) c = colIris;
+          const dxEye = vx - eyeCx;
+          const dzEye = vz - eyeCz;
+          if (rEye < 0.0029) c = colPupil;
+          else if (rEye < 0.0038) c = new THREE.Color('#21170f'); // Anillo limbal oscuro
+          else if (rEye < 0.0080) {
+            const ang = Math.atan2(dzEye, dxEye);
+            const fibers = 0.5 + 0.5 * Math.sin(ang * 37 + rEye * 2350);
+            c = colIris.clone().lerp(new THREE.Color('#ad7950'), fibers * 0.32);
+            // Reflejo húmedo pequeño, separado del centro de la pupila.
+            if (dxEye < -0.0020 && dzEye > 0.0020 && rEye < 0.0058) c.lerp(new THREE.Color('#fff1d8'), 0.34);
+          }
           else c = colSclera;
         } else {
           c = colSclera;
@@ -916,16 +961,16 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', 
   // Material 4: ojos con brillo húmedo moderado y reflejos definidos.
   let eyeMat = _swatGearMatCache.get('human_eye_mat');
   if (!eyeMat) {
-    eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.18, metalness: 0.0, clearcoat: 0.56, clearcoatRoughness: 0.10 });
+    eyeMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.16, metalness: 0.0, clearcoat: 0.66, clearcoatRoughness: 0.075 });
     _swatGearMatCache.set('human_eye_mat', eyeMat);
   }
   // Material 6: piel facial independiente, con microtextura y poros muy sutiles.
   let faceSkinMat = _swatGearMatCache.get('human_face_skin_mat');
   if (!faceSkinMat) {
     faceSkinMat = new THREE.MeshPhysicalMaterial({
-      color: '#ffffff', vertexColors: true, map: _humanSkinDetailMap || null,
-      bumpMap: _humanSkinDetailMap || null, bumpScale: _humanSkinDetailMap ? 0.006 : 0,
-      roughness: 0.72, metalness: 0.0, clearcoat: 0.025, clearcoatRoughness: 0.72
+      color: '#ffffff', vertexColors: true, map: _humanSkinMaps.color || null,
+      bumpMap: _humanSkinMaps.bump || null, bumpScale: _humanSkinMaps.bump ? 0.020 : 0,
+      roughness: 0.72, metalness: 0.0, clearcoat: 0.022, clearcoatRoughness: 0.68
     });
     _swatGearMatCache.set('human_face_skin_mat', faceSkinMat);
   }
@@ -1076,6 +1121,9 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
 
   const flashLight = null;
 
+  root.updateMatrixWorld(true);
+  const handLocalBasisInv = createHandLocalBasisInverses(bones);
+
   root.userData = {
     model,
     skinnedMesh,
@@ -1090,6 +1138,7 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
     fingerNeutralQuats,
     fingerGripQuats,
     fingerTriggerQuats,
+    handLocalBasisInv,
     handSocket,
     idleSocketPos: new THREE.Vector3(),
     idleSocketQuat: new THREE.Quaternion(),
@@ -1175,6 +1224,28 @@ const _wepLeftDir  = new THREE.Vector3();
 const _wepUpVec    = new THREE.Vector3();
 const _qHandWorld  = new THREE.Quaternion();
 const _qParentInv  = new THREE.Quaternion();
+const _qHandLocalInvTmp = new THREE.Quaternion();
+
+function createHandLocalBasisInverses(bones) {
+  const result = {};
+  for (const side of ['Right', 'Left']) {
+    const hand = bones?.[side + 'Hand'];
+    const middle = bones?.[side + 'HandMiddle1'];
+    const thumb = bones?.[side + 'HandThumb1'];
+    if (!hand || !middle || !thumb) continue;
+    hand.updateWorldMatrix(true, true);
+    const middleWorld = middle.getWorldPosition(new THREE.Vector3());
+    const thumbWorld = thumb.getWorldPosition(new THREE.Vector3());
+    const fingerLocal = hand.worldToLocal(middleWorld).normalize();
+    const thumbLocal = hand.worldToLocal(thumbWorld).projectOnPlane(fingerLocal).normalize();
+    if (fingerLocal.lengthSq() < 1e-5 || thumbLocal.lengthSq() < 1e-5) continue;
+    const palmLocal = new THREE.Vector3().crossVectors(thumbLocal, fingerLocal).normalize();
+    if (palmLocal.lengthSq() < 1e-5) continue;
+    const basis = new THREE.Matrix4().makeBasis(thumbLocal, fingerLocal, palmLocal);
+    result[hand.name] = new THREE.Quaternion().setFromRotationMatrix(basis).invert();
+  }
+  return result;
+}
 
 function setBoneWorldQuaternion(bone, worldQuat) {
   if (!bone) return;
@@ -1211,6 +1282,8 @@ function solveTwoBoneArmIKFull(charRoot, upperBone, foreBone, handBone, midBone,
   if (_vZ.dot(handZ) < 0) { _vX.negate(); _vZ.negate(); }
   _mBasis.makeBasis(_vX, _vY, _vZ);
   _qHandWorld.setFromRotationMatrix(_mBasis);
+  const localHandCorrection = charRoot?.userData?.handLocalBasisInv?.[handBone.name];
+  if (localHandCorrection) _qHandWorld.multiply(localHandCorrection);
 
   // El nodo del arma representa el centro de agarre; desplazar solo media palma evita que la muñeca se aleje o estire.
   let palmLen = 0.038;
@@ -1221,8 +1294,8 @@ function solveTwoBoneArmIKFull(charRoot, upperBone, foreBone, handBone, midBone,
   _vT.copy(targetWorld).addScaledVector(_vY, -palmLen).addScaledVector(_vZ, -0.010);
 
   const distRaw = _vS.distanceTo(_vT);
-  const maxReach = (L1 + L2) * 0.992;
-  const minReach = Math.abs(L1 - L2) + 0.02;
+  const maxReach = (L1 + L2) * 0.985;
+  const minReach = Math.abs(L1 - L2) + 0.025;
   const d = Math.max(minReach, Math.min(maxReach, distRaw));
 
   _vDir.subVectors(_vT, _vS).normalize();
