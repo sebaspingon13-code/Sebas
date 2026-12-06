@@ -2513,10 +2513,12 @@ function renderSocialSearchResults(list) {
   const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
 
   box.innerHTML = list.map((p) => {
-    const rel = friendSet.has(p.id) ? 'friend' : (incSet.has(p.id) ? 'incoming' : (outSet.has(p.id) ? 'outgoing' : 'none'));
-    const isOnline = onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
+    const isSelf = p.isSelf || p.relation === 'self' || p.id === getMyAccountId() || String(p.playerCode) === String(profile.playerCode);
+    const rel = isSelf ? 'self' : (friendSet.has(p.id) ? 'friend' : (incSet.has(p.id) ? 'incoming' : (outSet.has(p.id) ? 'outgoing' : 'none')));
+    const isOnline = isSelf || onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
     let actBtn = `<button type="button" class="hbtn" data-sendfreq="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#10b981;">＋ AMISTAD</button>`;
-    if (rel === 'friend') actBtn = `<button type="button" class="hbtn" data-invfriend="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#34d399;">📨 INVITAR</button>`;
+    if (rel === 'self') actBtn = `<span class="id-chip" style="padding:4px 9px;font-size:10px;cursor:default;">★ TÚ</span>`;
+    else if (rel === 'friend') actBtn = `<button type="button" class="hbtn" data-invfriend="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#34d399;">📨 INVITAR</button>`;
     else if (rel === 'incoming') actBtn = `<button type="button" class="hbtn" data-accfreq="${p.id}" style="padding:5px 9px;font-size:10px;border-color:#10b981;background:rgba(16,185,129,0.24);">✔ ACEPTAR</button>`;
     else if (rel === 'outgoing') actBtn = `<button type="button" class="hbtn" disabled style="padding:5px 9px;font-size:10px;opacity:0.6;">⏳ PENDIENTE</button>`;
 
@@ -2556,7 +2558,7 @@ function renderViewPlayerModal(p) {
   renderAvatarBox(document.getElementById('vpAvatarBox'), p.avatarUrl);
   document.getElementById('vpTagTitle').textContent = p.tag;
   document.getElementById('vpIdChip').textContent = `ID: ${p.playerCode}`;
-  const isOnline = onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
+  const isOnline = p.isSelf || p.relation === 'self' || onlineFriendIds.has(p.id) || onlineFriendIds.has(String(p.playerCode));
   const onEl = document.getElementById('vpOnlineTxt');
   if (onEl) {
     onEl.innerHTML = `<span class="fr-dot ${isOnline ? 'on' : 'off'}"></span>${isOnline ? 'En línea' : 'Desconectado'}`;
@@ -2574,7 +2576,11 @@ function renderViewPlayerModal(p) {
 
   const actRow = document.getElementById('vpActionsRow');
   const inSquad = (mp.members || []).some((m) => m.id === p.id);
-  if (p.relation === 'friend') {
+  if (p.relation === 'self' || p.isSelf) {
+    actRow.innerHTML = `
+      <button type="button" class="hbtn" data-vp-action="myprofile" style="flex:1;padding:7px;border-color:#34d399;background:rgba(16,185,129,0.22);">★ ES TU PERFIL · ABRIR COMPLETO</button>
+    `;
+  } else if (p.relation === 'friend') {
     actRow.innerHTML = `
       <button type="button" class="hbtn" data-vp-action="invite" style="flex:1;padding:7px;border-color:#10b981;background:rgba(16,185,129,0.22);" ${inSquad ? 'disabled' : ''}>${inSquad ? '✔ YA EN TU EQUIPO' : '📨 INVITAR AL EQUIPO'}</button>
       <button type="button" class="hbtn" data-vp-action="remove" style="padding:7px 10px;border-color:#ef4444;color:#fecaca;">ELIMINAR</button>
@@ -3971,7 +3977,11 @@ document.getElementById('vpActionsRow').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-vp-action]'); if (!b || !viewingPlayerCard) return;
   const act = b.dataset.vpAction;
   const p = viewingPlayerCard;
-  if (act === 'invite') {
+  if (act === 'myprofile') {
+    document.getElementById('viewPlayerModal').classList.add('hidden');
+    document.getElementById('friendsModal').classList.add('hidden');
+    openProfileModal();
+  } else if (act === 'invite') {
     await inviteFriendAutoTeam(p);
     document.getElementById('viewPlayerModal').classList.add('hidden');
   } else if (act === 'add') {

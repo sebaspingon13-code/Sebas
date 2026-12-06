@@ -443,9 +443,8 @@ export async function searchPlayersByQuery(rawQuery) {
 
     const allFoundIds = Array.from(new Set([...pMap.keys(), ...jHits.map((j) => j.auth_id || j.id)]));
     for (const uid of allFoundIds) {
-      if (!uid || myIds.has(uid)) continue;
+      if (!uid) continue;
       const card = buildPlayerCardFromRows(uid, pMap.get(uid) || null, jMap.get(uid) || null);
-      if (card.playerCode === profile.playerCode) continue;
       byId.set(card.id, card);
     }
 
@@ -455,14 +454,41 @@ export async function searchPlayersByQuery(rawQuery) {
       for (const [uid, hCard] of hydrated.entries()) byId.set(uid, hCard);
     }
 
+    // Si buscas tu propio ID o nombre y aún no apareció (ej. modo invitado), inclúyete directamente!
+    const qLow = q.toLowerCase();
+    const matchesSelf = (q === String(profile.playerCode)) || myIds.has(q) || (safeQ.length >= 2 && profile.tag.toLowerCase().includes(qLow));
+    const selfAlreadyIn = Array.from(byId.values()).some((c) => myIds.has(c.id) || String(c.playerCode) === String(profile.playerCode));
+    if (matchesSelf && !selfAlreadyIn) {
+      const myKey = getMyAccountId();
+      byId.set(myKey, {
+        id: myKey,
+        email: profile.email || '',
+        playerCode: profile.playerCode,
+        tag: profile.tag,
+        avatarUrl: profile.avatarUrl || '',
+        skin: profile.skin,
+        headgear: profile.headgear,
+        wep: profile.primary,
+        secondary: profile.secondary,
+        bajas_totales: profile.bajas_totales,
+        jefes_derrotados: profile.jefes_derrotados,
+        ronda_maxima: profile.ronda_maxima,
+        partidas_jugadas: profile.partidas_jugadas,
+        logros: [...profile.logros]
+      });
+    }
+
     const friendSet = new Set(profile.friends.map((f) => f.id));
     const incSet = new Set(profile.incomingRequests.map((f) => f.id));
     const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
 
-    const results = Array.from(byId.values()).map((c) => ({
-      ...c,
-      relation: friendSet.has(c.id) ? 'friend' : (incSet.has(c.id) ? 'incoming' : (outSet.has(c.id) ? 'outgoing' : 'none'))
-    }));
+    const results = Array.from(byId.values()).map((c) => {
+      const isSelf = myIds.has(c.id) || c.id === getMyAccountId() || String(c.playerCode) === String(profile.playerCode);
+      const relation = isSelf
+        ? 'self'
+        : (friendSet.has(c.id) ? 'friend' : (incSet.has(c.id) ? 'incoming' : (outSet.has(c.id) ? 'outgoing' : 'none')));
+      return { ...c, isSelf, relation };
+    });
 
     return { results, error: null };
   } catch (e) {
@@ -488,10 +514,13 @@ export async function fetchPlayerFullProfile(targetId, fallbackCard = null) {
     } catch {}
   }
   if (!card) return null;
+  const myIdSet = new Set([...getAllMyCloudUuids(), getMyAccountId()]);
+  const isSelf = myIdSet.has(card.id) || String(card.playerCode) === String(profile.playerCode);
   const friendSet = new Set(profile.friends.map((f) => f.id));
   const incSet = new Set(profile.incomingRequests.map((f) => f.id));
   const outSet = new Set(profile.outgoingRequests.map((f) => f.id));
-  card.relation = friendSet.has(card.id) ? 'friend' : (incSet.has(card.id) ? 'incoming' : (outSet.has(card.id) ? 'outgoing' : 'none'));
+  card.isSelf = isSelf;
+  card.relation = isSelf ? 'self' : (friendSet.has(card.id) ? 'friend' : (incSet.has(card.id) ? 'incoming' : (outSet.has(card.id) ? 'outgoing' : 'none')));
   return card;
 }
 
