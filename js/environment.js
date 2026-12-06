@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
-import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=38';
+import { getPbrMaterial, makeSignMaterial, makeTargetMaterial } from './textures.js?v=39';
 
 
 // ===== BATCHING ESTÁTICO DE ESCENARIO (UNE ~350 MESHES EN ~18 DRAW CALLS -> +20 FPS EN CELULAR!) =====
@@ -768,7 +768,7 @@ export function buildGameMap(mapId, worldGroup, scene, physics) {
     return m;
   };
 
-  buildCenterShopBooth(worldGroup, physics);
+  // Tienda en partida eliminada: solo disponible desde el Lobby principal
 
   if (mapId === 'port') {
     // Atardecer portuario dramático con sombras largas y reflejos

@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=38';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=38';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll } from './assets.js?v=38';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js?v=38';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=38';
-import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js?v=38';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=39';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=39';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll, createSwatFirstPersonArms, updateFirstPersonArms } from './assets.js?v=39';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, broadcastBotSync, broadcastBotShot, broadcastReturnToLobby, updateMyPresenceLoadout } from './online.js?v=39';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=39';
+import { buildLobbyEnvironment, buildGameMap } from './environment.js?v=39';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -626,10 +626,10 @@ let weaponStudioDrag = { active: false, x: 0, y: 0, rotY: 0.55, rotX: 0.08 };
 const remotePlayers = new Map();
 let mpStateSendAccum = 0;
 let mpZombieSyncAccum = 0;
+let mpBotSyncAccum = 0;
 let nextZombieId = 1;
 let acidSpits = [];
 let acidPools = [];
-let nearShop = false;
 let toastTimer = null;
 function showToast(msg) {
   const t = document.getElementById('toast');
@@ -652,7 +652,7 @@ const player = {
   yaw: 0, prevYaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: true, crouched: false, crouchBlend: 0, sprintToggle: false, autoRunLocked: false, sprinting: false, frontView3P: false, frontOrbitYaw: 0,
   slots: [null, null], activeSlot: 0,
   fireCd: 0, reloading: 0, reloadStageSfx: 0, shellReload: null, boltCycle: 0, boltSfxDone: 0, pumpT: 0, inspectT: 0, flashT: 0, ads: 0, recoil: 0, bob: 0,
-  char3d: null, fpRig: null
+  char3d: null, fpRig: null, fpArms: null
 };
 
 const keys = {};
@@ -699,6 +699,12 @@ function equipActiveWeapon() {
   player.fpRig = buildFirstPersonRig(cur.id, selectedSkin);
   player.fpRig.visible = (viewMode === '1p' && !player.dead);
   camPersp.add(player.fpRig);
+  if (!player.fpArms || player.fpArms.userData?.skinId !== selectedSkin) {
+    if (player.fpArms) camPersp.remove(player.fpArms);
+    player.fpArms = createSwatFirstPersonArms(selectedSkin);
+    camPersp.add(player.fpArms);
+  }
+  player.fpArms.visible = (viewMode === '1p' && !player.dead);
   if (player.char3d) {
     equipCharacterWeapon(player.char3d, cur.id);
     setCharacterFirstPersonBody(player.char3d, viewMode === '1p');
@@ -709,15 +715,36 @@ function equipActiveWeapon() {
 
 function spawnBots() {
   if (!includeBots) return;
-  for (const d of BOT_SQUAD_DEFS) {
+  if (mp.active && !mp.isHost) return;
+
+  const humanIds = mp.active && Array.isArray(mp.members) && mp.members.length > 0
+    ? mp.members.map((m) => m.id)
+    : [mp.sessionId];
+  const humanCount = Math.max(1, humanIds.length);
+  const desiredBots = Math.max(0, Math.min(BOT_SQUAD_DEFS.length, 4 - humanCount));
+  if (desiredBots <= 0) return;
+
+  for (let i = 0; i < desiredBots; i++) {
+    const d = BOT_SQUAD_DEFS[i];
+    let followId = humanIds[0];
+    if (humanCount === 2) {
+      followId = humanIds[i % 2];
+    } else if (humanCount === 3) {
+      followId = humanIds[Math.floor(Math.random() * humanIds.length)];
+    }
+
     const mesh = createSwatCharacter(d.skin, d.color, d.headgear || 'helmet');
+    const nameplate = createPlayerNameplate(d.name);
+    mesh.add(nameplate);
     mesh.position.set(d.spawnPos[0], 0, d.spawnPos[1]);
     equipCharacterWeapon(mesh, d.wep);
     worldGroup.add(mesh);
     const wSpec = WEAPON_DB[d.wep] || WEAPON_DB.m16a4;
     bots.push({
-      ...d, mesh, x: d.spawnPos[0], z: d.spawnPos[1], yaw: 0,
-      hp: 100, fireCd: 0.4, mag: wSpec.mag, reloadT: 0
+      ...d, id: i, mesh, nameplate, followId,
+      x: d.spawnPos[0], z: d.spawnPos[1], tx: d.spawnPos[0], tz: d.spawnPos[1],
+      yaw: 0, tyaw: 0, hp: 100, fireCd: 0.4, mag: wSpec.mag, reloadT: 0,
+      remoteAim: false, remoteRel: 0
     });
   }
 }
@@ -911,6 +938,7 @@ function enterDeadState(hitDir = null) {
   document.getElementById('downedVignette')?.classList.add('hidden');
   document.getElementById('reviveNearBtn')?.classList.add('hidden');
   if (player.fpRig) player.fpRig.visible = false;
+  if (player.fpArms) player.fpArms.visible = false;
 
   // Convertir mi cuerpo en MUÑECO DE TRAPO (ragdoll) visible en el suelo con charco de sangre!
   if (player.char3d) {
@@ -951,6 +979,7 @@ function reviveLocalPlayer(rescuerName = 'COMPAÑERO') {
     }
   }
   if (player.fpRig) player.fpRig.visible = (viewMode === '1p');
+  if (player.fpArms) player.fpArms.visible = (viewMode === '1p');
   playMechSfx(520, 880, 0.12, 0.24);
   showToast(`❤️ ¡${rescuerName} te ha revivido!`);
   updateHud();
@@ -1894,6 +1923,7 @@ function setView(m) {
     setCharacterFirstPersonBody(player.char3d, m === '1p');
   }
   if (player.fpRig) player.fpRig.visible = (m === '1p' && !player.dead);
+  if (player.fpArms) player.fpArms.visible = (m === '1p' && !player.dead);
   if (state === 'lobby') { syncLobbyMetaUI(); positionLobbyCamera(); }
 }
 
@@ -1947,6 +1977,11 @@ function syncLobbyMetaUI() {
   if (hEl) hEl.textContent = HEADGEAR_MODES[profile.headgear]?.name || 'Sin Casco';
   const sqBan = document.getElementById('sqMapBanner');
   if (sqBan) sqBan.textContent = `${MAP_LABELS[selectedMap] || 'ZONA PORTUARIA'} · ${DIFF_LABELS[selectedDiff] || 'NORMAL'}`;
+  const retTeamBtn = document.getElementById('lobbyReturnTeamBtn');
+  if (retTeamBtn) {
+    retTeamBtn.classList.toggle('hidden', !mp.active);
+    if (mp.active) retTeamBtn.textContent = `👥 VOLVER AL EQUIPO (${Math.max(1, mp.members?.length || 1)}/4)`;
+  }
   const reqCnt = (profile.incomingRequests || []).length;
   const badgeEl = document.getElementById('friendsReqBadge');
   if (badgeEl) { badgeEl.textContent = String(reqCnt); badgeEl.classList.toggle('hidden', reqCnt <= 0); }
@@ -2870,9 +2905,6 @@ function startMatch(fromRemoteStart = false) {
   document.getElementById('tSprint')?.classList.remove('locked-run', 'active');
   document.getElementById('tCrouch')?.classList.remove('active');
   document.getElementById('tFrontCam')?.classList.remove('active');
-  nearShop = false;
-  document.getElementById('shopNearBtn').classList.add('hidden');
-  document.getElementById('shopBtn').classList.add('hidden');
 
   player.slots = [makeSlotWep(profile.primary), makeSlotWep(profile.secondary)];
   player.activeSlot = 0;
@@ -2914,12 +2946,13 @@ function enterLobby() {
   document.body.classList.remove('in-game', 'spectating');
   document.exitPointerLock?.();
   player.downed = false; player.dead = false; player.squadWipeT = 0;
-  ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay', 'spectatorBanner'].forEach((id) => {
+  ['hud', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay', 'spectatorBanner'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
   });
   document.getElementById('scopeOverlay').classList.remove('show');
   document.body.classList.remove('view-3p');
   if (player.fpRig) { camPersp.remove(player.fpRig); player.fpRig = null; }
+  if (player.fpArms) { camPersp.remove(player.fpArms); player.fpArms = null; }
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
 
   expLightT = 0;
@@ -3494,43 +3527,6 @@ function applyBoltCycleAnim(fpRig, spec, bcProg) {
 }
 
 // ===== TIENDA Y AJUSTES =====
-function renderShopGrid() {
-  document.getElementById('shopCoins').textContent = fmtNaes(player.coins) + ' Naes';
-  document.getElementById('shopGrid').innerHTML = WEAPON_LIST.map((id) => {
-    const w = WEAPON_DB[id];
-    const cost = selectedMap === 'range' ? 0 : w.price;
-    const scopeTxt = w.scopeType ? ` · 🔭 ${w.adsZoom}x` : '';
-    return `<div class="s-item">
-      <b>${w.name}</b>
-      <small>${w.cat}${scopeTxt} · Daño ${w.dmg}${w.pellets ? 'x' + w.pellets : ''} · Carg. ${w.mag}</small>
-      <button type="button" class="s-buy" data-buy="${id}">${profile.ownedWeapons.includes(id) || cost === 0 ? "EQUIPAR · GRATIS" : "COMPRAR · " + fmtNaes(cost) + " Naes"}</button>
-    </div>`;
-  }).join('');
-}
-
-function toggleShop() {
-  const modal = document.getElementById('shopModal');
-  if (state === 'playing') {
-    if (player.downed || player.dead) return;
-    if (!nearShop) {
-      showToast('📍 Acércate al puesto de 🛒 TIENDA en el centro del mapa');
-      return;
-    }
-    state = 'shop';
-    mouse.down = false; mouse.right = false;
-    document.body.classList.remove('in-game');
-    document.getElementById('scopeOverlay').classList.remove('show');
-    document.exitPointerLock?.();
-    document.getElementById('shopNearBtn').classList.add('hidden');
-    modal.classList.remove('hidden');
-    renderShopGrid();
-  } else if (state === 'shop') {
-    state = 'playing';
-    document.body.classList.add('in-game');
-    modal.classList.add('hidden');
-  }
-}
-
 function toggleSettings() {
   const modal = document.getElementById('settingsModal');
   if (state === 'settings') {
@@ -3539,8 +3535,7 @@ function toggleSettings() {
     if (state === 'playing') document.body.classList.add('in-game');
     return;
   }
-  if (state === 'shop') document.getElementById('shopModal').classList.add('hidden');
-  settingsPrevState = state === 'shop' ? 'playing' : state;
+  settingsPrevState = state;
   state = 'settings';
   mouse.down = false; mouse.right = false;
   document.body.classList.remove('in-game');
@@ -3559,26 +3554,6 @@ function toggleSettings() {
   syncFullscreenBtns();
   modal.classList.remove('hidden');
 }
-
-document.getElementById('shopGrid').addEventListener('click', (e) => {
-  const id = e.target.dataset?.buy;
-  if (!id) return;
-  const w = WEAPON_DB[id];
-  const alreadyOwn = profile.ownedWeapons.includes(id);
-  const cost = (selectedMap === 'range' || alreadyOwn) ? 0 : w.price;
-  if (player.coins < cost) { showToast('⚠️ Naes insuficientes'); return; }
-  player.coins -= cost;
-  profile.naes = player.coins;
-  if (cost > 0 && !alreadyOwn) {
-    profile.ownedWeapons.push(id);
-    checkAndUnlockAchievements((ach) => { player.coins = profile.naes; showToast(`🏆 Logro: ${ach.name} (+${ach.reward} Naes)`); });
-  }
-  saveCloudProfile(false);
-  player.slots[w.slot === 2 ? 1 : 0] = makeSlotWep(id);
-  player.activeSlot = w.slot === 2 ? 1 : 0;
-  equipActiveWeapon();
-  toggleShop();
-});
 
 document.getElementById('sensSlider').addEventListener('input', (e) => {
   prefs.sens = parseFloat(e.target.value);
@@ -3675,9 +3650,8 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (isEditingControls) { if (e.code === 'Escape') closeControlsEditor(false); return; }
   if (e.code === 'KeyP') { toggleSettings(); return; }
-  if (state !== 'playing' && state !== 'shop') return;
-  if (e.code === 'KeyT') { toggleShop(); return; }
-  if (e.code === 'KeyE') { if (player.revivingPeerId || !document.getElementById('reviveNearBtn')?.classList.contains('hidden')) { player.reviveHeld = true; } else { toggleShop(); } return; }
+  if (state !== 'playing') return;
+  if (e.code === 'KeyE') { if (player.revivingPeerId || !document.getElementById('reviveNearBtn')?.classList.contains('hidden')) { player.reviveHeld = true; } return; }
   if (state !== 'playing') return;
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyI' || e.code === 'KeyY') { if (player.reloading <= 0) player.inspectT = 2.6; }
@@ -3908,8 +3882,6 @@ bindTap('lobbySettingsBtn', toggleSettings);
 bindTap('hudSettingsBtn', toggleSettings);
 bindTap('viewBtn', () => setView(viewMode === '1p' ? '3p' : viewMode === '3p' ? '2d' : '1p'));
 bindTap('frontCamBtn', () => toggleFrontView3P());
-bindTap('shopBtn', toggleShop);
-bindTap('shopNearBtn', toggleShop);
 const reviveNearBtnEl = document.getElementById('reviveNearBtn');
 if (reviveNearBtnEl) {
   const startRev = (e) => { e.preventDefault(); player.reviveHeld = true; };
@@ -3918,18 +3890,27 @@ if (reviveNearBtnEl) {
   reviveNearBtnEl.addEventListener('click', (e) => { e.preventDefault(); player.reviveHeld = true; });
 }
 
-bindTap('closeShopBtn', toggleShop);
-bindTap('lobbyBtn', enterLobby);
+// Si el HOST sale de la partida al lobby -> TODOS regresan al lobby de equipo para esperar al Host!
+bindTap('lobbyBtn', async () => {
+  if (state === 'playing' && mp.active && mp.isHost) {
+    await broadcastReturnToLobby({ by: profile.tag });
+  }
+  enterLobby();
+});
 bindTap('wepTapBox', startReload);
 
-bindTap('playBtn', () => setLobbySubScreen('map'));
+bindTap('playBtn', () => {
+  if (mp.active && !mp.isHost) setLobbySubScreen('squad');
+  else setLobbySubScreen('map');
+});
+bindTap('lobbyReturnTeamBtn', () => setLobbySubScreen('squad'));
 bindTap('mapBackBtn', () => setLobbySubScreen('main'));
 bindTap('mapContinueBtn', () => setLobbySubScreen('squad'));
-bindTap('sqBackToMapBtn', async () => {
+// Volver al Lobby Principal YA NO te saca del grupo (puedes cambiarte ropa/armas tranquilo!)
+bindTap('sqBackToMapBtn', () => {
   if (mp.active && !mp.isHost) {
-    await leaveMultiplayerRoom();
-    showToast('Saliste del equipo');
     setLobbySubScreen('main');
+    showToast('Sigues en el equipo — cámbiate y toca 👥 VOLVER AL EQUIPO');
   } else {
     setLobbySubScreen('map');
   }
@@ -4350,6 +4331,60 @@ mp.onPeerRevive = (payload) => {
     }
   }
 };
+mp.onReturnToLobby = (payload) => {
+  if (state === 'playing') {
+    showToast(`👥 ${payload?.by || 'El líder'} volvió al lobby de equipo`);
+    enterLobby();
+  }
+};
+
+mp.onBotSync = (payload) => {
+  if (state !== 'playing' || !mp.active || mp.isHost || !payload) return;
+  const list = Array.isArray(payload.b) ? payload.b : [];
+  const aliveIds = new Set();
+
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    const bid = row[0];
+    aliveIds.add(bid);
+    let b = bots.find((o) => o.id === bid);
+    if (!b) {
+      const d = BOT_SQUAD_DEFS[row[1]] || BOT_SQUAD_DEFS[0];
+      const mesh = createSwatCharacter(d.skin, d.color, d.headgear || 'helmet');
+      const nameplate = createPlayerNameplate(d.name);
+      mesh.add(nameplate);
+      mesh.position.set(row[2], 0, row[3]);
+      equipCharacterWeapon(mesh, d.wep);
+      worldGroup.add(mesh);
+      b = {
+        ...d, id: bid, mesh, nameplate,
+        x: row[2], z: row[3], tx: row[2], tz: row[3],
+        yaw: row[4] || 0, tyaw: row[4] || 0,
+        remoteAim: !!row[5], remoteRel: row[6] || 0
+      };
+      bots.push(b);
+    }
+    b.tx = row[2]; b.tz = row[3]; b.tyaw = row[4] || 0;
+    b.remoteAim = !!row[5]; b.remoteRel = row[6] || 0;
+  }
+
+  for (let i = bots.length - 1; i >= 0; i--) {
+    if (!aliveIds.has(bots[i].id)) {
+      if (bots[i].mesh?.parent) bots[i].mesh.parent.remove(bots[i].mesh);
+      bots.splice(i, 1);
+    }
+  }
+};
+
+mp.onBotShot = (payload) => {
+  if (state !== 'playing' || !mp.active || mp.isHost || !payload) return;
+  const b = bots.find((o) => o.id === payload.bid);
+  if (b?.mesh) triggerCharacterMuzzleFlash(b.mesh);
+  if (payload.from && payload.to) {
+    addBallisticTracer(new THREE.Vector3(...payload.from), new THREE.Vector3(...payload.to));
+  }
+};
+
 mp.onSquadWipe = (payload) => {
   if (state === 'playing') triggerSquadWipe(true, payload?.wave);
 };
@@ -4578,13 +4613,7 @@ function loop(now) {
       sunTarget.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
     }
-    const distToShop = Math.hypot(pPos.x - SHOP_POS.x, pPos.z - SHOP_POS.z);
-    const isNear = distToShop <= SHOP_POS.radius;
-    if (isNear !== nearShop) {
-      nearShop = isNear;
-      document.getElementById('shopNearBtn').classList.toggle('hidden', !nearShop);
-      document.getElementById('shopBtn').classList.toggle('hidden', !nearShop);
-    }
+
 
 
     // Cuerpo 3D del jugador: en 1ª persona se desplaza 0.22m atrás para que al mirar abajo veas tus piernas y botas animadas!
@@ -4604,7 +4633,7 @@ function loop(now) {
     const curBlt3P = player.boltCycle > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.boltCycle / Math.max(0.01, _sp3.boltCycleTime || 0.92))) : 0;
 
     if (player.char3d) {
-      player.char3d.visible = true;
+      player.char3d.visible = !(viewMode === '1p' && player.downed && !player.dead);
       if (player.dead) {
         updateSwatRagdoll(player.char3d, dt, physics);
       } else {
@@ -4632,7 +4661,7 @@ function loop(now) {
     camShake = Math.max(0, camShake - dt * 2.4);
     const shX = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
     const shY = camShake > 0 ? (Math.random() - 0.5) * camShake * 0.14 : 0;
-    const crouchEyeDrop = player.crouchBlend * 0.46 + player.downedBlend * 0.94;
+    const crouchEyeDrop = player.crouchBlend * 0.46 + player.downedBlend * 1.02;
     const specBanner = document.getElementById('spectatorBanner');
     let spectatingPeer = null;
     if (player.dead && mp.active) {
@@ -4649,6 +4678,7 @@ function loop(now) {
     }
     if (spectatingPeer) {
       if (player.fpRig) player.fpRig.visible = false;
+      if (player.fpArms) player.fpArms.visible = false;
       const sy = spectatingPeer.yaw || 0;
       camPersp.position.set(
         spectatingPeer.x + Math.sin(sy) * 3.4,
@@ -4657,9 +4687,14 @@ function loop(now) {
       );
       camPersp.lookAt(spectatingPeer.x, spectatingPeer.y + 1.15, spectatingPeer.z);
     } else if (viewMode === '1p') {
-      camPersp.position.set(pPos.x + shX, pPos.y + 0.65 - crouchEyeDrop + shY, pPos.z);
+      const crawlSpdK = player.downed ? Math.min(1, Math.hypot(player.vx, player.vz) / 1.5) : 0;
+      const crawlRoll = player.downedBlend * (0.09 + Math.sin(player.bob * 0.85) * 0.045 * crawlSpdK);
+      const crawlBobY = player.downedBlend * Math.abs(Math.sin(player.bob * 0.85)) * 0.035 * crawlSpdK;
+      const effPitch = player.downed ? Math.max(-0.36, Math.min(0.95, player.pitch)) : player.pitch;
+      const eyeY = Math.max(0.46, pPos.y + 0.65 - crouchEyeDrop + crawlBobY + shY);
+      camPersp.position.set(pPos.x + shX, eyeY, pPos.z);
       camPersp.rotation.order = 'YXZ';
-      camPersp.rotation.set(player.pitch + shY * 0.4, player.yaw + shX * 0.4, shX * 0.25);
+      camPersp.rotation.set(effPitch + shY * 0.4, player.yaw + shX * 0.4, crawlRoll + shX * 0.25);
     } else if (viewMode === '3p') {
       if (player.frontView3P) {
         // Cámara frontal para vernos a nosotros mismos de frente (skin, agachado, recarga, inspección!)
@@ -4775,16 +4810,18 @@ function loop(now) {
     if (_wepRelBarEl) _wepRelBarEl.style.width = reloadProg > 0 ? `${Math.round(reloadProg * 100)}%` : '0%';
 
     if (player.fpRig && viewMode === '1p') {
-      player.fpRig.visible = !showScopeLens && !player.dead;
-      if (len > 0.1 && player.grounded) player.bob += dt * (sprint ? 12 : 8);
+      const showFp = !showScopeLens && !player.dead;
+      player.fpRig.visible = showFp;
+      if (player.fpArms) player.fpArms.visible = showFp;
+      if (len > 0.1 && player.grounded) player.bob += dt * (player.downed ? 5.2 : (sprint ? 12 : 8));
       const bobMul = (1 - player.ads * 0.85) * (1 - player.crouchBlend * 0.45);
-      const bobX = Math.cos(player.bob) * 0.006 * bobMul;
-      const bobY = Math.abs(Math.sin(player.bob)) * 0.008 * bobMul;
+      const bobX = Math.cos(player.bob) * (player.downed ? 0.011 : 0.006) * bobMul;
+      const bobY = Math.abs(Math.sin(player.bob)) * (player.downed ? 0.012 : 0.008) * bobMul;
 
       const ap = spec.aimPos || [0, -(spec.sightY + 0.004), spec.slot === 2 ? -0.27 : -0.34];
-      const hipX = spec.slot === 2 ? 0.16 : 0.21;
-      const hipY = ap[1] - 0.082;
-      const hipZ = spec.slot === 2 ? -0.33 : Math.min(-0.38, ap[2] - 0.08);
+      const hipX = player.downed ? 0.11 : (spec.slot === 2 ? 0.16 : 0.21);
+      const hipY = player.downed ? (ap[1] - 0.055) : (ap[1] - 0.082);
+      const hipZ = player.downed ? -0.34 : (spec.slot === 2 ? -0.33 : Math.min(-0.38, ap[2] - 0.08));
       const aimX = ap[0];
       const aimY = ap[1];
       const aimZ = ap[2];
@@ -4793,7 +4830,6 @@ function loop(now) {
       const boltAnim = applyBoltCycleAnim(player.fpRig, spec, reloadProg > 0 ? 0 : boltProg);
       const insWave = player.inspectT > 0 ? Math.sin((player.inspectT / 2.6) * Math.PI) : 0;
 
-      // Bombeo rápido tras disparar la SPAS-12
       if (!player.shellReload && player.reloading <= 0 && player.pumpT > 0 && spec.id === 'spas12') {
         const pk = Math.sin((player.pumpT / 0.34) * Math.PI);
         const lHand = player.fpRig.userData.lHand;
@@ -4801,16 +4837,23 @@ function loop(now) {
         lHand.position.set(lRest.x, lRest.y, lRest.z + pk * 0.085);
       }
 
+      const downedTiltZ = player.downed ? (0.16 * (1 - player.ads)) : 0;
+      const downedTiltX = player.downed ? (-0.05 * (1 - player.ads)) : 0;
       player.fpRig.position.set(
         THREE.MathUtils.lerp(hipX, aimX, player.ads) + bobX + relAnim.pos[0] + boltAnim.pos[0] - insWave * 0.10,
         THREE.MathUtils.lerp(hipY, aimY, player.ads) - bobY + relAnim.pos[1] + boltAnim.pos[1] + insWave * 0.04,
         THREE.MathUtils.lerp(hipZ, aimZ, player.ads) + player.recoil * 0.065 + relAnim.pos[2] + boltAnim.pos[2] + insWave * 0.06
       );
       player.fpRig.rotation.set(
-        player.recoil * 0.16 + relAnim.rot[0] + boltAnim.rot[0] + insWave * 0.16,
+        player.recoil * 0.16 + downedTiltX + relAnim.rot[0] + boltAnim.rot[0] + insWave * 0.16,
         relAnim.rot[1] + boltAnim.rot[1] + insWave * 0.95,
-        relAnim.rot[2] + boltAnim.rot[2] - insWave * 0.30
+        -downedTiltZ + relAnim.rot[2] + boltAnim.rot[2] - insWave * 0.30
       );
+
+      // Conducir las MISMAS manos 3D FBX (mangas camo + guantes tácticos) sobre el arma en 1ª persona!
+      if (showFp && player.fpArms) {
+        updateFirstPersonArms(player.fpRig, player.fpArms, spec, reloadProg, player.downed);
+      }
 
       if (player.fpRig.userData.flashMesh) {
         const fm = player.fpRig.userData.flashMesh;
@@ -4821,6 +4864,8 @@ function loop(now) {
       if (barrelMesh && spec.id === 'minigun' && (mouse.down || player.fireCd > 0)) {
         barrelMesh.rotation.z += dt * 28;
       }
+    } else if (player.fpArms) {
+      player.fpArms.visible = false;
     }
 
     const isAuthority = (!mp.active || mp.isHost);
@@ -5024,164 +5069,216 @@ function loop(now) {
       }
     }
 
-    // ===== IA TÁCTICA DE BOTS SWAT CON FORMACIÓN, ESQUIVA DE MUROS, KITING Y COLISIONES REALES =====
+    // ===== IA TÁCTICA DE BOTS SWAT SINCRONIZADA (HOST AUTORITATIVO + ASIGNACIÓN POR JUGADOR / CLIENTE INTERPOLADO) =====
     const lerpAngle = (a, b, t) => {
       let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
       if (diff < -Math.PI) diff += Math.PI * 2;
       return a + diff * Math.min(1, t);
     };
 
-    for (let bi = 0; bi < bots.length; bi++) {
-      const b = bots[bi];
-      const bSpec = WEAPON_DB[b.wep] || WEAPON_DB.m16a4;
-      const bx0 = b.x, bz0 = b.z;
-
-      // 1) Buscar el zombie más peligroso (prioriza los cercanos al bot o al jugador)
-      let best = null, bestScore = 30;
-      let nearestZ = null, nearestZD = 999;
-      for (const z of zombies) {
-        const dBot = Math.hypot(z.x - b.x, z.z - b.z);
-        const dPlr = Math.hypot(z.x - pPos.x, z.z - pPos.z);
-        if (dBot < nearestZD) { nearestZD = dBot; nearestZ = z; }
-        const score = Math.min(dBot, dPlr * 0.85 + 2.0);
-        if (dBot < 28 && score < bestScore) { bestScore = score; best = z; }
+    if (isAuthority) {
+      const allHumans = [{ id: mp.sessionId, x: pPos.x, z: pPos.z, yaw: player.yaw, downed: player.downed, dead: player.dead, isLocal: true }];
+      if (mp.active) {
+        for (const [pid, rp] of remotePlayers.entries()) {
+          allHumans.push({ id: pid, x: rp.x, z: rp.z, yaw: rp.yaw, downed: rp.downed, dead: rp.dead, isLocal: false, rp });
+        }
       }
 
-      // 2) Punto de formación único para cada bot alrededor del jugador (cuña táctica sin amontonarse!)
-      const fo = b.formOffset || [0, 4.5];
-      const cosY = Math.cos(player.yaw), sinY = Math.sin(player.yaw);
-      const formX = pPos.x + (fo[0] * cosY + fo[1] * sinY);
-      const formZ = pPos.z + (-fo[0] * sinY + fo[1] * cosY);
+      for (let bi = 0; bi < bots.length; bi++) {
+        const b = bots[bi];
+        const bSpec = WEAPON_DB[b.wep] || WEAPON_DB.m16a4;
+        const bx0 = b.x, bz0 = b.z;
 
-      // 3) Si el jugador está DERRIBADO, el bot 0 corre a revivirlo automáticamente!
-      let desX = 0, desZ = 0, moveSpd = 0;
-      if (player.downed && !player.dead && bi === 0) {
-        const dxP = pPos.x - b.x, dzP = pPos.z - b.z;
-        const dP = Math.hypot(dxP, dzP);
-        if (dP > 1.75) {
-          desX = dxP / (dP || 1); desZ = dzP / (dP || 1);
-          moveSpd = 6.8;
+        let leader = allHumans.find((h) => h.id === b.followId && !h.dead);
+        if (!leader) {
+          leader = allHumans.find((h) => !h.dead) || allHumans[0];
+          if (leader) b.followId = leader.id;
+        }
+
+        let best = null, bestScore = 30;
+        let nearestZ = null, nearestZD = 999;
+        for (const z of zombies) {
+          const dBot = Math.hypot(z.x - b.x, z.z - b.z);
+          const dLead = Math.hypot(z.x - leader.x, z.z - leader.z);
+          if (dBot < nearestZD) { nearestZD = dBot; nearestZ = z; }
+          const score = Math.min(dBot, dLead * 0.85 + 2.0);
+          if (dBot < 28 && score < bestScore) { bestScore = score; best = z; }
+        }
+
+        const fo = b.formOffset || [0, 3.8];
+        const cosY = Math.cos(leader.yaw), sinY = Math.sin(leader.yaw);
+        const formX = leader.x + (fo[0] * cosY + fo[1] * sinY);
+        const formZ = leader.z + (-fo[0] * sinY + fo[1] * cosY);
+
+        const downedHuman = (leader.downed && !leader.dead) ? leader : allHumans.find((h) => h.downed && !h.dead);
+        let desX = 0, desZ = 0, moveSpd = 0;
+        if (downedHuman && (bi === 0 || downedHuman.id === b.followId)) {
+          const dxP = downedHuman.x - b.x, dzP = downedHuman.z - b.z;
+          const dP = Math.hypot(dxP, dzP);
+          if (dP > 1.75) {
+            desX = dxP / (dP || 1); desZ = dzP / (dP || 1);
+            moveSpd = 6.8;
+          } else if (downedHuman.isLocal) {
+            player.beingRevivedBy = b.name || 'BOT';
+            player.beingRevivedTimer = 0.55;
+            player.beingRevivedProg = Math.min(1, (player.beingRevivedProg || 0) + dt / 3.2);
+            if (player.beingRevivedProg >= 1) reviveLocalPlayer(b.name || 'BOT');
+          } else if (mp.active) {
+            b.remoteRevProg = Math.min(1, (b.remoteRevProg || 0) + dt / 3.2);
+            if (b.remoteRevProg >= 1) {
+              broadcastPlayerRevive({ targetId: downedHuman.id, fromId: 'bot_' + b.id, fromTag: b.name || 'BOT', prog: 1, done: true });
+              if (downedHuman.rp) { downedHuman.rp.downed = false; downedHuman.rp.hp = 65; }
+              b.remoteRevProg = 0;
+            } else if (frameTick % 4 === 0) {
+              broadcastPlayerRevive({ targetId: downedHuman.id, fromId: 'bot_' + b.id, fromTag: b.name || 'BOT', prog: b.remoteRevProg, done: false });
+            }
+          }
         } else {
-          player.beingRevivedBy = b.name || 'BOT';
-          player.beingRevivedTimer = 0.55;
-          player.beingRevivedProg = Math.min(1, (player.beingRevivedProg || 0) + dt / 3.2);
-          if (player.beingRevivedProg >= 1) reviveLocalPlayer(b.name || 'BOT');
-        }
-      } else if (nearestZ && nearestZD < 4.6) {
-        // Kiting táctico: retrocede del zombie y strafea lateralmente mientras le dispara
-        const awayX = (b.x - nearestZ.x) / (nearestZD || 1);
-        const awayZ = (b.z - nearestZ.z) / (nearestZD || 1);
-        const sideSign = bi % 2 === 0 ? 1 : -1;
-        desX = awayX * 0.82 - awayZ * 0.42 * sideSign;
-        desZ = awayZ * 0.82 + awayX * 0.42 * sideSign;
-        moveSpd = 5.2;
-      } else {
-        const dxF = formX - b.x, dzF = formZ - b.z;
-        const dF = Math.hypot(dxF, dzF);
-        if (dF > 1.8) {
-          desX = dxF / dF;
-          desZ = dzF / dF;
-          moveSpd = dF > 11 ? 7.4 : (dF > 5 ? 5.6 : 4.2);
-        }
-      }
-
-      // 4) Evasión de muros/contenedores mediante sensores angulares (±45°, ±90°)
-      if (moveSpd > 0.1) {
-        const dLen = Math.hypot(desX, desZ) || 1;
-        desX /= dLen; desZ /= dLen;
-        const probe = 1.15;
-        if (physics.isPointBlocked(b.x + desX * probe, b.z + desZ * probe, 0.52)) {
-          const baseAng = Math.atan2(desX, desZ);
-          const tryAngles = [0.7, -0.7, 1.35, -1.35, 2.0, -2.0];
-          for (const da of tryAngles) {
-            const tx = Math.sin(baseAng + da), tz = Math.cos(baseAng + da);
-            if (!physics.isPointBlocked(b.x + tx * probe, b.z + tz * probe, 0.52)) {
-              desX = tx; desZ = tz; break;
+          b.remoteRevProg = 0;
+          if (nearestZ && nearestZD < 4.6) {
+            const awayX = (b.x - nearestZ.x) / (nearestZD || 1);
+            const awayZ = (b.z - nearestZ.z) / (nearestZD || 1);
+            const sideSign = bi % 2 === 0 ? 1 : -1;
+            desX = awayX * 0.82 - awayZ * 0.42 * sideSign;
+            desZ = awayZ * 0.82 + awayX * 0.42 * sideSign;
+            moveSpd = 5.2;
+          } else {
+            const dxF = formX - b.x, dzF = formZ - b.z;
+            const dF = Math.hypot(dxF, dzF);
+            if (dF > 1.8) {
+              desX = dxF / dF;
+              desZ = dzF / dF;
+              moveSpd = dF > 11 ? 7.4 : (dF > 5 ? 5.6 : 4.2);
             }
           }
         }
-        b.x += desX * moveSpd * dt;
-        b.z += desZ * moveSpd * dt;
-      }
 
-      // 5) COLISIONES SÓLIDAS DEL BOT: contra jugador, otros bots, zombies y muros/estructuras!
-      // Bot vs Jugador
-      const dpx = b.x - pPos.x, dpz = b.z - pPos.z;
-      const dpLen = Math.hypot(dpx, dpz);
-      if (dpLen < 1.12 && dpLen > 0.001) {
-        const push = 1.12 - dpLen;
-        b.x += (dpx / dpLen) * push;
-        b.z += (dpz / dpLen) * push;
-      }
-      // Bot vs Otros Bots (nunca más atravesados entre ellos!)
-      for (let bj = 0; bj < bots.length; bj++) {
-        if (bi === bj) continue;
-        const ob = bots[bj];
-        const bdx = b.x - ob.x, bdz = b.z - ob.z;
-        const bd = Math.hypot(bdx, bdz);
-        if (bd < 1.18 && bd > 0.001) {
-          const push = (1.18 - bd) * 0.55;
-          b.x += (bdx / bd) * push;
-          b.z += (bdz / bd) * push;
+        if (moveSpd > 0.1) {
+          const dLen = Math.hypot(desX, desZ) || 1;
+          desX /= dLen; desZ /= dLen;
+          const probe = 1.15;
+          if (physics.isPointBlocked(b.x + desX * probe, b.z + desZ * probe, 0.52)) {
+            const baseAng = Math.atan2(desX, desZ);
+            const tryAngles = [0.7, -0.7, 1.35, -1.35, 2.0, -2.0];
+            for (const da of tryAngles) {
+              const tx = Math.sin(baseAng + da), tz = Math.cos(baseAng + da);
+              if (!physics.isPointBlocked(b.x + tx * probe, b.z + tz * probe, 0.52)) {
+                desX = tx; desZ = tz; break;
+              }
+            }
+          }
+          b.x += desX * moveSpd * dt;
+          b.z += desZ * moveSpd * dt;
         }
-      }
-      // Bot vs Zombies
-      for (const z of zombies) {
-        const zdx = b.x - z.x, zdz = b.z - z.z;
-        const zd = Math.hypot(zdx, zdz);
-        if (zd < 0.96 && zd > 0.001) {
-          const push = (0.96 - zd) * 0.6;
-          b.x += (zdx / zd) * push;
-          b.z += (zdz / zd) * push;
-        }
-      }
-      // Bot vs Paredes y cajas
-      physics.resolveCircleStatic(b, 0.48);
-      b.mesh.position.set(b.x, 0, b.z);
 
-      // 6) Orientación suave y disparo inteligente con recargas y destello 3D
-      const bMoveSpd = Math.hypot(b.x - bx0, b.z - bz0) / Math.max(dt, 0.001);
-      if (best) {
-        const targetYaw = Math.atan2(best.x - b.x, best.z - b.z);
-        b.yaw = lerpAngle(b.yaw, targetYaw, dt * 11);
-      } else if (bMoveSpd > 0.4) {
-        const moveYaw = Math.atan2(b.x - bx0, b.z - bz0);
-        b.yaw = lerpAngle(b.yaw, moveYaw, dt * 8);
-      }
-      b.mesh.rotation.y = b.yaw;
-
-      let fired = false;
-      if (b.reloadT > 0) {
-        b.reloadT -= dt;
-        if (b.reloadT <= 0) b.mag = bSpec.mag;
-      } else if (best) {
-        b.fireCd -= dt;
-        if (b.fireCd <= 0) {
-          b.fireCd = Math.max(0.16, bSpec.rate * 2.0);
-          b.mag--;
-          if (b.mag <= 0) b.reloadT = 1.6;
-          fired = true;
-          triggerCharacterMuzzleFlash(b.mesh);
-          const idx = zombies.indexOf(best);
-          if (idx >= 0) {
-            const bMuz = getCharacterMuzzleWorldPos(b.mesh, new THREE.Vector3());
-            const limbChoices = ['torso', 'torso', 'torso', 'head', 'armL_l', 'armR_l', 'legL_l', 'legR_l'];
-            const hitLimb = limbChoices[Math.floor(Math.random() * limbChoices.length)];
-            const hitPos = new THREE.Vector3(best.x, best.crawling ? 0.32 : (hitLimb === 'head' ? 1.62 : 1.12), best.z);
-            const shotDir = new THREE.Vector3().subVectors(hitPos, bMuz).normalize();
-            addBallisticTracer(bMuz, hitPos);
-            damageZombieLimb(idx, hitLimb, Math.max(22, bSpec.dmg * 0.68), shotDir, 7, hitPos);
+        for (const h of allHumans) {
+          if (h.dead) continue;
+          const dpx = b.x - h.x, dpz = b.z - h.z;
+          const dpLen = Math.hypot(dpx, dpz);
+          if (dpLen < 1.12 && dpLen > 0.001) {
+            const push = 1.12 - dpLen;
+            b.x += (dpx / dpLen) * push;
+            b.z += (dpz / dpLen) * push;
           }
         }
+        for (let bj = 0; bj < bots.length; bj++) {
+          if (bi === bj) continue;
+          const ob = bots[bj];
+          const bdx = b.x - ob.x, bdz = b.z - ob.z;
+          const bd = Math.hypot(bdx, bdz);
+          if (bd < 1.18 && bd > 0.001) {
+            const push = (1.18 - bd) * 0.55;
+            b.x += (bdx / bd) * push;
+            b.z += (bdz / bd) * push;
+          }
+        }
+        for (const z of zombies) {
+          const zdx = b.x - z.x, zdz = b.z - z.z;
+          const zd = Math.hypot(zdx, zdz);
+          if (zd < 0.96 && zd > 0.001) {
+            const push = (0.96 - zd) * 0.6;
+            b.x += (zdx / zd) * push;
+            b.z += (zdz / zd) * push;
+          }
+        }
+        physics.resolveCircleStatic(b, 0.48);
+        b.mesh.position.set(b.x, 0, b.z);
+
+        const bMoveSpd = Math.hypot(b.x - bx0, b.z - bz0) / Math.max(dt, 0.001);
+        if (best) {
+          const targetYaw = Math.atan2(best.x - b.x, best.z - b.z);
+          b.yaw = lerpAngle(b.yaw, targetYaw, dt * 11);
+        } else if (bMoveSpd > 0.4) {
+          const moveYaw = Math.atan2(b.x - bx0, b.z - bz0);
+          b.yaw = lerpAngle(b.yaw, moveYaw, dt * 8);
+        }
+        b.mesh.rotation.y = b.yaw;
+
+        let fired = false;
+        if (b.reloadT > 0) {
+          b.reloadT -= dt;
+          if (b.reloadT <= 0) b.mag = bSpec.mag;
+        } else if (best) {
+          b.fireCd -= dt;
+          if (b.fireCd <= 0) {
+            b.fireCd = Math.max(0.16, bSpec.rate * 2.0);
+            b.mag--;
+            if (b.mag <= 0) b.reloadT = 1.6;
+            fired = true;
+            triggerCharacterMuzzleFlash(b.mesh);
+            const idx = zombies.indexOf(best);
+            if (idx >= 0) {
+              const bMuz = getCharacterMuzzleWorldPos(b.mesh, new THREE.Vector3());
+              const limbChoices = ['torso', 'torso', 'torso', 'head', 'armL_l', 'armR_l', 'legL_l', 'legR_l'];
+              const hitLimb = limbChoices[Math.floor(Math.random() * limbChoices.length)];
+              const hitPos = new THREE.Vector3(best.x, best.crawling ? 0.32 : (hitLimb === 'head' ? 1.62 : 1.12), best.z);
+              const shotDir = new THREE.Vector3().subVectors(hitPos, bMuz).normalize();
+              addBallisticTracer(bMuz, hitPos);
+              if (mp.active && mp.isHost) {
+                broadcastBotShot({ bid: b.id, from: [bMuz.x, bMuz.y, bMuz.z], to: [hitPos.x, hitPos.y, hitPos.z] });
+              }
+              damageZombieLimb(idx, hitLimb, Math.max(22, bSpec.dmg * 0.68), shotDir, 7, hitPos, 'BOT_' + b.id);
+            }
+          }
+        }
+        const bDx = b.x - bx0, bDz = b.z - bz0;
+        const bFwdX = Math.sin(b.yaw), bFwdZ = Math.cos(b.yaw);
+        const bRgtX = -Math.cos(b.yaw), bRgtZ = Math.sin(b.yaw);
+        const bLocalFwd = (bDx * bFwdX + bDz * bFwdZ) / Math.max(dt * 5.2, 0.001);
+        const bLocalStr = (bDx * bRgtX + bDz * bRgtZ) / Math.max(dt * 5.2, 0.001);
+        const botRelProg = b.reloadT > 0 ? Math.min(0.99, Math.max(0.01, 1 - b.reloadT / 1.6)) : 0;
+        const distToLocal = Math.hypot(b.x - pPos.x, b.z - pPos.z);
+        const skipBotIK = (!fired && botRelProg <= 0 && (distToLocal > 12 || prefs.gfx === 'basic') && ((frameTick + bi) & 1) === 1);
+        b.lastAim = !!best && b.reloadT <= 0;
+        b.lastRel = botRelProg;
+        animateSwatCharacter(b.mesh, bMoveSpd / 5.2, dt, true, fired, b.lastAim, 0, bLocalFwd, bLocalStr, 0, skipBotIK, botRelProg, 0, 0);
       }
-      const bDx = b.x - bx0, bDz = b.z - bz0;
-      const bFwdX = Math.sin(b.yaw), bFwdZ = Math.cos(b.yaw);
-      const bRgtX = -Math.cos(b.yaw), bRgtZ = Math.sin(b.yaw);
-      const bLocalFwd = (bDx * bFwdX + bDz * bFwdZ) / Math.max(dt * 5.2, 0.001);
-      const bLocalStr = (bDx * bRgtX + bDz * bRgtZ) / Math.max(dt * 5.2, 0.001);
-      const botRelProg = b.reloadT > 0 ? Math.min(0.99, Math.max(0.01, 1 - b.reloadT / 1.6)) : 0;
-      const skipBotIK = (!fired && botRelProg <= 0 && (dpLen > 10 || prefs.gfx === 'basic') && ((frameTick + bi) & 1) === 1);
-      animateSwatCharacter(b.mesh, bMoveSpd / 5.2, dt, true, fired, !!best && b.reloadT <= 0, 0, bLocalFwd, bLocalStr, 0, skipBotIK, botRelProg, 0, 0);
+
+      if (mp.active && mp.isHost && bots.length > 0) {
+        mpBotSyncAccum += dt;
+        if (mpBotSyncAccum >= 0.082) {
+          mpBotSyncAccum = 0;
+          const packedB = bots.map((b, bi) => [
+            b.id, bi,
+            +b.x.toFixed(2), +b.z.toFixed(2), +b.yaw.toFixed(2),
+            b.lastAim ? 1 : 0, +(b.lastRel || 0).toFixed(2)
+          ]);
+          broadcastBotSync({ b: packedB });
+        }
+      }
+    } else {
+      for (let bi = 0; bi < bots.length; bi++) {
+        const b = bots[bi];
+        const bx0 = b.x, bz0 = b.z;
+        const alpha = Math.min(1, dt * 13);
+        b.x += ((b.tx ?? b.x) - b.x) * alpha;
+        b.z += ((b.tz ?? b.z) - b.z) * alpha;
+        b.yaw = lerpAngle(b.yaw, b.tyaw ?? b.yaw, alpha);
+        b.mesh.position.set(b.x, 0, b.z);
+        b.mesh.rotation.y = b.yaw;
+        const bSpd = Math.hypot(b.x - bx0, b.z - bz0) / Math.max(dt, 0.001);
+        animateSwatCharacter(b.mesh, bSpd / 5.2, dt, true, false, !!b.remoteAim, 0, 1, 0, 0, false, b.remoteRel || 0, 0, 0);
+      }
     }
 
     // ===== ZOMBIES SINCRONIZADOS (HOST AUTORITATIVO CON MULTI-OBJETIVO + INFECTADOS ESPECIALES / CLIENTE INTERPOLADO) =====

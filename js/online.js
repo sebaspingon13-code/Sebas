@@ -1,4 +1,4 @@
-import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=38';
+import { SUPABASE_CONFIG, WEAPON_DB, SWAT_SKINS, HEADGEAR_MODES, ACHIEVEMENTS_DB } from './config.js?v=39';
 
 let supabase = null;
 let supabaseReady = false;
@@ -906,6 +906,9 @@ export const mp = {
   onZombieFx: null,
   onPeerRevive: null,
   onSquadWipe: null,
+  onBotSync: null,
+  onBotShot: null,
+  onReturnToLobby: null,
   onPeerLeft: null,
   onFriendOnlineChanged: null,
   onIncomingInvite: null,
@@ -1047,6 +1050,9 @@ async function subscribeRoomChannel(code) {
   ch.on('broadcast', { event: 'zfx' }, ({ payload }) => { mp.onZombieFx?.(payload); });
   ch.on('broadcast', { event: 'revive' }, ({ payload }) => { mp.onPeerRevive?.(payload); });
   ch.on('broadcast', { event: 'wipe' }, ({ payload }) => { mp.onSquadWipe?.(payload); });
+  ch.on('broadcast', { event: 'bsync' }, ({ payload }) => { mp.onBotSync?.(payload); });
+  ch.on('broadcast', { event: 'bshot' }, ({ payload }) => { mp.onBotShot?.(payload); });
+  ch.on('broadcast', { event: 'return_lobby' }, ({ payload }) => { mp.onReturnToLobby?.(payload); });
 
   await new Promise((resolve) => {
     ch.subscribe(async (status) => {
@@ -1249,4 +1255,22 @@ export function broadcastPlayerRevive(payload) {
 export function broadcastSquadWipe(payload) {
   if (!mp.active || !mp.channel) return;
   mp.channel.send({ type: 'broadcast', event: 'wipe', payload });
+}
+
+export function broadcastBotSync(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'bsync', payload });
+}
+
+export function broadcastBotShot(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'bshot', payload });
+}
+
+export async function broadcastReturnToLobby(payload = {}) {
+  if (!mp.active || !mp.channel) return;
+  if (supabase && mp.isHost && mp.roomCode) {
+    try { await supabase.from('salas_multiplayer').update({ estado: 'lobby', ultimo_latido: new Date().toISOString() }).eq('codigo', mp.roomCode); } catch {}
+  }
+  mp.channel.send({ type: 'broadcast', event: 'return_lobby', payload });
 }

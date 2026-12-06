@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=38';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=38';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=39';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=39';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -424,10 +424,16 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
     compCat.set(ck, cat);
   }
 
-  const buckets = Array.from({ length: 13 }, () => []);
+  const buckets = Array.from({ length: 14 }, () => []);
   for (let t = 0; t < triCount; t++) {
     const ck = triOrigMat[t] * 1000000 + find(vIds[t * 3]);
-    const cId = compCat.get(ck) ?? 0;
+    let cId = compCat.get(ck) ?? 0;
+    if (cId === 0) {
+      const i0 = vIds[t * 3], i1 = vIds[t * 3 + 1], i2 = vIds[t * 3 + 2];
+      const avgAx = (Math.abs(posAttr.getX(i0)) + Math.abs(posAttr.getX(i1)) + Math.abs(posAttr.getX(i2))) / 3;
+      const avgZ  = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+      if (avgAx > 0.25 && avgZ > 1.35) cId = 13;
+    }
     if (cId >= 0) buckets[cId].push(t);
   }
 
@@ -452,9 +458,11 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
   let writeIdx = 0;
 
   const groupSpecs = [
-    { key: 'uniform',     matIdx: 0, cats: [0] },          // Uniforme camo
+    { key: 'uniform',     matIdx: 0, cats: [0] },          // Uniforme torso/pantalones camo
+    { key: 'fpSleeves',   matIdx: 0, cats: [13] },         // Mangas de brazos camo (3ªP y 1ªP!)
     { key: 'armorCloth',  matIdx: 1, cats: [1, 2] },       // Chaleco / armadura y mochila -> TELA TÁCTICA CAMUFLAJE!
-    { key: 'bodyPoly',    matIdx: 2, cats: [3, 4, 11] },   // Botas, guantes y hebillas -> polímero táctico
+    { key: 'bodyPoly',    matIdx: 2, cats: [3, 11] },      // Botas y hebillas -> polímero táctico
+    { key: 'gloves',      matIdx: 2, cats: [4] },          // Guantes tácticos (3ªP y 1ªP!)
     { key: 'headFace',    matIdx: 3, cats: [5, 6] },       // Rostro y cabeza -> piel LISA humana
     { key: 'eyes',        matIdx: 4, cats: [7] },          // Ojos humanos
     { key: 'helmetCloth', matIdx: 1, cats: [8] },          // Funda superior del casco -> TELA TÁCTICA CAMUFLAJE!
@@ -697,8 +705,10 @@ function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson
   geo.clearGroups();
   const add = (k) => { if (ng[k] && ng[k].count > 0) geo.addGroup(ng[k].start, ng[k].count, ng[k].materialIndex); };
   add('uniform');
+  if (!isFirstPerson) add('fpSleeves');
   add('armorCloth');
   add('bodyPoly');
+  if (!isFirstPerson) add('gloves');
   if (!isFirstPerson) {
     add('headFace');
     add('eyes');
@@ -748,7 +758,8 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg') 
       new THREE.Color(skinCfg.metalHex),      // 9: tubos NVG (polímero oscuro)
       new THREE.Color('#ffffff'),             // 10: lentes NVG
       new THREE.Color(skinCfg.metalHex),      // 11: hebillas (polímero/metal)
-      new THREE.Color(skinCfg.headsetHex)     // 12: partes de polímero del casco (rieles ARC, ComTac, micro!)
+      new THREE.Color(skinCfg.headsetHex),    // 12: partes de polímero del casco (rieles ARC, ComTac, micro!)
+      new THREE.Color('#ffffff')              // 13: mangas de brazos camo (3ªP y 1ªP!)
     ];
 
     for (let i = 0; i < vCats.length; i++) {
@@ -2711,6 +2722,157 @@ function buildLeftSupportHand(style = 'underbarrel', foreHx = 0.022, skinId = 's
   return root;
 }
 
+export function createSwatFirstPersonArms(skinId = 'sas_black') {
+  const armsRoot = createSwatCharacter(skinId, null, 'none');
+  const ud = armsRoot.userData;
+  if (ud?.contactShadow) ud.contactShadow.visible = false;
+  if (ud?.badge) ud.badge.visible = false;
+  if (ud?.handSocket) ud.handSocket.visible = false;
+
+  // Mostrar ÚNICAMENTE las mangas de tela camo y los guantes tácticos reales del FBX (EXACTAMENTE las mismas manos que ven los demás!)
+  const geo = ud?.skinnedMesh?.geometry;
+  const ng = geo?.userData?.namedGroups;
+  if (geo && ng) {
+    geo.clearGroups();
+    if (ng.fpSleeves && ng.fpSleeves.count > 0) geo.addGroup(ng.fpSleeves.start, ng.fpSleeves.count, ng.fpSleeves.materialIndex);
+    if (ng.gloves    && ng.gloves.count    > 0) geo.addGroup(ng.gloves.start,    ng.gloves.count,    ng.gloves.materialIndex);
+  }
+  if (ud?.skinnedMesh) ud.skinnedMesh.frustumCulled = false;
+
+  armsRoot.scale.setScalar(1.15);
+  armsRoot.rotation.set(0, Math.PI - 0.38, 0);
+  armsRoot.position.set(0.08, -1.66, -0.18);
+  return armsRoot;
+}
+
+const _fpPoleR = new THREE.Vector3(-0.72, 1.02, 0.16);
+const _fpPoleL = new THREE.Vector3( 0.72, 1.00, 0.22);
+const _fpPolePistolL = new THREE.Vector3(0.58, 0.98, 0.18);
+const _fpPoleMinigunL = new THREE.Vector3(0.68, 1.40, 0.22);
+const _fpRotDelta = new THREE.Quaternion();
+const _fpRestInv = new THREE.Quaternion();
+const _fpWepQuat = new THREE.Quaternion();
+const _fpWepQuatInv = new THREE.Quaternion();
+const _fpHandRotWorld = new THREE.Quaternion();
+
+export function updateFirstPersonArms(fpRig, fpArms, spec, reloadProg = 0, downed = false) {
+  const ud = fpArms?.userData;
+  const rUd = fpRig?.userData;
+  if (!ud || !ud.bones || !ud.restQuats || !rUd || !rUd.rHand || !rUd.lHand) return;
+
+  // Anclar los hombros dinámicamente detrás del arma actual -> 100% de alcance natural en las 22 armas (incluyendo M249 y M60!)
+  const fpScale = 1.15;
+  fpArms.scale.setScalar(fpScale);
+  fpArms.rotation.set(0, Math.PI - 0.38, 0);
+  fpArms.position.set(
+    fpRig.position.x - 0.08,
+    fpRig.position.y - 1.46 * fpScale + 0.02,
+    fpRig.position.z + 0.22
+  );
+
+  // Restaurar pose neutra de brazos antes del 2-Bone IK
+  ['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand'].forEach((bn) => {
+    if (ud.bones[bn] && ud.restQuats[bn]) ud.bones[bn].quaternion.copy(ud.restQuats[bn]);
+  });
+  if (fpArms.parent) fpArms.parent.updateMatrixWorld(true);
+  fpArms.updateMatrixWorld(true);
+  fpRig.updateMatrixWorld(true);
+
+  const wUd = rUd.weapon?.userData;
+  if (!wUd?.gripNode || !wUd?.muzzleNode) return;
+
+  wUd.gripNode.getWorldPosition(_gripWorld);
+  wUd.muzzleNode.getWorldPosition(_muzWorld);
+  _wepFwdDir.subVectors(_muzWorld, _gripWorld).normalize();
+  fpRig.getWorldQuaternion(_fpWepQuat);
+  _wepUpVec.set(0, 1, 0).applyQuaternion(_fpWepQuat).normalize();
+  _wepLeftDir.crossVectors(_wepUpVec, _wepFwdDir).normalize();
+  _wepRightDir.copy(_wepLeftDir).negate();
+  _wepUpVec.crossVectors(_wepFwdDir, _wepLeftDir).normalize();
+
+  // 1) MANO DERECHA REAL FBX -> empuñadura o cerrojo
+  rUd.rHand.getWorldPosition(_rTarget);
+  _rTarget.addScaledVector(_wepRightDir, 0.008).addScaledVector(_wepFwdDir, 0.005);
+  _hxR.copy(_wepUpVec);
+  _hyR.copy(_wepFwdDir);
+  _hzR.copy(_wepLeftDir);
+  solveTwoBoneArmIKFull(
+    fpArms, ud.bones.RightArm, ud.bones.RightForeArm, ud.bones.RightHand, ud.bones.RightHandMiddle1,
+    _rTarget, _hxR, _hyR, _hzR, _fpPoleR
+  );
+
+  // 2) MANO IZQUIERDA REAL FBX -> guardamanos, cargador, corredera o baja al estar derribado
+  if (downed && reloadProg <= 0) {
+    _lTarget.set(0.32, 0.92, 0.20).applyMatrix4(fpArms.matrixWorld);
+    _hxL.copy(_wepUpVec).negate();
+    _hyL.copy(_wepFwdDir);
+    _hzL.copy(_wepRightDir);
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPoleL
+    );
+    return;
+  }
+
+  rUd.lHand.getWorldPosition(_lTarget);
+  const isReloading = reloadProg > 0 && reloadProg < 1;
+
+  if (isReloading) {
+    _hxL.copy(_wepUpVec).negate();
+    _hyL.copy(_wepFwdDir);
+    _hzL.copy(_wepRightDir);
+    if (rUd.lHandRestRot) {
+      _fpRestInv.setFromEuler(rUd.lHandRestRot).invert();
+      _fpRotDelta.setFromEuler(rUd.lHand.rotation).multiply(_fpRestInv);
+      _fpWepQuatInv.copy(_fpWepQuat).invert();
+      _fpHandRotWorld.copy(_fpWepQuat).multiply(_fpRotDelta).multiply(_fpWepQuatInv);
+      _hxL.applyQuaternion(_fpHandRotWorld);
+      _hyL.applyQuaternion(_fpHandRotWorld);
+      _hzL.applyQuaternion(_fpHandRotWorld);
+    }
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPoleL
+    );
+  } else if (spec?.slot === 2) {
+    _lTarget.addScaledVector(_wepLeftDir, 0.016).addScaledVector(_wepFwdDir, 0.012).addScaledVector(_wepUpVec, -0.008);
+    _hxL.copy(_wepUpVec).negate();
+    _hyL.copy(_wepFwdDir);
+    _hzL.copy(_wepRightDir);
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPolePistolL
+    );
+  } else if (spec?.id === 'minigun') {
+    _lTarget.addScaledVector(_wepUpVec, 0.012);
+    _hxL.copy(_wepFwdDir);
+    _hyL.copy(_wepRightDir);
+    _hzL.copy(_wepUpVec).negate();
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPoleMinigunL
+    );
+  } else if (spec?.lStyle === 'vertgrip') {
+    _lTarget.addScaledVector(_wepLeftDir, 0.014);
+    _hxL.copy(_wepUpVec).negate();
+    _hyL.copy(_wepFwdDir);
+    _hzL.copy(_wepRightDir);
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPoleL
+    );
+  } else {
+    _lTarget.addScaledVector(_wepUpVec, -0.014).addScaledVector(_wepLeftDir, 0.004);
+    _hxL.copy(_wepFwdDir).negate();
+    _hyL.copy(_wepRightDir);
+    _hzL.copy(_wepUpVec);
+    solveTwoBoneArmIKFull(
+      fpArms, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1,
+      _lTarget, _hxL, _hyL, _hzL, _fpPoleL
+    );
+  }
+}
+
 export function buildFirstPersonRig(weaponId, skinId = 'sas_black') {
   const spec = WEAPON_DB[weaponId] || WEAPON_DB.ak47;
   const rig = new THREE.Group();
@@ -2718,24 +2880,18 @@ export function buildFirstPersonRig(weaponId, skinId = 'sas_black') {
   rig.add(wep);
 
   const isPistol = spec.slot === 2;
-  const handScale = isPistol ? 0.86 : 1.0;
 
-  // Mano derecha con inclinación ergonómica real de muñeca (+0.15 rad en X) para calzar con el ángulo del pistol-grip!
-  const rHand = buildRightGripHand(spec.gripHx || 0.016, skinId);
+  const rHand = new THREE.Group();
   rHand.position.set(spec.grip[0], spec.grip[1], spec.grip[2]);
   rHand.rotation.set(spec.id === 'minigun' ? 0.04 : (isPistol ? 0.18 : 0.12), 0, 0);
-  rHand.scale.setScalar(handScale);
 
-  const lHand = buildLeftSupportHand(spec.lStyle, spec.foreHx || 0.020, skinId);
+  const lHand = new THREE.Group();
   lHand.position.set(spec.fore[0], spec.fore[1], spec.fore[2]);
   if (isPistol) {
-    // En pistolas la mano izquierda se apoya firme sobre los nudillos derechos con ángulo paralelo
     lHand.position.set(spec.grip[0] - 0.004, spec.grip[1] - 0.004, spec.grip[2] - 0.006);
     lHand.rotation.set(0.16, 0.06, 0);
   }
-  lHand.scale.setScalar(handScale);
 
-  // Cartucho 12G visible en mano izquierda durante la recarga uno-a-uno de la SPAS-12
   let shellMesh = null;
   if (spec.reloadStyle === 'pump_shell') {
     shellMesh = new THREE.Group();
@@ -2766,7 +2922,6 @@ export function buildFirstPersonRig(weaponId, skinId = 'sas_black') {
   };
   return rig;
 }
-
 
 export function createPlayerNameplate(tag = 'AMIGO') {
   const cv = document.createElement('canvas');
