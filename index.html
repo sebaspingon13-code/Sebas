@@ -610,6 +610,33 @@
       box-shadow: 0 14px 36px rgba(0,0,0,0.75); backdrop-filter: blur(8px);
       font-family: 'Chakra Petch', sans-serif;
     }
+
+    .btn-badge {
+      position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px;
+      padding: 0 4px; border-radius: 99px; background: #ef4444; color: #fff;
+      font-family: 'Chakra Petch', sans-serif; font-size: 9.5px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 8px rgba(239,68,68,0.85); pointer-events: none;
+    }
+    .sq-status-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.40);
+      border-radius: 8px; padding: 7px 10px; font-family: 'Chakra Petch', sans-serif;
+    }
+    .sq-bots-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 8px; padding: 7px 10px; font-family: 'Chakra Petch', sans-serif;
+      font-size: 11px; color: #e2e8f0; cursor: pointer;
+    }
+    .social-card {
+      width: min(600px, 94vw); max-height: 86vh; overflow-y: auto;
+      background: rgba(11, 16, 24, 0.96); border: 1.5px solid rgba(16,185,129,0.55);
+      border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .social-tabs { display: flex; gap: 6px; }
+    .social-tabs .hbtn { flex: 1; padding: 7px 8px; font-size: 11px; text-align: center; }
+    .social-tabs .hbtn.on { background: rgba(16,185,129,0.28); border-color: #34d399; color: #ecfdf5; }
   </style>
 </head>
 <body>
@@ -645,6 +672,10 @@
 
     <div class="lb-top-right">
       <div class="naes-badge"><span class="naes-ico">N</span><b id="lobbyCoinVal">1,200</b><span style="font-size:10px;color:#fde68a;">Naes</span></div>
+      <button type="button" class="hbtn icon-only" id="lobbyFriendsBtn" title="Amigos y Buscar Jugadores" style="position:relative;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="btn-badge hidden" id="friendsReqBadge">0</span>
+      </button>
       <button type="button" class="hbtn icon-only" id="lobbySettingsBtn" title="Ajustes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
       </button>
@@ -730,36 +761,36 @@
     </div>
   </div>
 
-  <!-- 3) LOBBY DE EQUIPO (SOLO / BOTS / MULTIJUGADOR CON AMIGOS + INVITAR EN LA DERECHA) -->
+  <!-- 3) LOBBY DE EQUIPO IMPLÍCITO (SOLITARIO AUTOMÁTICO, BOTS EXTRA E INVITACIÓN DIRECTA A AMIGOS) -->
   <div id="squadLobbyScreen" class="screen-overlay hidden">
     <div class="sc-topbar">
       <button type="button" class="hbtn" id="sqBackToMapBtn">← CAMBIAR MAPA</button>
-      <div class="sc-title" id="sqMapBanner">ZONA PORTUARIA · NORMAL · 1ªP</div>
+      <div class="sc-title" id="sqMapBanner">ZONA PORTUARIA · NORMAL</div>
       <div style="width:90px;"></div>
     </div>
 
     <div class="sq-right-panel">
-      <div class="lbl" style="margin-top:0;">MODO DE EQUIPO</div>
-      <div class="grid3" id="sqModePick">
-        <button type="button" class="opt-btn" data-sqmode="solo">👤 SOLO</button>
-        <button type="button" class="opt-btn on" data-sqmode="bots">🤖 BOTS IA</button>
-        <button type="button" class="opt-btn" data-sqmode="mp">🌐 AMIGOS</button>
+      <div class="sq-status-pill">
+        <div>
+          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.08em;">ESTADO DEL EQUIPO</div>
+          <div style="font-size:13px;font-weight:700;color:#6ee7b7;" id="sqAutoModeLabel">SOLITARIO</div>
+        </div>
+        <button type="button" class="hbtn hidden" id="sqLeaveTeamBtn" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">SALIR EQUIPO</button>
       </div>
 
-      <div id="mpControlsBox" class="hidden" style="display:flex;flex-direction:column;gap:7px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.10);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <span class="lbl" style="margin:0;color:#34d399;">MIS AMIGOS AGREGADOS</span>
-          <button type="button" class="hbtn" id="toggleAddFriendBtn" style="padding:3px 8px;font-size:10px;border-color:#10b981;">＋ ID</button>
-        </div>
-        <div id="addFriendRow" class="hidden" style="display:flex;gap:5px;">
-          <input type="text" id="addFriendInput" class="name-input" style="flex:1;width:auto;" maxlength="36" placeholder="ID numérico o nombre..." />
-          <button type="button" class="hbtn" id="addFriendConfirmBtn" style="padding:4px 9px;border-color:#10b981;">AGREGAR</button>
-        </div>
-        <div id="friendsListBox" style="display:flex;flex-direction:column;gap:5px;max-height:175px;overflow-y:auto;"></div>
-      </div>
+      <label class="sq-bots-row">
+        <span>🤖 AGREGAR BOTS IA (OPCIONAL)</span>
+        <input type="checkbox" id="sqBotsToggle" />
+      </label>
 
-      <div class="lbl" style="margin-top:4px;">ESCUADRÓN (MÁX. 4)</div>
+      <div class="lbl" style="margin-top:2px;">ESCUADRÓN (MÁX. 4)</div>
       <div id="sqSlotsList" style="display:flex;flex-direction:column;gap:5px;"></div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.10);">
+        <span class="lbl" style="margin:0;color:#34d399;">INVITAR AMIGOS</span>
+        <button type="button" class="hbtn" id="sqOpenSearchBtn" style="padding:3px 8px;font-size:10px;border-color:#10b981;">🔍 BUSCAR ID</button>
+      </div>
+      <div id="friendsListBox" style="display:flex;flex-direction:column;gap:5px;max-height:185px;overflow-y:auto;"></div>
 
       <div style="margin-top:auto;padding-top:8px;">
         <button type="button" class="lb-enter-btn" id="deployMatchBtn" style="width:100%;">DESPLEGAR</button>
@@ -915,6 +946,97 @@
           <span style="font-family:'Chakra Petch';font-size:11px;color:#94a3b8;" id="profAchCount">0 / 12</span>
         </div>
         <div class="ach-grid" id="profAchGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8) MODAL SOCIAL: AMIGOS, BUSCAR POR ID Y SOLICITUDES DE AMISTAD -->
+  <div id="friendsModal" class="modal-bg hidden">
+    <div class="social-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="title" style="font-size:19px;color:#34d399;">👥 AMIGOS Y JUGADORES</div>
+          <span class="id-chip" id="socialMyIdChip" title="Toca para copiar tu ID">Tu ID: - 📋</span>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="hbtn" id="socialRefreshBtn" title="Actualizar lista">↻</button>
+          <button type="button" class="hbtn" id="closeFriendsModalBtn" style="border-color:#ef4444;">✕ CERRAR</button>
+        </div>
+      </div>
+
+      <div class="social-tabs" id="socialTabs">
+        <button type="button" class="hbtn on" data-stab="friends">MIS AMIGOS (<span id="stabFriendsCnt">0</span>)</button>
+        <button type="button" class="hbtn" data-stab="search">🔍 BUSCAR POR ID</button>
+        <button type="button" class="hbtn" data-stab="requests">SOLICITUDES (<span id="stabReqsCnt">0</span>)</button>
+      </div>
+
+      <!-- Tab 1: Mis Amigos -->
+      <div id="stabPanelFriends" style="display:flex;flex-direction:column;gap:6px;min-height:190px;max-height:54vh;overflow-y:auto;"></div>
+
+      <!-- Tab 2: Buscar por ID o nombre -->
+      <div id="stabPanelSearch" class="hidden" style="display:flex;flex-direction:column;gap:8px;min-height:190px;">
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="socialSearchInput" class="name-input" style="flex:1;width:auto;padding:8px 10px;font-size:12.5px;" maxlength="40" placeholder="Escribe el ID numérico (ej: 2) o nombre..." />
+          <button type="button" class="hbtn" id="socialSearchBtn" style="padding:8px 14px;border-color:#10b981;">BUSCAR</button>
+        </div>
+        <div id="socialSearchResults" style="display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;font-size:11px;color:#94a3b8;">
+          Ingresa un ID numérico o apodo para ver su perfil o enviarle solicitud de amistad.
+        </div>
+      </div>
+
+      <!-- Tab 3: Solicitudes de amistad -->
+      <div id="stabPanelRequests" class="hidden" style="display:flex;flex-direction:column;gap:8px;min-height:190px;max-height:54vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- 9) MODAL DE PERFIL DE OTRO JUGADOR / AMIGO -->
+  <div id="viewPlayerModal" class="modal-bg hidden" style="z-index:72;">
+    <div class="prof-card" style="width:min(680px,94vw);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="title" style="font-size:19px;color:#34d399;">👁️ PERFIL DE JUGADOR</div>
+        <button type="button" class="hbtn" id="closeViewPlayerBtn" style="border-color:#ef4444;">✕ CERRAR</button>
+      </div>
+
+      <div class="prof-top-grid">
+        <div class="prof-box">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <div class="prof-avatar" id="vpAvatarBox"></div>
+            <div>
+              <div style="font-family:'Chakra Petch';font-size:17px;font-weight:700;color:#fff;" id="vpTagTitle">OPERADOR</div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+                <span class="id-chip" id="vpIdChip">ID: -</span>
+                <span style="font-size:10.5px;color:#94a3b8;" id="vpOnlineTxt">Desconectado</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
+            <div style="background:rgba(0,0,0,0.3);border-radius:7px;padding:6px 4px;"><div style="font-size:9px;color:#94a3b8;">BAJAS</div><b style="font-family:'Chakra Petch';font-size:15px;color:#f8fafc;" id="vpKills">0</b></div>
+            <div style="background:rgba(0,0,0,0.3);border-radius:7px;padding:6px 4px;"><div style="font-size:9px;color:#94a3b8;">BRUTOS</div><b style="font-family:'Chakra Petch';font-size:15px;color:#f87171;" id="vpBosses">0</b></div>
+            <div style="background:rgba(0,0,0,0.3);border-radius:7px;padding:6px 4px;"><div style="font-size:9px;color:#94a3b8;">RONDA MÁX</div><b style="font-family:'Chakra Petch';font-size:15px;color:#fbbf24;" id="vpMaxWave">0</b></div>
+            <div style="background:rgba(0,0,0,0.3);border-radius:7px;padding:6px 4px;"><div style="font-size:9px;color:#94a3b8;">PARTIDAS</div><b style="font-family:'Chakra Petch';font-size:15px;color:#34d399;" id="vpMatches">0</b></div>
+          </div>
+        </div>
+
+        <div class="prof-box" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="font-family:'Chakra Petch';font-size:11px;color:#34d399;letter-spacing:0.08em;margin-bottom:6px;">ATUENDO Y EQUIPO</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:'Chakra Petch';font-size:11px;">
+              <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">UNIFORME</span><b id="vpSkin">-</b></div>
+              <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">CASCO / NVG</span><b id="vpHg">-</b></div>
+              <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">PRINCIPAL</span><b id="vpPrim">-</b></div>
+              <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">SECUNDARIA</span><b id="vpSec">-</b></div>
+            </div>
+          </div>
+          <div id="vpActionsRow" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-family:'Chakra Petch';font-size:12px;color:#fbbf24;letter-spacing:0.08em;">🏆 LOGROS DEL JUGADOR</span>
+          <span style="font-family:'Chakra Petch';font-size:11px;color:#94a3b8;" id="vpAchCount">0</span>
+        </div>
+        <div class="ach-grid" id="vpAchGrid"></div>
       </div>
     </div>
   </div>
