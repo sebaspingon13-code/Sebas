@@ -512,6 +512,14 @@
     .st-card.owned { border-bottom: 3px solid #10b981; }
     .st-card .sc-n { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
     .st-card .sc-p { font-size: 10px; color: #fbbf24; margin-top: 3px; }
+    .vest-camo-picker { display:flex; gap:6px; align-items:stretch; }
+    .vest-camo-title { color:#cbd5e1; font:700 10px 'Chakra Petch',sans-serif; align-self:center; white-space:nowrap; padding:0 4px; }
+    .vest-camo-option { display:flex; align-items:center; gap:7px; min-width:150px; padding:7px 9px; color:#f8fafc; text-align:left; border:1px solid rgba(255,255,255,.18); border-radius:8px; background:rgba(255,255,255,.055); cursor:pointer; }
+    .vest-camo-option.selected { border-color:#34d399; background:rgba(16,185,129,.17); }
+    .vest-camo-swatch { width:24px; height:24px; flex:0 0 24px; border:1px solid rgba(255,255,255,.45); border-radius:6px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
+    .vest-camo-option b { display:block; font:700 11px 'Chakra Petch',sans-serif; }
+    .vest-camo-option small { display:block; margin-top:2px; color:#94a3b8; font-size:9px; white-space:nowrap; }
+    .vest-camo-check { margin-left:auto; color:#6ee7b7; font-weight:900; }
 
     .inv-left {
       position: fixed; left: 14px; top: 58px; bottom: 14px; width: min(240px, 34vw);
@@ -695,24 +703,6 @@
     body.spectating .hint {
       display: none !important;
     }
-
-    /* ===== V41: ICONOS REALES DE ARMAS + LAYOUT MÓVIL DEL LOBBY DE EQUIPO + CHALECOS ===== */
-    .wep-ico img { height: 24px; max-width: 78px; width: auto; object-fit: contain; display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85)); }
-    .wep-ic-card { height: 32px; max-width: 108px; width: auto; object-fit: contain; display: block; margin: 0 auto 4px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.7)); }
-    .wep-ic-slot { height: 26px; max-width: 96px; width: auto; object-fit: contain; display: block; margin-top: 4px; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.7)); }
-    #friendsListBox { flex: 1 1 auto; min-height: 90px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-    @media (max-height: 540px), (max-width: 760px) {
-      .sq-right-panel {
-        top: 48px; bottom: 8px; right: 8px; width: min(290px, 50vw);
-        padding: 8px 9px; gap: 6px;
-      }
-      .sq-status-pill { padding: 5px 8px; }
-      .sq-bots-row { padding: 5px 8px; font-size: 10.5px; }
-      .sq-right-panel .lb-enter-btn { height: 40px; font-size: 15px; }
-      .inv-left { width: min(210px, 38vw); top: 48px; bottom: 8px; left: 8px; padding: 7px; gap: 5px; }
-      .inv-right { width: min(300px, 52vw); top: 48px; bottom: 8px; right: 8px; padding: 7px; gap: 6px; }
-      .eq-slot { padding: 5px 7px; }
-    }
   </style>
 </head>
 <body>
@@ -778,12 +768,12 @@
       </button>
     </div>
 
-    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v41</div>
+    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v40</div>
     <div class="lb-bot-right">
       <div class="lb-deploy-meta" id="lobbyPoseToggle" title="Alternar pose reposo / apuntado">
         <span id="metaWepName">AK-47</span> · <b id="metaHeadName">Sin Casco</b>
       </div>
-      <button type="button" class="lb-enter-btn hidden" id="lobbyReturnTeamBtn" style="border-color:#34d399;background:linear-gradient(135deg,#059669,#047857);box-shadow:0 10px 26px rgba(16,185,129,0.45);font-size:clamp(14px,2.1vw,18px);letter-spacing:0.08em;">VOLVER AL EQUIPO</button>
+      <button type="button" class="hbtn hidden" id="lobbyReturnTeamBtn" style="width:100%;padding:8px 12px;border-color:#10b981;background:rgba(16,185,129,0.22);color:#ecfdf5;font-size:12px;">👥 VOLVER AL EQUIPO</button>
       <button type="button" class="lb-enter-btn" id="playBtn" disabled>INICIAR</button>
     </div>
   </div>
@@ -849,24 +839,27 @@
     <div class="sq-right-panel">
       <div class="sq-status-pill">
         <div>
-          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.08em;">MODO ACTUAL</div>
-          <div style="font-size:12.5px;font-weight:700;color:#6ee7b7;" id="sqAutoModeLabel">SOLITARIO</div>
+          <div style="font-size:9px;color:#94a3b8;letter-spacing:0.08em;">ESTADO DEL EQUIPO</div>
+          <div style="font-size:13px;font-weight:700;color:#6ee7b7;" id="sqAutoModeLabel">SOLITARIO</div>
         </div>
-        <button type="button" class="hbtn hidden" id="sqLeaveTeamBtn" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">SALIR</button>
+        <button type="button" class="hbtn hidden" id="sqLeaveTeamBtn" style="padding:4px 8px;font-size:10px;border-color:#ef4444;color:#fecaca;">SALIR EQUIPO</button>
       </div>
 
       <label class="sq-bots-row" id="sqBotsRow">
-        <span>Bots</span>
+        <span>🤖 AGREGAR BOTS IA (OPCIONAL)</span>
         <input type="checkbox" id="sqBotsToggle" />
       </label>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.10);">
-        <span class="lbl" style="margin:0;color:#34d399;">INVITAR AMIGOS</span>
-        <button type="button" class="hbtn" id="sqOpenSearchBtn" style="padding:3px 8px;font-size:10px;border-color:#10b981;">🔍 ID</button>
-      </div>
-      <div id="friendsListBox" style="display:flex;flex-direction:column;gap:5px;"></div>
+      <div class="lbl" style="margin-top:2px;">ESCUADRÓN (MÁX. 4)</div>
+      <div id="sqSlotsList" style="display:flex;flex-direction:column;gap:5px;"></div>
 
-      <div style="padding-top:4px;flex-shrink:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.10);">
+        <span class="lbl" style="margin:0;color:#34d399;">INVITAR AMIGOS</span>
+        <button type="button" class="hbtn" id="sqOpenSearchBtn" style="padding:3px 8px;font-size:10px;border-color:#10b981;">🔍 BUSCAR ID</button>
+      </div>
+      <div id="friendsListBox" style="display:flex;flex-direction:column;gap:5px;max-height:185px;overflow-y:auto;"></div>
+
+      <div style="margin-top:auto;padding-top:8px;">
         <button type="button" class="lb-enter-btn" id="deployMatchBtn" style="width:100%;">DESPLEGAR</button>
       </div>
     </div>
@@ -900,11 +893,11 @@
   <div id="lobbyShopOverlay" class="screen-overlay hidden">
     <div class="sc-topbar">
       <button type="button" class="hbtn" id="lshopBackBtn">← VOLVER</button>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;" id="lshopTabPick">
+      <div style="display:flex;gap:5px;" id="lshopTabPick">
         <button type="button" class="hbtn" data-lstab="weapons" style="border-color:#f59e0b;">🔫 ARMAS</button>
         <button type="button" class="hbtn" data-lstab="headgear">🪖 CASCOS / NVG</button>
-        <button type="button" class="hbtn" data-lstab="vests">🦺 CHALECOS</button>
-        <button type="button" class="hbtn" data-lstab="skins">🎖️ ROPA</button>
+        <button type="button" class="hbtn" data-lstab="vest">🛡️ CHALECO</button>
+        <button type="button" class="hbtn" data-lstab="skins">🎖️ UNIFORMES</button>
       </div>
       <div class="naes-badge"><span class="naes-ico">N</span><b id="lshopNaesVal">1,200</b><span style="font-size:10px;color:#fde68a;">Naes</span></div>
     </div>
@@ -938,23 +931,17 @@
         <div class="eq-slot-type">🪖 CASCO / CABEZA</div>
         <div class="eq-slot-val" id="eqHeadgearName">Sin Casco</div>
       </div>
-      <div class="eq-slot" data-drop-slot="vest" id="dropSlotVest">
-        <div class="eq-slot-type">🦺 CHALECO ANTIBALAS</div>
-        <div class="eq-slot-val" id="eqVestName">Sin Chaleco</div>
-      </div>
       <div class="eq-slot" data-drop-slot="skin" id="dropSlotSkin">
-        <div class="eq-slot-type">🎖️ ROPA / UNIFORME</div>
+        <div class="eq-slot-type">🎖️ UNIFORME</div>
         <div class="eq-slot-val" id="eqSkinName">S.A.S. Negro</div>
       </div>
       <div class="eq-slot" data-drop-slot="primary" id="dropSlotPrimary">
         <div class="eq-slot-type">🔫 ARMA PRINCIPAL</div>
         <div class="eq-slot-val" id="eqPrimaryName">AK-47</div>
-        <div id="eqPrimaryIcon"></div>
       </div>
       <div class="eq-slot" data-drop-slot="secondary" id="dropSlotSecondary">
         <div class="eq-slot-type">🔫 ARMA SECUNDARIA</div>
         <div class="eq-slot-val" id="eqSecondaryName">Glock 17</div>
-        <div id="eqSecondaryIcon"></div>
       </div>
       <button type="button" class="hbtn" id="invGoShopBtn" style="margin-top:auto;width:100%;padding:8px;border-color:#f59e0b;color:#fde68a;">🛒 IR A TIENDA</button>
     </div>
@@ -966,7 +953,6 @@
           <button type="button" class="hbtn" data-iflt="all" style="padding:3px 7px;font-size:9.5px;border-color:#10b981;">TODO</button>
           <button type="button" class="hbtn" data-iflt="weapon" style="padding:3px 7px;font-size:9.5px;">ARMAS</button>
           <button type="button" class="hbtn" data-iflt="headgear" style="padding:3px 7px;font-size:9.5px;">CASCOS</button>
-          <button type="button" class="hbtn" data-iflt="vest" style="padding:3px 7px;font-size:9.5px;">CHALECOS</button>
           <button type="button" class="hbtn" data-iflt="skin" style="padding:3px 7px;font-size:9.5px;">ROPAS</button>
         </div>
       </div>
@@ -1016,7 +1002,6 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:'Chakra Petch';font-size:11px;">
             <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">UNIFORME</span><b id="profSavedSkin">S.A.S. Negro</b></div>
             <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">CASCO / NVG</span><b id="profSavedHg">Sin Casco</b></div>
-            <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;grid-column:1/-1;"><span style="color:#94a3b8;font-size:9px;display:block;">CHALECO ANTIBALAS</span><b id="profSavedVest">Sin Chaleco</b></div>
             <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">PRINCIPAL</span><b id="profSavedPrim">AK-47</b></div>
             <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">SECUNDARIA</span><b id="profSavedSec">Glock 17</b></div>
           </div>
@@ -1106,7 +1091,6 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:'Chakra Petch';font-size:11px;">
               <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">UNIFORME</span><b id="vpSkin">-</b></div>
               <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">CASCO / NVG</span><b id="vpHg">-</b></div>
-              <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;grid-column:1/-1;"><span style="color:#94a3b8;font-size:9px;display:block;">CHALECO ANTIBALAS</span><b id="vpVest">-</b></div>
               <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">PRINCIPAL</span><b id="vpPrim">-</b></div>
               <div style="background:rgba(0,0,0,0.28);padding:6px 8px;border-radius:6px;"><span style="color:#94a3b8;font-size:9px;display:block;">SECUNDARIA</span><b id="vpSec">-</b></div>
             </div>
@@ -1377,6 +1361,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./js/main.js?v=41"></script>
+  <script type="module" src="./js/main.js?v=42"></script>
 </body>
 </html>
