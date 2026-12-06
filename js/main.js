@@ -5489,8 +5489,20 @@ function loop(now) {
           z.z += z.vz * dt;
           z.vx *= Math.exp(-1.5 * dt); z.vz *= Math.exp(-1.5 * dt);
         } else if (dist > minPlayerDist && z.strikeT <= 0 && !holdForSpit) {
-          z.x += ((dx / dist) * z.spd + z.vx) * dt;
-          z.z += ((dz / dist) * z.spd + z.vz) * dt;
+          let steerX = dx / dist, steerZ = dz / dist;
+          if (physics.isPointBlocked(z.x + steerX * 1.05, z.z + steerZ * 1.05, minPlayerDist * 0.58)) {
+            const base = Math.atan2(steerX, steerZ);
+            const options = [0.72, -0.72, 1.34, -1.34, 2.05, -2.05];
+            for (const delta of options) {
+              const tx = Math.sin(base + delta), tz = Math.cos(base + delta);
+              if (!physics.isPointBlocked(z.x + tx * 1.05, z.z + tz * 1.05, minPlayerDist * 0.58)) {
+                steerX = tx; steerZ = tz;
+                break;
+              }
+            }
+          }
+          z.x += (steerX * z.spd + z.vx) * dt;
+          z.z += (steerZ * z.spd + z.vz) * dt;
           stepSpeed = z.spd;
           z.vx *= Math.exp(-8 * dt); z.vz *= Math.exp(-8 * dt);
         } else {

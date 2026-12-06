@@ -186,23 +186,35 @@ export class PhysicsWorld {
   }
 
   resolveCircleStatic(ent, radius = 0.44) {
-    for (let i = 0; i < this.staticBoxes.length; i++) {
-      const b = this.staticBoxes[i];
-      const cx = Math.max(b.minX, Math.min(ent.x, b.maxX));
-      const cz = Math.max(b.minZ, Math.min(ent.z, b.maxZ));
-      const dx = ent.x - cx;
-      const dz = ent.z - cz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < radius * radius) {
-        if (d2 > 1e-6) {
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (let i = 0; i < this.staticBoxes.length; i++) {
+        const b = this.staticBoxes[i];
+        const cx = Math.max(b.minX, Math.min(ent.x, b.maxX));
+        const cz = Math.max(b.minZ, Math.min(ent.z, b.maxZ));
+        const dx = ent.x - cx;
+        const dz = ent.z - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= radius * radius) continue;
+        if (d2 > 1e-8) {
           const d = Math.sqrt(d2);
-          const push = radius - d;
+          const push = radius - d + 0.002;
           ent.x += (dx / d) * push;
           ent.z += (dz / d) * push;
         } else {
-          ent.x += radius;
+          const left = Math.abs(ent.x - b.minX);
+          const right = Math.abs(b.maxX - ent.x);
+          const front = Math.abs(ent.z - b.minZ);
+          const back = Math.abs(b.maxZ - ent.z);
+          const minEdge = Math.min(left, right, front, back);
+          if (minEdge === left) ent.x = b.minX - radius - 0.002;
+          else if (minEdge === right) ent.x = b.maxX + radius + 0.002;
+          else if (minEdge === front) ent.z = b.minZ - radius - 0.002;
+          else ent.z = b.maxZ + radius + 0.002;
         }
+        changed = true;
       }
+      if (!changed) break;
     }
   }
 

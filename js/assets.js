@@ -29,6 +29,7 @@ function createContactShadow(radius = 0.56) {
 
 const loader = new FBXLoader();
 const weaponProtos = new Map();
+const processedWeaponGeos = new WeakMap();
 let swatProto = null;
 
 const _qTmp = new THREE.Quaternion();
@@ -56,7 +57,10 @@ function subdivideWeaponGeometry(srcGeo, creaseDeg = 42) {
   const uv = geo.attributes.uv;
   const vCount = pos.count;
   const triCount = Math.floor(vCount / 3);
-  if (triCount <= 0 || triCount > 3500) {
+  // Las armas grandes ya traen suficiente densidad; subdividirlas durante el
+  // boot dispara el coste de CPU y deja al jugador atrapado en el loader.
+  // Las piezas pequeñas sí reciben el pase high-poly completo.
+  if (triCount <= 0 || triCount > 900) {
     return autoSmoothNormals(geo, creaseDeg);
   }
 
@@ -562,7 +566,19 @@ export async function loadAllAssets(onProgress) {
     let mainBodyObj = null;
     clone.traverse((ch) => {
       if (!ch.isMesh) return;
-      if (ch.geometry) ch.geometry = subdivideWeaponGeometry(ch.geometry, 42);
+      if (ch.geometry) {
+        // El FBX reutiliza mallas entre variantes. Durante el boot usamos la
+        // geometría original (ya suficientemente densa) y solo calculamos
+        // normales si faltan; evita congelar el loader con subdivisiones.
+        const sourceGeo = ch.geometry;
+        let processedGeo = processedWeaponGeos.get(sourceGeo);
+        if (!processedGeo) {
+          processedGeo = sourceGeo;
+          if (!processedGeo.attributes?.normal) processedGeo.computeVertexNormals();
+          processedWeaponGeos.set(sourceGeo, processedGeo);
+        }
+        ch.geometry = processedGeo;
+      }
       if (spec.magFbx && ch.name === spec.magFbx) {
         applyWeaponPbr(ch, [spec.magMat || ['#2d3138', 'gunmetal_dark']]);
       } else if (spec.barrelFbx && ch.name === spec.barrelFbx && spec.barrelMat) {
@@ -2696,6 +2712,8 @@ export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 
   const cL = Math.cos(walkT);
   const cR = Math.cos(walkT + Math.PI);
   const moving = Math.min(1, speedNorm);
+  ud.breathT = (ud.breathT || 0) + dt * (1.55 + moving * 0.8);
+  const breath = Math.sin(ud.breathT) * 0.012 * (1 - moving * 0.55);
 
   if (crawling) {
     ud.hips.position.y = 0.21 * ud.scale;
@@ -2780,7 +2798,9 @@ export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 
   ud.torsoPivot.rotation.y = twistY;
   ud.torsoPivot.rotation.z = -sL * 0.06 * moving + (fl.armL - fl.armR) * 0.26;
   ud.headPivot.rotation.x  = -0.10 - (ud.isLeaper ? 0.18 : 0) + (ud.isToxic && strikeProg > 0 ? lungeX * 0.9 : 0) + Math.sin(walkT * 2) * 0.04 * moving - fl.head * 0.72;
+  ud.headPivot.rotation.y  = Math.sin(ud.breathT * 0.63 + zMesh.id) * 0.025 * (1 - moving * 0.35);
   ud.headPivot.rotation.z  = Math.sin(walkT * 0.5) * 0.10 + (fl.head * 0.25);
+  ud.torsoPart.scale.set(1 + breath * 0.55, 1 + breath, 1 + breath * 0.75);
 
   ud.armL.sh.rotation.x = lArmX + fl.armL * 0.95;
   ud.armR.sh.rotation.x = rArmX + fl.armR * 0.95;
