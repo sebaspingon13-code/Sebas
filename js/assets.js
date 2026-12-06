@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=39';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=39';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=40';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=40';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -429,9 +429,9 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
     const ck = triOrigMat[t] * 1000000 + find(vIds[t * 3]);
     let cId = compCat.get(ck) ?? 0;
     if (cId === 0) {
-      const i0 = vIds[t * 3], i1 = vIds[t * 3 + 1], i2 = vIds[t * 3 + 2];
-      const avgAx = (Math.abs(posAttr.getX(i0)) + Math.abs(posAttr.getX(i1)) + Math.abs(posAttr.getX(i2))) / 3;
-      const avgZ  = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+      const i0 = t * 3;
+      const avgAx = (Math.abs(pos.getX(i0)) + Math.abs(pos.getX(i0 + 1)) + Math.abs(pos.getX(i0 + 2))) / 3;
+      const avgZ  = (pos.getZ(i0) + pos.getZ(i0 + 1) + pos.getZ(i0 + 2)) / 3;
       if (avgAx > 0.25 && avgZ > 1.35) cId = 13;
     }
     if (cId >= 0) buckets[cId].push(t);
