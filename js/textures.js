@@ -799,82 +799,105 @@ export function makeZombieFaceMaterial(variant = 'walker') {
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
   const c = cv.getContext('2d');
-  const rnd = seededRand(variant === 'brute' ? 401 : (variant === 'runner' ? 207 : 113));
+  const seedMap = { walker: 113, runner: 207, brute: 401, toxic: 523, leaper: 641, exploder: 773 };
+  const rnd = seededRand(seedMap[variant] || 113);
 
-  // Tono real cadavérico (gris ceniza/pálido terroso, NADA de verde caricaturesco!)
-  const baseSkin = variant === 'brute' ? '#7b746a' : (variant === 'runner' ? '#9c9286' : '#8a857b');
-  c.fillStyle = baseSkin;
+  const skinMap = {
+    walker:   '#8a857b',
+    runner:   '#9c9286',
+    brute:    '#7b746a',
+    toxic:    '#6c7e62',
+    leaper:   '#5d565b',
+    exploder: '#8f6f66'
+  };
+  c.fillStyle = skinMap[variant] || '#8a857b';
   c.fillRect(0, 0, 512, 256);
 
-  // Sombras anatómicas, manchas livor mortis violáceas y suciedad
-  for (let i = 0; i < 280; i++) {
-    const x = rnd() * 512, y = rnd() * 256, r = 4 + rnd() * 20;
+  // Sombras anatómicas, manchas livor mortis, venas bio-tóxicas o inflamación según infectado
+  for (let i = 0; i < 300; i++) {
+    const x = rnd() * 512, y = rnd() * 256, r = 4 + rnd() * 22;
     const p = rnd();
-    c.fillStyle = p < 0.30 ? 'rgba(65,45,62,0.18)'
-                : p < 0.58 ? 'rgba(95,18,18,0.16)'
-                : p < 0.82 ? 'rgba(38,36,30,0.16)'
-                : 'rgba(185,178,165,0.12)';
+    if (variant === 'toxic' && p < 0.34) c.fillStyle = 'rgba(132, 204, 22, 0.24)';
+    else if (variant === 'exploder' && p < 0.36) c.fillStyle = 'rgba(234, 88, 12, 0.24)';
+    else if (p < 0.30) c.fillStyle = 'rgba(65,45,62,0.20)';
+    else if (p < 0.58) c.fillStyle = 'rgba(95,18,18,0.18)';
+    else if (p < 0.82) c.fillStyle = 'rgba(34,32,28,0.18)';
+    else c.fillStyle = 'rgba(185,178,165,0.12)';
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   }
 
-  // Cabello sucio y raído arriba y en la nuca
-  const hairG = c.createLinearGradient(0, 0, 0, 86);
-  hairG.addColorStop(0, '#14110f'); hairG.addColorStop(0.62, '#211c18'); hairG.addColorStop(1, 'rgba(30,25,20,0)');
-  c.fillStyle = hairG; c.fillRect(0, 0, 512, 86);
-  c.fillStyle = 'rgba(22,18,15,0.82)';
-  c.fillRect(0, 42, 108, 125); c.fillRect(404, 42, 108, 125);
-  // Mechones de cabello irregular sobre la frente
-  c.strokeStyle = '#181410'; c.lineWidth = 4;
-  for (let hx = 140; hx <= 372; hx += 12) {
-    c.beginPath(); c.moveTo(hx, 64); c.lineTo(hx + (rnd() - 0.5) * 14, 86 + rnd() * 14); c.stroke();
+  // Cabello sucio y raído (en toxic/exploder es más calvo con venas marcadas)
+  if (variant !== 'toxic' && variant !== 'exploder') {
+    const hairG = c.createLinearGradient(0, 0, 0, 86);
+    hairG.addColorStop(0, '#14110f'); hairG.addColorStop(0.62, '#211c18'); hairG.addColorStop(1, 'rgba(30,25,20,0)');
+    c.fillStyle = hairG; c.fillRect(0, 0, 512, 86);
+    c.fillStyle = 'rgba(22,18,15,0.82)';
+    c.fillRect(0, 42, 108, 125); c.fillRect(404, 42, 108, 125);
+    c.strokeStyle = '#181410'; c.lineWidth = 4;
+    for (let hx = 140; hx <= 372; hx += 12) {
+      c.beginPath(); c.moveTo(hx, 64); c.lineTo(hx + (rnd() - 0.5) * 14, 86 + rnd() * 14); c.stroke();
+    }
+  } else {
+    // Venas bio-luminosas en el cráneo para toxic y exploder
+    c.strokeStyle = variant === 'toxic' ? 'rgba(163,230,53,0.58)' : 'rgba(251,146,60,0.62)';
+    c.lineWidth = 2.6;
+    for (let v = 0; v < 16; v++) {
+      let vx = 130 + rnd() * 252, vy = 25 + rnd() * 165;
+      c.beginPath(); c.moveTo(vx, vy);
+      for (let s = 0; s < 5; s++) { vx += (rnd() - 0.5) * 28; vy += (rnd() - 0.5) * 24; c.lineTo(vx, vy); }
+      c.stroke();
+    }
   }
 
-  // Cuencas oculares profundamente hundidas + ojos turbios inyectados en sangre (realistas!)
+  // Cuencas oculares profundas + iris distintivo por especie
+  const irisMap = {
+    walker:   '#b8c4b4',
+    runner:   '#c9a66b',
+    brute:    '#8f1d1d',
+    toxic:    '#a3e635',
+    leaper:   '#ef4444',
+    exploder: '#fb923c'
+  };
   const drawSocket = (ex, ey) => {
-    const sg = c.createRadialGradient(ex, ey, 4, ex, ey, 26);
+    const sg = c.createRadialGradient(ex, ey, 4, ex, ey, 27);
     sg.addColorStop(0.0, '#070506');
     sg.addColorStop(0.50, 'rgba(34,18,22,0.92)');
     sg.addColorStop(0.80, 'rgba(58,38,44,0.48)');
     sg.addColorStop(1.0, 'rgba(40,25,30,0)');
-    c.fillStyle = sg; c.beginPath(); c.arc(ex, ey, 26, 0, Math.PI * 2); c.fill();
-    // Esclerótica amarillenta-ensangrentada
-    c.fillStyle = '#b89488'; c.beginPath(); c.ellipse(ex, ey, 9.5, 5.2, 0, 0, Math.PI * 2); c.fill();
-    // Iris turbio / catarata necrótica (rojo oscuro en bruto, pálido lechoso en caminante/corredor!)
-    c.fillStyle = variant === 'brute' ? '#8f1d1d' : (variant === 'runner' ? '#c9a66b' : '#b8c4b4');
-    c.beginPath(); c.arc(ex, ey, 4.0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#0c0a0a'; c.beginPath(); c.arc(ex, ey, 1.8, 0, Math.PI * 2); c.fill();
+    c.fillStyle = sg; c.beginPath(); c.arc(ex, ey, 27, 0, Math.PI * 2); c.fill();
+    c.fillStyle = variant === 'leaper' ? '#3a0c0c' : '#b89488';
+    c.beginPath(); c.ellipse(ex, ey, 10.0, 5.6, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = irisMap[variant] || '#b8c4b4';
+    c.beginPath(); c.arc(ex, ey, 4.4, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#0c0a0a'; c.beginPath(); c.arc(ex, ey, 1.9, 0, Math.PI * 2); c.fill();
   };
   drawSocket(224, 122);
   drawSocket(288, 122);
 
-  // Arrugas en el entrecejo, venas en sienes y cicatriz sangrante en la mejilla
   c.strokeStyle = 'rgba(28,22,20,0.72)'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(248, 102); c.lineTo(248, 120); c.moveTo(264, 102); c.lineTo(264, 120); c.stroke();
-  c.strokeStyle = 'rgba(85,10,10,0.82)'; c.lineWidth = 3.5;
+  c.strokeStyle = variant === 'toxic' ? 'rgba(132,204,22,0.78)' : 'rgba(85,10,10,0.82)'; c.lineWidth = 3.5;
   c.beginPath(); c.moveTo(286, 138); c.lineTo(318, 174); c.stroke();
 
-  // Nariz necrótica con fosas nasales oscuras
   c.fillStyle = 'rgba(18,12,12,0.85)';
   c.beginPath(); c.ellipse(250, 148, 5, 3.5, -0.35, 0, Math.PI * 2); c.fill();
   c.beginPath(); c.ellipse(262, 148, 5, 3.5,  0.35, 0, Math.PI * 2); c.fill();
 
-  // Sombras profundas bajo pómulos demacrados
-  c.fillStyle = 'rgba(26,22,22,0.52)';
-  c.beginPath(); c.ellipse(198, 164, 15, 26,  0.28, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.ellipse(314, 164, 15, 26, -0.28, 0, Math.PI * 2); c.fill();
+  c.fillStyle = 'rgba(26,22,22,0.56)';
+  c.beginPath(); c.ellipse(198, 164, 16, 28,  0.28, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(314, 164, 16, 28, -0.28, 0, Math.PI * 2); c.fill();
 
-  // Boca desgarrada ensangrentada con encías oscuras y dientes irregulares amarillentos
-  c.fillStyle = '#3b0606';
-  c.beginPath(); c.ellipse(256, 183, 29, 15, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#140202';
-  c.beginPath(); c.ellipse(256, 184, 23, 10, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#c8be9c';
-  for (let tx = 236; tx <= 274; tx += 5.5) {
-    c.fillRect(tx, 174, 4.0, 5.5 + (tx % 3));
-    c.fillRect(tx + 0.8, 186, 3.6, 5.0);
+  // Boca desgarrada con dientes irregulares + bilis ácida en toxic
+  c.fillStyle = variant === 'toxic' ? '#2c4a08' : '#3b0606';
+  c.beginPath(); c.ellipse(256, 183, 31, 16, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#120202';
+  c.beginPath(); c.ellipse(256, 184, 24, 11, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = variant === 'leaper' ? '#e5dec4' : '#c8be9c';
+  for (let tx = 234; tx <= 276; tx += 5.2) {
+    c.fillRect(tx, 173, 4.0, (variant === 'leaper' ? 7.5 : 5.5) + (tx % 3));
+    c.fillRect(tx + 0.8, 186, 3.6, 5.2);
   }
-  // Sangre seca chorreando por barbilla y cuello
-  c.fillStyle = 'rgba(78,8,8,0.68)';
+  c.fillStyle = variant === 'toxic' ? 'rgba(132,204,22,0.72)' : 'rgba(78,8,8,0.68)';
   for (let k = 0; k < 9; k++) {
     const bx = 230 + k * 6.5;
     c.fillRect(bx, 192, 4.5, 16 + ((k * 7) % 5) * 10);
@@ -882,14 +905,17 @@ export function makeZombieFaceMaterial(variant = 'walker') {
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const nMap = currentGfxQuality === 'basic' ? null : buildNormalMapFromCanvas(cv, 'zface_' + variant, 4.0);
+  const nMap = currentGfxQuality === 'basic' ? null : buildNormalMapFromCanvas(cv, 'zface_' + variant, 4.2);
   const mat = new THREE.MeshStandardMaterial({
-    map: tex, normalMap: nMap, normalScale: new THREE.Vector2(0.95, 0.95), roughness: 0.66, metalness: 0.04
+    map: tex,
+    normalMap: nMap,
+    normalScale: new THREE.Vector2(1.0, 1.0),
+    roughness: variant === 'toxic' ? 0.42 : 0.64,
+    metalness: 0.04
   });
   zombieFaceCache.set(variant, mat);
   return mat;
 }
-
 
 let _bloodDecalBank = null;
 
@@ -1005,4 +1031,44 @@ export function getBloodDecalBank() {
     ]
   };
   return _bloodDecalBank;
+}
+
+
+let _acidPuddleMat = null;
+export function getAcidPuddleMaterial() {
+  if (_acidPuddleMat) return _acidPuddleMat;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const c = cv.getContext('2d');
+  const rnd = seededRand(8821);
+  const cx = 128, cy = 128;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
+    const d = 14 + rnd() * 44;
+    const rx = 28 + rnd() * 34, ry = 22 + rnd() * 30;
+    const bx = cx + Math.cos(a) * d, by = cy + Math.sin(a) * d;
+    const g = c.createRadialGradient(bx, by, 4, bx, by, Math.max(rx, ry));
+    g.addColorStop(0.0, 'rgba(163, 230, 53, 0.92)');
+    g.addColorStop(0.62, 'rgba(77, 124, 15, 0.84)');
+    g.addColorStop(1.0, 'rgba(54, 83, 20, 0)');
+    c.save(); c.translate(bx, by); c.rotate(a);
+    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+  const cg = c.createRadialGradient(cx, cy, 8, cx, cy, 70);
+  cg.addColorStop(0.0, 'rgba(217, 249, 157, 0.95)');
+  cg.addColorStop(0.50, 'rgba(132, 204, 22, 0.85)');
+  cg.addColorStop(1.0, 'rgba(77, 124, 15, 0)');
+  c.fillStyle = cg; c.beginPath(); c.arc(cx, cy, 70, 0, Math.PI * 2); c.fill();
+  for (let b = 0; b < 22; b++) {
+    const a = rnd() * Math.PI * 2, d = rnd() * 76, r = 3 + rnd() * 7;
+    c.strokeStyle = 'rgba(236, 252, 203, 0.72)'; c.lineWidth = 1.6;
+    c.beginPath(); c.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r, 0, Math.PI * 2); c.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _acidPuddleMat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3
+  });
+  return _acidPuddleMat;
 }

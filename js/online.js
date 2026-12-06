@@ -661,6 +661,10 @@ export const mp = {
   onPeerState: null,
   onPeerShot: null,
   onPeerZombieHit: null,
+  onZombieSync: null,
+  onZombieSever: null,
+  onZombieKill: null,
+  onZombieFx: null,
   onPeerLeft: null,
   onFriendOnlineChanged: null,
   onIncomingInvite: null
@@ -778,6 +782,10 @@ async function subscribeRoomChannel(code) {
   ch.on('broadcast', { event: 'pstate' }, ({ payload }) => { mp.onPeerState?.(payload); });
   ch.on('broadcast', { event: 'pshot' }, ({ payload }) => { mp.onPeerShot?.(payload); });
   ch.on('broadcast', { event: 'zhit' }, ({ payload }) => { mp.onPeerZombieHit?.(payload); });
+  ch.on('broadcast', { event: 'zsync' }, ({ payload }) => { mp.onZombieSync?.(payload); });
+  ch.on('broadcast', { event: 'zsev' }, ({ payload }) => { mp.onZombieSever?.(payload); });
+  ch.on('broadcast', { event: 'zkill' }, ({ payload }) => { mp.onZombieKill?.(payload); });
+  ch.on('broadcast', { event: 'zfx' }, ({ payload }) => { mp.onZombieFx?.(payload); });
 
   await new Promise((resolve) => {
     ch.subscribe(async (status) => {
@@ -950,4 +958,24 @@ export function broadcastPlayerShot(payload) {
 export function broadcastZombieHit(payload) {
   if (!mp.active || !mp.channel) return;
   mp.channel.send({ type: 'broadcast', event: 'zhit', payload });
+}
+
+export function broadcastZombieSync(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'zsync', payload });
+}
+
+export function broadcastZombieSever(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'zsev', payload });
+}
+
+export function broadcastZombieKill(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'zkill', payload });
+}
+
+export function broadcastZombieFx(payload) {
+  if (!mp.active || !mp.channel) return;
+  mp.channel.send({ type: 'broadcast', event: 'zfx', payload });
 }

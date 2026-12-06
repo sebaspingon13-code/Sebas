@@ -1636,57 +1636,58 @@ function makeLatheProfile(points, segs = 20, scaleX = 1.0, scaleZ = 1.0, bendZ =
   return geo;
 }
 
-// Esculpe una cabeza anatómica high-poly con cuencas oculares hundidas, pómulos, cejas, puente nasal, mejillas demacradas y mandíbula!
+// Esculpe una cabeza anatómica HIGH-POLY (38x28 = ~2,100 tris) con cuencas profundas, arco superciliar, pómulos, mejillas hundidas, nariz y mandíbula!
 function makeSculptedZombieHeadGeo() {
-  const geo = new THREE.SphereGeometry(0.125, 28, 22);
+  const geo = new THREE.SphereGeometry(0.128, 38, 28);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    // Nota: la esfera rotará -PI/2 en Y, así que el frente de la cara en coordenadas de la esfera está en +X!
-    // Vamos a esculpir con +X como frente (u=0.5 de SphereGeometry tras rotY(-PI/2) apunta a +Z!)
-    // En Three.js SphereGeometry: x = -r*cos(phi)*sin(theta), z = r*sin(phi)*sin(theta). En u=0.5 (phi=PI): x = +r, z = 0!
-    // Al rotar Y por -PI/2: local (+X) -> (+Z frente), local (-Z) -> (+X derecha), local (+Z) -> (-X izquierda)!
-    const r = Math.hypot(x, y, z) || 0.125;
+    const r = Math.hypot(x, y, z) || 0.128;
     const nx = x / r, ny = y / r, nz = z / r;
 
-    // Forma craneal alargada arriba y afinada hacia la barbilla
-    x *= 1.02;
-    y *= 1.16;
-    z *= 0.88;
+    x *= 1.04;
+    y *= 1.18;
+    z *= 0.89;
 
-    if (nx > 0.15) {
-      // Arco superciliar (cejas prominentes)
-      const brow = Math.exp(-Math.pow((ny - 0.22) / 0.12, 2)) * Math.exp(-Math.pow(nz / 0.55, 2));
-      x += brow * 0.014;
+    if (nx > 0.12) {
+      // Arco superciliar prominente + entrecejo fruncido
+      const brow = Math.exp(-Math.pow((ny - 0.22) / 0.11, 2)) * Math.exp(-Math.pow(nz / 0.56, 2));
+      x += brow * 0.017;
 
-      // Cuencas oculares hundidas (izquierda y derecha)
-      const eyeL = Math.exp(-Math.pow((ny - 0.06) / 0.11, 2) - Math.pow((nz - 0.30) / 0.14, 2));
-      const eyeR = Math.exp(-Math.pow((ny - 0.06) / 0.11, 2) - Math.pow((nz + 0.30) / 0.14, 2));
-      x -= (eyeL + eyeR) * 0.017;
+      // Cuencas oculares profundamente esculpidas
+      const eyeL = Math.exp(-Math.pow((ny - 0.06) / 0.10, 2) - Math.pow((nz - 0.30) / 0.14, 2));
+      const eyeR = Math.exp(-Math.pow((ny - 0.06) / 0.10, 2) - Math.pow((nz + 0.30) / 0.14, 2));
+      x -= (eyeL + eyeR) * 0.021;
 
-      // Puente nasal sobresaliente
-      const nose = Math.exp(-Math.pow((ny + 0.06) / 0.14, 2) - Math.pow(nz / 0.11, 2));
-      x += nose * 0.018;
+      // Sienes hundidas
+      const tmpL = Math.exp(-Math.pow((ny - 0.18) / 0.16, 2) - Math.pow((nz - 0.68) / 0.18, 2));
+      const tmpR = Math.exp(-Math.pow((ny - 0.18) / 0.16, 2) - Math.pow((nz + 0.68) / 0.18, 2));
+      z *= 1.0 - (tmpL + tmpR) * 0.10;
 
-      // Pómulos marcados + mejillas demacradas hundidas debajo
-      const cheekL = Math.exp(-Math.pow((ny + 0.10) / 0.12, 2) - Math.pow((nz - 0.48) / 0.18, 2));
-      const cheekR = Math.exp(-Math.pow((ny + 0.10) / 0.12, 2) - Math.pow((nz + 0.48) / 0.18, 2));
-      x += (cheekL + cheekR) * 0.011;
+      // Puente nasal afilado + punta de nariz
+      const nose = Math.exp(-Math.pow((ny + 0.06) / 0.14, 2) - Math.pow(nz / 0.10, 2));
+      x += nose * 0.021;
 
-      const hollowL = Math.exp(-Math.pow((ny + 0.34) / 0.16, 2) - Math.pow((nz - 0.40) / 0.18, 2));
-      const hollowR = Math.exp(-Math.pow((ny + 0.34) / 0.16, 2) - Math.pow((nz + 0.40) / 0.18, 2));
-      x -= (hollowL + hollowR) * 0.016;
-      z *= 1.0 - (hollowL + hollowR) * 0.12;
+      // Pómulos marcados y mejillas cadavéricas hundidas
+      const cheekL = Math.exp(-Math.pow((ny + 0.09) / 0.11, 2) - Math.pow((nz - 0.48) / 0.17, 2));
+      const cheekR = Math.exp(-Math.pow((ny + 0.09) / 0.11, 2) - Math.pow((nz + 0.48) / 0.17, 2));
+      x += (cheekL + cheekR) * 0.014;
 
-      // Mandíbula y barbilla definida
+      const hollowL = Math.exp(-Math.pow((ny + 0.33) / 0.15, 2) - Math.pow((nz - 0.40) / 0.17, 2));
+      const hollowR = Math.exp(-Math.pow((ny + 0.33) / 0.15, 2) - Math.pow((nz + 0.40) / 0.17, 2));
+      x -= (hollowL + hollowR) * 0.019;
+      z *= 1.0 - (hollowL + hollowR) * 0.14;
+
+      // Labios/boca entreabierta y mandíbula angulosa
+      const mouthGap = Math.exp(-Math.pow((ny + 0.44) / 0.09, 2) - Math.pow(nz / 0.28, 2));
+      x -= mouthGap * 0.012;
       if (ny < -0.25) {
         const jawK = Math.min(1, (-ny - 0.25) / 0.55);
-        z *= (1.0 - jawK * 0.24);
-        x += jawK * 0.012;
+        z *= (1.0 - jawK * 0.25);
+        x += jawK * 0.014;
       }
-    } else if (nx < -0.25) {
-      // Nuca y cráneo occipital redondeado
-      if (ny < -0.15) x += (-ny - 0.15) * 0.025;
+    } else if (nx < -0.22) {
+      if (ny < -0.15) x += (-ny - 0.15) * 0.028;
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -1694,30 +1695,64 @@ function makeSculptedZombieHeadGeo() {
   return geo;
 }
 
-// Esculpe un torso anatómico de alta resolución con pecho, costillas, cintura, dorsales y surco espinal!
-function makeSculptedTorsoGeo() {
-  const geo = makeLatheProfile([
-    [0.08, -0.27], [0.155, -0.24], [0.172, -0.18], [0.162, -0.11],
-    [0.148, -0.04], [0.164, 0.04], [0.188, 0.12], [0.205, 0.20],
-    [0.195, 0.27], [0.150, 0.31], [0.085, 0.34], [0.062, 0.35]
-  ], 24, 1.12, 0.74, 0);
+// Esculpe un torso anatómico HIGH-POLY (32 segs x 18 cortes) con pectorales, clavículas, costillas, abdominales, omóplatos y columna vertebral!
+function makeSculptedTorsoGeo(bloated = false) {
+  const profile = bloated ? [
+    [0.09, -0.28], [0.185, -0.24], [0.235, -0.17], [0.268, -0.09],
+    [0.275, -0.01], [0.258, 0.07], [0.238, 0.14], [0.230, 0.21],
+    [0.210, 0.27], [0.162, 0.31], [0.095, 0.34], [0.068, 0.35]
+  ] : [
+    [0.075, -0.27], [0.142, -0.24], [0.164, -0.19], [0.158, -0.14],
+    [0.148, -0.09], [0.142, -0.04], [0.152, 0.01], [0.168, 0.06],
+    [0.186, 0.11], [0.204, 0.16], [0.212, 0.21], [0.204, 0.26],
+    [0.174, 0.295], [0.135, 0.32], [0.088, 0.34], [0.064, 0.355]
+  ];
+  const geo = makeLatheProfile(profile, 32, bloated ? 1.18 : 1.14, bloated ? 1.06 : 0.75, 0);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    // Pectorales delante (+Z) + surco dorsal atrás (-Z) + costillas marcadas
-    if (z > 0.02 && y > 0.06 && y < 0.26) {
-      const pec = Math.exp(-Math.pow((Math.abs(x) - 0.095) / 0.065, 2)) * Math.exp(-Math.pow((y - 0.16) / 0.07, 2));
-      z += pec * 0.022;
+    if (bloated) {
+      // Abdomen distendido irregular con bultos orgánicos asimétricos (Exploder / Toxic)
+      if (z > 0.0 && y > -0.20 && y < 0.18) {
+        const belly = Math.exp(-Math.pow(x / 0.18, 2)) * Math.exp(-Math.pow((y + 0.04) / 0.16, 2));
+        z += belly * 0.095;
+      }
+      const lump = Math.sin(x * 26 + y * 19) * Math.cos(z * 22 - y * 14) * 0.012;
+      x += lump; z += lump;
+    } else {
+      // Pectorales definidos + depresión del esternón
+      if (z > 0.02 && y > 0.07 && y < 0.27) {
+        const pec = Math.exp(-Math.pow((Math.abs(x) - 0.095) / 0.062, 2)) * Math.exp(-Math.pow((y - 0.165) / 0.068, 2));
+        z += pec * 0.026;
+        const stern = Math.exp(-Math.pow(x / 0.024, 2));
+        z -= stern * 0.010;
+      }
+      // Clavículas marcadas en la parte superior del pecho
+      if (z > 0.02 && y > 0.24 && y < 0.31) {
+        const clav = Math.exp(-Math.pow((y - 0.275) / 0.020, 2)) * Math.exp(-Math.pow((Math.abs(x) - 0.085) / 0.075, 2));
+        z += clav * 0.012;
+      }
+      // Costillas esculpidas a los costados y bajo el pecho
+      if (y > -0.06 && y < 0.11 && Math.abs(x) > 0.05) {
+        const ribWave = Math.sin(y * 125) * 0.0055 * Math.exp(-Math.pow((y - 0.02) / 0.08, 2));
+        x += Math.sign(x) * ribWave;
+        z += ribWave * 0.6;
+      }
+      // Abdomen hundido demacrado
+      if (z > 0.01 && y > -0.18 && y < 0.02) {
+        const hollow = Math.exp(-Math.pow(x / 0.11, 2)) * Math.exp(-Math.pow((y + 0.08) / 0.09, 2));
+        z -= hollow * 0.016;
+      }
+      // Surco dorsal, columna vertebral y omóplatos atrás
+      if (z < -0.02 && y > -0.14 && y < 0.29) {
+        const spineDip = Math.exp(-Math.pow(x / 0.030, 2));
+        const vertebrae = Math.sin(y * 105) * 0.005 * Math.exp(-Math.pow(x / 0.022, 2));
+        z += spineDip * 0.020 - vertebrae;
+        const scap = Math.exp(-Math.pow((Math.abs(x) - 0.105) / 0.065, 2)) * Math.exp(-Math.pow((y - 0.17) / 0.085, 2));
+        z -= scap * 0.020;
+      }
     }
-    if (z < -0.02 && y > -0.10 && y < 0.28) {
-      const spineDip = Math.exp(-Math.pow(x / 0.032, 2));
-      z += spineDip * 0.018; // surco de columna vertebral
-      const lats = Math.exp(-Math.pow((Math.abs(x) - 0.11) / 0.07, 2)) * Math.exp(-Math.pow((y - 0.15) / 0.09, 2));
-      z -= lats * 0.016;
-    }
-    // Leve textura orgánica de arrugas de camisa
-    const fold = Math.sin(y * 38 + x * 12) * 0.003;
-    pos.setXYZ(i, x + fold, y, z + fold);
+    pos.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
   return geo;
@@ -1727,112 +1762,132 @@ let _zSharedMats = null;
 function getZombieSharedMats() {
   if (_zSharedMats) return _zSharedMats;
   _zSharedMats = {
-    blood: new THREE.MeshStandardMaterial({ color: '#4f0707', roughness: 0.24, metalness: 0.16 }),
-    bone:  new THREE.MeshStandardMaterial({ color: '#cfc5ae', roughness: 0.58 }),
-    flesh: new THREE.MeshStandardMaterial({ color: '#6b1c1c', roughness: 0.36, metalness: 0.08 }),
-    sole:  new THREE.MeshStandardMaterial({ color: '#141312', roughness: 0.92 }),
-    metal: getPbrMaterial('rusted_metal', '#3a3d42', 2)
+    blood:    new THREE.MeshStandardMaterial({ color: '#4f0707', roughness: 0.24, metalness: 0.16 }),
+    bone:     new THREE.MeshStandardMaterial({ color: '#cfc5ae', roughness: 0.56 }),
+    flesh:    new THREE.MeshStandardMaterial({ color: '#6b1c1c', roughness: 0.34, metalness: 0.08 }),
+    sole:     new THREE.MeshStandardMaterial({ color: '#141312', roughness: 0.92 }),
+    metal:    getPbrMaterial('rusted_metal', '#3a3d42', 2),
+    armor:    getPbrMaterial('helmet_polymer', '#252a30', 3),
+    toxicGlow:new THREE.MeshStandardMaterial({ color: '#84cc16', emissive: '#65a30d', emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.08 }),
+    expGlow:  new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#dc2626', emissiveIntensity: 1.05, roughness: 0.24, metalness: 0.06 }),
+    clawMat:  new THREE.MeshStandardMaterial({ color: '#271a18', roughness: 0.38, metalness: 0.22 })
   };
   return _zSharedMats;
 }
 
-// Geometrías anatómicas realistas de zombies (todas cacheadas 1 sola vez -> 60+ FPS!)
+// Geometrías anatómicas HIGH-POLY de zombies (cacheadas 1 sola vez -> mucho más detalle con 60+ FPS!)
 function getZombieGeos() {
   if (_zombieGeoCache) return _zombieGeoCache;
 
-  // Chaqueta/chaleco táctico ORGÁNICO ajustado al torso (NADA de BoxGeometry cuadrado!)
   const jacketGeo = makeLatheProfile([
-    [0.165, -0.16], [0.158, -0.06], [0.180, 0.05], [0.214, 0.16],
-    [0.206, 0.26], [0.162, 0.31], [0.095, 0.34]
-  ], 18, 1.13, 0.78);
+    [0.168, -0.17], [0.160, -0.08], [0.174, 0.01], [0.194, 0.10],
+    [0.218, 0.18], [0.210, 0.26], [0.166, 0.31], [0.098, 0.34]
+  ], 28, 1.14, 0.79);
   {
     const pos = jacketGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      // Abertura desgarrada frontal y borde inferior irregular rasgado!
-      if (y < -0.10) y += Math.sin(x * 38 + z * 24) * 0.028;
-      // Arrugas y omóplatos traseros
+      if (y < -0.10) y += Math.sin(x * 42 + z * 28) * 0.032;
       if (z < -0.02 && y > 0.08) {
         const scap = Math.exp(-Math.pow((Math.abs(x) - 0.10) / 0.06, 2)) * Math.exp(-Math.pow((y - 0.20) / 0.08, 2));
-        z -= scap * 0.018;
+        z -= scap * 0.020;
       }
-      pos.setXYZ(i, x, y, z);
+      const wrinkle = Math.sin(y * 55 + x * 20) * 0.004;
+      pos.setXYZ(i, x + wrinkle, y, z + wrinkle);
     }
     jacketGeo.computeVertexNormals();
   }
 
-  // Costillas expuestas para heridas abiertas en el pecho/abdomen
-  const ribArc = new THREE.TorusGeometry(0.11, 0.012, 6, 10, Math.PI * 0.72);
+  const ribArc = new THREE.TorusGeometry(0.112, 0.012, 8, 16, Math.PI * 0.74);
   ribArc.rotateX(Math.PI * 0.5);
 
   _zombieGeoCache = {
     head: makeSculptedZombieHeadGeo(),
-    torso: makeSculptedTorsoGeo(),
+    torso: makeSculptedTorsoGeo(false),
+    bloatedTorso: makeSculptedTorsoGeo(true),
     jacket: jacketGeo,
     ribArc,
     pelvis: makeLatheProfile([
-      [0.06, -0.11], [0.158, -0.06], [0.178, 0.0], [0.170, 0.06], [0.148, 0.10]
-    ], 16, 1.08, 0.78),
+      [0.06, -0.115], [0.154, -0.065], [0.180, -0.01], [0.175, 0.05], [0.152, 0.10]
+    ], 24, 1.09, 0.79),
     upperArm: makeLatheProfile([
-      [0.043, -0.15], [0.049, -0.10], [0.062, -0.02], [0.068, 0.05],
-      [0.076, 0.11], [0.068, 0.145], [0.032, 0.16]
-    ], 14, 1.0, 1.08),
+      [0.042, -0.155], [0.047, -0.11], [0.058, -0.04], [0.068, 0.02],
+      [0.072, 0.07], [0.080, 0.115], [0.070, 0.148], [0.034, 0.162]
+    ], 22, 1.0, 1.10),
     foreArm: makeLatheProfile([
-      [0.029, -0.135], [0.034, -0.085], [0.045, -0.01], [0.054, 0.055],
-      [0.051, 0.11], [0.041, 0.135]
-    ], 14, 1.0, 1.06),
+      [0.028, -0.138], [0.032, -0.095], [0.040, -0.035], [0.050, 0.025],
+      [0.057, 0.070], [0.052, 0.115], [0.042, 0.138]
+    ], 22, 1.0, 1.08),
     thigh: makeLatheProfile([
-      [0.058, -0.21], [0.068, -0.14], [0.082, -0.05], [0.096, 0.05],
-      [0.100, 0.14], [0.084, 0.20], [0.046, 0.22]
-    ], 16, 0.96, 1.08),
+      [0.056, -0.215], [0.066, -0.16], [0.078, -0.09], [0.092, -0.01],
+      [0.102, 0.07], [0.104, 0.14], [0.088, 0.195], [0.048, 0.22]
+    ], 24, 0.96, 1.10),
     calf: makeLatheProfile([
-      [0.042, -0.20], [0.046, -0.13], [0.061, -0.03], [0.074, 0.06],
-      [0.069, 0.13], [0.066, 0.19], [0.044, 0.21]
-    ], 16, 0.96, 1.10),
+      [0.039, -0.205], [0.042, -0.15], [0.050, -0.09], [0.066, -0.02],
+      [0.078, 0.055], [0.072, 0.125], [0.068, 0.185], [0.046, 0.21]
+    ], 24, 0.96, 1.12),
     bootToe: makeLatheProfile([
-      [0.02, -0.048], [0.058, -0.044], [0.062, -0.01], [0.054, 0.03], [0.048, 0.052]
-    ], 12, 0.95, 1.92),
-    belt:      new THREE.CylinderGeometry(0.178, 0.178, 0.050, 14),
-    collar:    new THREE.TorusGeometry(0.088, 0.024, 6, 14),
-    wound:     new THREE.SphereGeometry(0.092, 10, 8),
-    neck:      new THREE.CylinderGeometry(0.052, 0.070, 0.12, 12),
-    jaw:       new THREE.CapsuleGeometry(0.048, 0.046, 5, 8),
-    helm:      new THREE.SphereGeometry(0.144, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52),
-    shoulderPad: new THREE.SphereGeometry(0.084, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65),
-    palm:      new THREE.BoxGeometry(0.046, 0.076, 0.024),
-    finger:    new THREE.CapsuleGeometry(0.0056, 0.046, 4, 6),
-    kneeTear:  new THREE.SphereGeometry(0.062, 8, 8),
-    bootTop:   new THREE.CylinderGeometry(0.058, 0.054, 0.13, 12),
-    bootSole:  new THREE.BoxGeometry(0.114, 0.024, 0.245),
-    stumpFlesh:new THREE.SphereGeometry(1, 8, 6),
-    stumpBone: new THREE.CylinderGeometry(0.26, 0.30, 1.35, 6)
+      [0.02, -0.048], [0.058, -0.044], [0.064, -0.01], [0.056, 0.03], [0.050, 0.052]
+    ], 18, 0.96, 1.95),
+    belt:        new THREE.CylinderGeometry(0.180, 0.180, 0.052, 20),
+    collar:      new THREE.TorusGeometry(0.088, 0.024, 10, 20),
+    wound:       new THREE.SphereGeometry(0.096, 14, 12),
+    neck:        new THREE.CylinderGeometry(0.052, 0.072, 0.125, 18),
+    jaw:         new THREE.CapsuleGeometry(0.048, 0.048, 8, 12),
+    helm:        new THREE.SphereGeometry(0.148, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
+    shoulderPad: new THREE.SphereGeometry(0.088, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68),
+    armorPlate:  new THREE.BoxGeometry(0.32, 0.34, 0.07),
+    pustule:     new THREE.SphereGeometry(1, 14, 12),
+    spineSpike:  new THREE.ConeGeometry(0.024, 0.085, 8),
+    palm:        new THREE.BoxGeometry(0.052, 0.078, 0.026),
+    finger:      new THREE.CapsuleGeometry(0.0056, 0.048, 6, 8),
+    claw:        new THREE.ConeGeometry(0.008, 0.095, 7),
+    kneeTear:    new THREE.SphereGeometry(0.064, 12, 10),
+    bootTop:     new THREE.CylinderGeometry(0.060, 0.055, 0.135, 18),
+    bootSole:    new THREE.BoxGeometry(0.118, 0.026, 0.252),
+    stumpFlesh:  new THREE.SphereGeometry(1, 10, 8),
+    stumpBone:   new THREE.CylinderGeometry(0.26, 0.30, 1.35, 8)
   };
   return _zombieGeoCache;
 }
 
 export function createHumanoidZombie(variant = 'walker') {
-  const isBrute = variant === 'brute';
-  const isRunner = variant === 'runner';
-  const s = isBrute ? 1.16 : (isRunner ? 0.96 : 1.0);
+  const isBrute    = variant === 'brute';
+  const isRunner   = variant === 'runner';
+  const isToxic    = variant === 'toxic';
+  const isLeaper   = variant === 'leaper';
+  const isExploder = variant === 'exploder';
+  const s = isBrute ? 1.22 : (isExploder ? 1.12 : (isToxic ? 1.06 : (isLeaper ? 0.94 : (isRunner ? 0.96 : 1.0))));
   const G = getZombieGeos();
   const SM = getZombieSharedMats();
 
-  // Paletas realistas y demacradas (piel cadavérica pálida + ropa sucia militar/civil!)
-  const skinHex   = isBrute ? '#7b746a' : (isRunner ? '#9c9286' : '#8a857b');
-  const shirtHex  = isBrute ? '#3b2422' : (isRunner ? '#524940' : '#4a5248');
-  const jacketHex = isBrute ? '#2a2626' : (isRunner ? '#3d342c' : '#2f3530');
-  const pantsHex  = isBrute ? '#24272c' : (isRunner ? '#36322e' : '#29303b');
+  const skinPal = {
+    walker:   '#8a857b', runner:   '#9c9286', brute:    '#7b746a',
+    toxic:    '#6c7e62', leaper:   '#5d565b', exploder: '#8f6f66'
+  };
+  const shirtPal = {
+    walker:   '#4a5248', runner:   '#524940', brute:    '#2a2222',
+    toxic:    '#4b5a28', leaper:   '#282529', exploder: '#4d2b24'
+  };
+  const jacketPal = {
+    walker:   '#2f3530', runner:   '#3d342c', brute:    '#1f242b',
+    toxic:    '#787424', leaper:   '#1e1c22', exploder: '#332420'
+  };
+  const pantsPal = {
+    walker:   '#29303b', runner:   '#36322e', brute:    '#1e2228',
+    toxic:    '#383d28', leaper:   '#1f2026', exploder: '#2c2524'
+  };
 
   const faceMat   = makeZombieFaceMaterial(variant);
-  const skinMat   = getPbrMaterial('zombie_skin',  skinHex,   2);
-  const shirtMat  = getPbrMaterial('zombie_cloth', shirtHex,  2);
-  const jacketMat = getPbrMaterial(isBrute ? 'nylon_vest' : 'zombie_cloth', jacketHex, 2);
-  const pantsMat  = getPbrMaterial('zombie_cloth', pantsHex,  2);
+  const skinMat   = getPbrMaterial('zombie_skin',  skinPal[variant] || '#8a857b', 2);
+  const shirtMat  = getPbrMaterial('zombie_cloth', shirtPal[variant] || '#4a5248', 2);
+  const jacketMat = getPbrMaterial(isBrute ? 'helmet_polymer' : 'zombie_cloth', jacketPal[variant] || '#2f3530', 2);
+  const pantsMat  = getPbrMaterial('zombie_cloth', pantsPal[variant] || '#29303b', 2);
   const bootMat   = getPbrMaterial('leather_boot', '#1e1915', 2);
 
   const makeStump = (r) => {
     const g = new THREE.Group();
-    const flesh = new THREE.Mesh(G.stumpFlesh, SM.blood);
+    const flesh = new THREE.Mesh(G.stumpFlesh, isToxic ? SM.toxicGlow : SM.blood);
     flesh.scale.set(r, r * 0.58, r);
     const bone = new THREE.Mesh(G.stumpBone, SM.bone);
     bone.scale.setScalar(r);
@@ -1843,12 +1898,12 @@ export function createHumanoidZombie(variant = 'walker') {
   };
 
   const root = new THREE.Group();
-  const zShadow = createContactShadow(0.50 * s);
+  const zShadow = createContactShadow(0.52 * s);
   const hips = new THREE.Group();
   hips.position.y = 0.94 * s;
   root.add(zShadow, hips);
 
-  // 1. TORSO ANATÓMICO REALISTA (caja torácica esculpida + chaqueta orgánica rasgada + herida con costillas!)
+  // 1. TORSO ANATÓMICO HIGH-POLY (+ mutaciones de infectados especiales!)
   const torsoPivot = new THREE.Group();
   torsoPivot.position.y = 0.04 * s;
   hips.add(torsoPivot);
@@ -1857,25 +1912,79 @@ export function createHumanoidZombie(variant = 'walker') {
   torsoPart.position.y = 0.25 * s;
   torsoPivot.add(torsoPart);
 
-  const torsoMesh = new THREE.Mesh(G.torso, isRunner ? skinMat : shirtMat);
-  torsoMesh.scale.setScalar(s); torsoMesh.castShadow = false; torsoMesh.receiveShadow = true;
-  const jacketMesh = new THREE.Mesh(G.jacket, jacketMat);
-  jacketMesh.scale.set(s * 1.02, s * 0.96, s * 1.03);
-  jacketMesh.position.y = 0.01 * s; jacketMesh.receiveShadow = true;
+  const useBloated = isExploder || isToxic;
+  const torsoMesh = new THREE.Mesh(useBloated ? G.bloatedTorso : G.torso, (isRunner || isLeaper || isExploder) ? skinMat : shirtMat);
+  torsoMesh.scale.set(isLeaper ? s * 0.88 : s, s, isLeaper ? s * 0.90 : s);
+  torsoMesh.castShadow = false; torsoMesh.receiveShadow = true;
+  torsoPart.add(torsoMesh);
+
+  if (!isExploder && !isLeaper) {
+    const jacketMesh = new THREE.Mesh(G.jacket, jacketMat);
+    jacketMesh.scale.set(s * (isToxic ? 1.10 : 1.03), s * 0.96, s * (isToxic ? 1.24 : 1.04));
+    jacketMesh.position.y = 0.01 * s; jacketMesh.receiveShadow = true;
+    const collar = new THREE.Mesh(G.collar, jacketMat);
+    collar.rotation.x = Math.PI * 0.5; collar.scale.setScalar(s); collar.position.set(0, 0.33 * s, 0.01 * s);
+    torsoPart.add(jacketMesh, collar);
+  }
+
   const pelvisMesh = new THREE.Mesh(G.pelvis, pantsMat);
   pelvisMesh.scale.setScalar(s); pelvisMesh.position.y = -0.22 * s;
   const belt = new THREE.Mesh(G.belt, bootMat);
   belt.scale.set(1.08 * s, s, 0.78 * s); belt.position.y = -0.155 * s;
-  const collar = new THREE.Mesh(G.collar, jacketMat);
-  collar.rotation.x = Math.PI * 0.5; collar.scale.setScalar(s); collar.position.set(0, 0.33 * s, 0.01 * s);
+  torsoPart.add(pelvisMesh, belt);
 
-  // Herida torácica profunda con carne viva y costillas expuestas
-  const wound = new THREE.Mesh(G.wound, SM.flesh);
-  wound.scale.set(1.25 * s, 0.95 * s, 0.30 * s); wound.position.set(0.05 * s, 0.12 * s, 0.145 * s);
-  const rib1 = new THREE.Mesh(G.ribArc, SM.bone);
-  rib1.scale.setScalar(0.82 * s); rib1.position.set(0.03 * s, 0.14 * s, 0.095 * s);
-  const rib2 = rib1.clone(); rib2.position.y = 0.095 * s;
-  torsoPart.add(torsoMesh, jacketMesh, pelvisMesh, belt, collar, wound, rib1, rib2);
+  // Herida torácica + costillas 3D expuestas (o placa balística en Brute / pústulas tóxicas / sacos volátiles!)
+  const specialSacs = [];
+  if (isBrute) {
+    const plateF = new THREE.Mesh(G.armorPlate, SM.armor);
+    plateF.scale.setScalar(s); plateF.position.set(0, 0.11 * s, 0.145 * s);
+    const plateB = plateF.clone(); plateB.position.z = -0.140 * s;
+    torsoPart.add(plateF, plateB);
+  } else if (isToxic) {
+    // Pústulas ácidas verde-luminosas en hombros, pecho y espalda
+    const toxicPts = [
+      [ 0.14, 0.24,  0.09, 0.072], [-0.15, 0.22, -0.06, 0.068], [0.06, 0.08, 0.21, 0.082],
+      [-0.08, -0.03, 0.22, 0.075], [ 0.02, 0.21, -0.16, 0.088], [-0.10, 0.10, -0.15, 0.064]
+    ];
+    for (const [px, py, pz, pr] of toxicPts) {
+      const m = new THREE.Mesh(G.pustule, SM.toxicGlow);
+      m.position.set(px * s, py * s, pz * s);
+      m.scale.set(pr * s * 1.1, pr * s * 0.92, pr * s);
+      torsoPart.add(m);
+      specialSacs.push({ mesh: m, base: pr * s });
+    }
+  } else if (isExploder) {
+    // Sacos volátiles naranja-rojo incandescentes que laten en abdomen y pecho!
+    const expPts = [
+      [ 0.00, -0.04, 0.24, 0.135], [ 0.12, 0.08, 0.19, 0.092], [-0.13, 0.06, 0.18, 0.090],
+      [ 0.05,  0.19, 0.14, 0.072], [-0.08, 0.22, -0.13, 0.085], [ 0.10, 0.12, -0.15, 0.080]
+    ];
+    for (const [px, py, pz, pr] of expPts) {
+      const m = new THREE.Mesh(G.pustule, SM.expGlow);
+      m.position.set(px * s, py * s, pz * s);
+      m.scale.set(pr * s * 1.15, pr * s * 0.95, pr * s);
+      torsoPart.add(m);
+      specialSacs.push({ mesh: m, base: pr * s });
+    }
+  } else {
+    const wound = new THREE.Mesh(G.wound, SM.flesh);
+    wound.scale.set(1.25 * s, 0.95 * s, 0.30 * s); wound.position.set(0.05 * s, 0.12 * s, 0.145 * s);
+    const rib1 = new THREE.Mesh(G.ribArc, SM.bone);
+    rib1.scale.setScalar(0.84 * s); rib1.position.set(0.03 * s, 0.145 * s, 0.098 * s);
+    const rib2 = rib1.clone(); rib2.position.y = 0.098 * s;
+    const rib3 = rib1.clone(); rib3.position.y = 0.054 * s;
+    torsoPart.add(wound, rib1, rib2, rib3);
+    if (isLeaper) {
+      // Cresta dorsal ósea a lo largo de la espalda del Saltador
+      for (let k = 0; k < 4; k++) {
+        const sp = new THREE.Mesh(G.spineSpike, SM.bone);
+        sp.scale.setScalar(s);
+        sp.position.set(0, (0.24 - k * 0.09) * s, -0.13 * s);
+        sp.rotation.x = -1.25;
+        torsoPart.add(sp);
+      }
+    }
+  }
 
   const stumps = {};
   stumps.head   = makeStump(0.072 * s); stumps.head.position.set(0, 0.34 * s, 0.02 * s); stumps.head.rotation.x = Math.PI;
@@ -1886,7 +1995,7 @@ export function createHumanoidZombie(variant = 'walker') {
   torsoPart.add(stumps.head, stumps.armL_u, stumps.armR_u);
   hips.add(stumps.legL_u, stumps.legR_u);
 
-  // 2. CABEZA ANATÓMICA HIGH-POLY + MANDÍBULA DESCOLGADA + CASCO ROTO EN BRUTOS
+  // 2. CABEZA ANATÓMICA HIGH-POLY + MANDÍBULA DESCOLGADA + CASCO/PÚSTULAS
   const headPivot = new THREE.Group();
   headPivot.position.set(0, 0.35 * s, 0.02 * s);
   torsoPart.add(headPivot);
@@ -1901,28 +2010,33 @@ export function createHumanoidZombie(variant = 'walker') {
   headMesh.rotation.y = -Math.PI * 0.5;
   headMesh.scale.setScalar(s); headMesh.position.y = 0.018 * s;
   const jawMesh = new THREE.Mesh(G.jaw, skinMat);
-  jawMesh.scale.set(1.02 * s, 0.85 * s, 1.05 * s); jawMesh.position.set(0, -0.072 * s, 0.032 * s);
+  jawMesh.scale.set(1.02 * s, 0.85 * s, 1.05 * s); jawMesh.position.set(0, -0.072 * s, 0.034 * s);
   headPart.add(neck, headMesh, jawMesh);
   if (isBrute) {
-    const helm = new THREE.Mesh(G.helm, SM.metal);
-    helm.scale.setScalar(s); helm.position.y = 0.034 * s;
+    const helm = new THREE.Mesh(G.helm, SM.armor);
+    helm.scale.setScalar(s); helm.position.y = 0.036 * s;
     headPart.add(helm);
+  } else if (isToxic) {
+    const jBoil = new THREE.Mesh(G.pustule, SM.toxicGlow);
+    jBoil.scale.setScalar(0.046 * s); jBoil.position.set(0.068 * s, -0.032 * s, 0.055 * s);
+    headPart.add(jBoil);
+    specialSacs.push({ mesh: jBoil, base: 0.046 * s });
   }
 
-  // 3-8. BRAZOS ANATÓMICOS CON HOMBRERA/MANGA RASGADA, ANTEBRAZO NECRÓTICO Y MANO CON GARRAS
+  // 3-8. BRAZOS ANATÓMICOS HIGH-POLY + MANOS DE 5 DEDOS (+ GARRAS LARGAS EN SALTADOR!)
   function makeZArm(side, sideTag) {
     const sh = new THREE.Group();
-    sh.position.set(side * 0.245 * s, 0.22 * s, 0.0);
+    sh.position.set(side * (isExploder ? 0.275 : 0.245) * s, 0.22 * s, 0.0);
     sh.rotation.set(0.06, 0, side * 0.11);
     torsoPart.add(sh);
 
     const upperPart = new THREE.Group();
     upperPart.position.y = -0.15 * s;
     sh.add(upperPart);
-    const upMesh = new THREE.Mesh(G.upperArm, jacketMat);
-    upMesh.scale.setScalar(s);
-    const shCap = new THREE.Mesh(G.shoulderPad, isBrute ? SM.metal : jacketMat);
-    shCap.scale.setScalar(s); shCap.position.y = 0.11 * s;
+    const upMesh = new THREE.Mesh(G.upperArm, (isLeaper || isExploder) ? skinMat : jacketMat);
+    upMesh.scale.set(s * (isBrute ? 1.15 : 1.0), s, s * (isBrute ? 1.15 : 1.0));
+    const shCap = new THREE.Mesh(G.shoulderPad, isBrute ? SM.armor : ((isLeaper || isExploder) ? skinMat : jacketMat));
+    shCap.scale.setScalar(s * (isBrute ? 1.24 : 1.0)); shCap.position.y = 0.11 * s;
     const elbowStump = makeStump(0.048 * s);
     elbowStump.position.y = -0.145 * s;
     stumps[`arm${sideTag}_l`] = elbowStump;
@@ -1937,14 +2051,14 @@ export function createHumanoidZombie(variant = 'walker') {
     lowerPart.position.y = -0.135 * s;
     elbow.add(lowerPart);
     const loMesh = new THREE.Mesh(G.foreArm, skinMat);
-    loMesh.scale.setScalar(s);
+    loMesh.scale.set(s, s * (isLeaper ? 1.12 : 1.0), s);
     const wristStump = makeStump(0.036 * s);
     wristStump.position.y = -0.132 * s;
     stumps[`hand${sideTag}`] = wristStump;
     lowerPart.add(loMesh, wristStump);
 
     const wrist = new THREE.Group();
-    wrist.position.y = -0.135 * s;
+    wrist.position.y = -0.135 * s * (isLeaper ? 1.12 : 1.0);
     lowerPart.add(wrist);
 
     const handPart = new THREE.Group();
@@ -1953,14 +2067,20 @@ export function createHumanoidZombie(variant = 'walker') {
     const palm = new THREE.Mesh(G.palm, skinMat);
     palm.scale.setScalar(s); palm.position.y = 0.012 * s;
     handPart.add(palm);
-    // 3 dedos + pulgar con geometría compartida (silueta orgánica de mano real!)
-    [-0.015, 0.0, 0.015].forEach((fx) => {
+
+    // 4 dedos completos + pulgar (y garras afiladas extra largas en Saltador!)
+    [-0.019, -0.006, 0.007, 0.019].forEach((fx) => {
       const fg = new THREE.Mesh(G.finger, skinMat);
       fg.scale.setScalar(s); fg.position.set(fx * s, -0.040 * s, 0.010 * s); fg.rotation.x = -0.38;
       handPart.add(fg);
+      if (isLeaper) {
+        const cl = new THREE.Mesh(G.claw, SM.clawMat);
+        cl.scale.setScalar(s); cl.position.set(fx * s, -0.095 * s, 0.030 * s); cl.rotation.x = Math.PI + 0.42;
+        handPart.add(cl);
+      }
     });
     const th = new THREE.Mesh(G.finger, skinMat);
-    th.scale.set(1.1 * s, 0.78 * s, 1.1 * s); th.position.set(-side * 0.025 * s, 0.002 * s, 0.015 * s);
+    th.scale.set(1.1 * s, 0.78 * s, 1.1 * s); th.position.set(-side * 0.027 * s, 0.002 * s, 0.015 * s);
     th.rotation.set(-0.25, 0, side * 0.45);
     handPart.add(th);
 
@@ -1969,7 +2089,7 @@ export function createHumanoidZombie(variant = 'walker') {
   const armL = makeZArm(-1, 'L');
   const armR = makeZArm(+1, 'R');
 
-  // 9-14. MUSLOS + RODILLAS RASGADAS EXPONIENDO PIEL/RODILLERA + PANTORRILLAS + BOTAS DE COMBATE CON SUELA
+  // 9-14. MUSLOS + RODILLAS ESCULPIDAS + PANTORRILLAS HIGH-POLY + BOTAS CON SUELA
   function makeZLeg(side, sideTag) {
     const hip = new THREE.Group();
     hip.position.set(side * 0.112 * s, -0.02 * s, 0);
@@ -1980,8 +2100,8 @@ export function createHumanoidZombie(variant = 'walker') {
     hip.add(upperPart);
     const thMesh = new THREE.Mesh(G.thigh, pantsMat);
     thMesh.scale.setScalar(s);
-    const kneeDetail = new THREE.Mesh(G.kneeTear, isBrute ? bootMat : skinMat);
-    kneeDetail.scale.set(0.85 * s, 0.92 * s, 0.45 * s); kneeDetail.position.set(0, -0.18 * s, 0.056 * s);
+    const kneeDetail = new THREE.Mesh(G.kneeTear, isBrute ? SM.armor : skinMat);
+    kneeDetail.scale.set(0.86 * s, 0.94 * s, 0.48 * s); kneeDetail.position.set(0, -0.18 * s, 0.056 * s);
     const kneeStump = makeStump(0.064 * s);
     kneeStump.position.y = -0.205 * s;
     stumps[`leg${sideTag}_l`] = kneeStump;
@@ -2055,9 +2175,11 @@ export function createHumanoidZombie(variant = 'walker') {
   ];
 
   root.userData = {
-    scale: s,
+    scale: s, variant,
     hips, baseHipY: 0.94 * s, torsoPivot, torsoPart, headPivot, headPart,
-    armL, armR, legL, legR, isBrute, isRunner,
+    armL, armR, legL, legR,
+    isBrute, isRunner, isToxic, isLeaper, isExploder,
+    specialSacs, pulseT: Math.random() * 6,
     stumps,
     severedParts: new Set(),
     ragdollParts, ragdollJoints,
@@ -2066,12 +2188,22 @@ export function createHumanoidZombie(variant = 'walker') {
   return root;
 }
 
-export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 0, crawling = false) {
+export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 0, crawling = false, leapProg = 0) {
   const ud = zMesh?.userData;
   if (!ud || !ud.legL) return;
 
   const fl = ud.flinch;
   for (const k of Object.keys(fl)) fl[k] *= Math.exp(-9.5 * dt);
+
+  // Latido orgánico en los sacos tóxicos / volátiles de infectados especiales
+  if (ud.specialSacs && ud.specialSacs.length) {
+    ud.pulseT = (ud.pulseT || 0) + dt * (ud.isExploder ? 7.5 : 4.2);
+    const pWave = 1 + Math.sin(ud.pulseT) * (ud.isExploder ? 0.14 : 0.08);
+    for (let i = 0; i < ud.specialSacs.length; i++) {
+      const sc = ud.specialSacs[i];
+      sc.mesh.scale.set(sc.base * 1.12 * pWave, sc.base * 0.94 * pWave, sc.base * pWave);
+    }
+  }
 
   const sL = Math.sin(walkT);
   const sR = Math.sin(walkT + Math.PI);
@@ -2097,24 +2229,45 @@ export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 
     return;
   }
 
-  const stride = Math.min(0.75, 0.48 + speedNorm * 0.18) * moving;
-  ud.hips.position.y = ud.baseHipY + Math.abs(sL) * 0.048 * moving - 0.025 - (fl.legL + fl.legR) * 0.09;
+  // Pose aérea de salto depredador del Saltador (Leaper)!
+  if (leapProg > 0) {
+    ud.hips.position.y = ud.baseHipY + 0.08 * ud.scale;
+    ud.hips.rotation.set(0.55, 0, 0);
+    ud.torsoPivot.rotation.set(0.28, 0, 0);
+    ud.headPivot.rotation.set(-0.55, 0, 0);
+    ud.armL.sh.rotation.set(-2.15, 0, -0.28);
+    ud.armR.sh.rotation.set(-2.15, 0,  0.28);
+    ud.armL.elbow.rotation.x = -0.45;
+    ud.armR.elbow.rotation.x = -0.45;
+    ud.legL.hip.rotation.x = 0.72; ud.legL.knee.rotation.x = 1.10;
+    ud.legR.hip.rotation.x = 0.48; ud.legR.knee.rotation.x = 0.95;
+    return;
+  }
+
+  const stride = Math.min(0.82, (ud.isLeaper ? 0.62 : 0.48) + speedNorm * 0.18) * moving;
+  const hunchBase = ud.isLeaper ? 0.34 : (ud.isToxic ? 0.26 : (ud.isRunner ? 0.22 : (ud.isExploder ? 0.10 : 0.13)));
+  ud.hips.position.y = ud.baseHipY * (ud.isLeaper ? 0.91 : 1.0) + Math.abs(sL) * 0.048 * moving - 0.025 - (fl.legL + fl.legR) * 0.09;
   ud.hips.rotation.x = 0;
-  ud.hips.rotation.z = sL * 0.055 * moving + (fl.legR - fl.legL) * 0.22;
+  ud.hips.rotation.z = sL * (ud.isExploder ? 0.09 : 0.055) * moving + (fl.legR - fl.legL) * 0.22;
   ud.hips.rotation.y = sL * 0.10 * moving + (fl.armR - fl.armL) * 0.42;
 
   ud.legL.hip.rotation.x  = -sL * stride + fl.legL * 0.65;
-  ud.legL.knee.rotation.x = (Math.max(0, -cL) * 0.90 + 0.10) * moving + fl.legL * 0.55;
+  ud.legL.knee.rotation.x = (Math.max(0, -cL) * 0.92 + (ud.isLeaper ? 0.28 : 0.10)) * moving + fl.legL * 0.55;
   ud.legR.hip.rotation.x  = -sR * stride + fl.legR * 0.65;
-  ud.legR.knee.rotation.x = (Math.max(0, -cR) * 0.90 + 0.10) * moving + fl.legR * 0.55;
+  ud.legR.knee.rotation.x = (Math.max(0, -cR) * 0.92 + (ud.isLeaper ? 0.28 : 0.10)) * moving + fl.legR * 0.55;
 
-  // Animación clara de golpe SOLO cuando strikeProg > 0 (tocando al jugador!):
-  // 0..0.35 prepara el golpe -> 0.35..0.65 lanza el zarpazo con giro de torso -> 0.65..1.0 vuelve abajo!
-  let lungeX = 0, twistY = 0, rArmX = 0.06 + sL * 0.42 * moving, rElbow = -0.26 - Math.max(0, -sL) * 0.32 * moving;
-  let lArmX = 0.06 + sR * 0.42 * moving, lElbow = -0.26 - Math.max(0, -sR) * 0.32 * moving;
+  let lungeX = 0, twistY = 0;
+  let rArmX = (ud.isLeaper ? -0.52 : 0.06) + sL * 0.42 * moving;
+  let rElbow = (ud.isLeaper ? -0.95 : -0.26) - Math.max(0, -sL) * 0.32 * moving;
+  let lArmX = (ud.isLeaper ? -0.52 : 0.06) + sR * 0.42 * moving;
+  let lElbow = (ud.isLeaper ? -0.95 : -0.26) - Math.max(0, -sR) * 0.32 * moving;
 
   if (strikeProg > 0 && strikeProg < 1) {
-    if (strikeProg < 0.34) {
+    if (ud.isToxic) {
+      // Escupitajo ácido: echa la cabeza atrás y la proyecta adelante!
+      lungeX = strikeProg < 0.45 ? -0.35 * (strikeProg / 0.45) : THREE.MathUtils.lerp(-0.35, 0.32, (strikeProg - 0.45) / 0.55);
+      rArmX = -0.35; lArmX = -0.35;
+    } else if (strikeProg < 0.34) {
       const k = strikeProg / 0.34;
       lungeX = -0.10 * k;
       twistY = -0.34 * k;
@@ -2126,27 +2279,27 @@ export function animateHumanoidZombie(zMesh, walkT, speedNorm, dt, strikeProg = 
       twistY = THREE.MathUtils.lerp(-0.34, 0.38, k);
       rArmX  = THREE.MathUtils.lerp(-0.55, -1.65, k);
       rElbow = THREE.MathUtils.lerp(-1.25, -0.35, k);
-      lArmX  = THREE.MathUtils.lerp(0.06, -0.45, k);
+      lArmX  = THREE.MathUtils.lerp(0.06, -0.65, k);
     } else {
       const k = (strikeProg - 0.66) / 0.34;
       lungeX = THREE.MathUtils.lerp(0.26, 0, k);
       twistY = THREE.MathUtils.lerp(0.38, 0, k);
       rArmX  = THREE.MathUtils.lerp(-1.65, 0.06, k);
       rElbow = THREE.MathUtils.lerp(-0.35, -0.26, k);
-      lArmX  = THREE.MathUtils.lerp(-0.45, 0.06, k);
+      lArmX  = THREE.MathUtils.lerp(-0.65, 0.06, k);
     }
   }
 
-  ud.torsoPivot.rotation.x = (ud.isRunner ? 0.20 : 0.13) + Math.abs(sL) * 0.05 * moving + lungeX - fl.torso * 0.45 - fl.head * 0.16;
+  ud.torsoPivot.rotation.x = hunchBase + Math.abs(sL) * 0.05 * moving + lungeX - fl.torso * 0.45 - fl.head * 0.16;
   ud.torsoPivot.rotation.y = twistY;
   ud.torsoPivot.rotation.z = -sL * 0.06 * moving + (fl.armL - fl.armR) * 0.26;
-  ud.headPivot.rotation.x  = -0.10 + Math.sin(walkT * 2) * 0.04 * moving - fl.head * 0.72;
+  ud.headPivot.rotation.x  = -0.10 - (ud.isLeaper ? 0.18 : 0) + (ud.isToxic && strikeProg > 0 ? lungeX * 0.9 : 0) + Math.sin(walkT * 2) * 0.04 * moving - fl.head * 0.72;
   ud.headPivot.rotation.z  = Math.sin(walkT * 0.5) * 0.10 + (fl.head * 0.25);
 
   ud.armL.sh.rotation.x = lArmX + fl.armL * 0.95;
   ud.armR.sh.rotation.x = rArmX + fl.armR * 0.95;
-  ud.armL.sh.rotation.z = -0.11 - Math.abs(sR) * 0.04 * moving - fl.armL * 0.55;
-  ud.armR.sh.rotation.z =  0.11 + Math.abs(sL) * 0.04 * moving + fl.armR * 0.55;
+  ud.armL.sh.rotation.z = -0.11 - (ud.isExploder ? 0.14 : 0) - Math.abs(sR) * 0.04 * moving - fl.armL * 0.55;
+  ud.armR.sh.rotation.z =  0.11 + (ud.isExploder ? 0.14 : 0) + Math.abs(sL) * 0.04 * moving + fl.armR * 0.55;
   ud.armL.elbow.rotation.x = lElbow - fl.armL * 0.40;
   ud.armR.elbow.rotation.x = rElbow - fl.armR * 0.40;
 }

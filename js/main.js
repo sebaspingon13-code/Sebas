@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank } from './textures.js';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js';
 import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos } from './assets.js';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, addFriendByIdOrTag, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, updateMyPresenceLoadout } from './online.js';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, addFriendByIdOrTag, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, updateMyPresenceLoadout } from './online.js';
 import { PhysicsWorld, setMaxRagdolls } from './physics.js';
 import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js';
 
@@ -623,6 +623,10 @@ let weaponStudioGroup = null;
 let weaponStudioDrag = { active: false, x: 0, y: 0, rotY: 0.55, rotX: 0.08 };
 const remotePlayers = new Map();
 let mpStateSendAccum = 0;
+let mpZombieSyncAccum = 0;
+let nextZombieId = 1;
+let acidSpits = [];
+let acidPools = [];
 let nearShop = false;
 let toastTimer = null;
 function showToast(msg) {
@@ -662,7 +666,7 @@ function makeSlotWep(id) {
 function buildMap(mapId) {
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
   physics.reset();
-  zombies = []; bots = []; tracers = []; shotTrails = []; fxParticles = []; explosionFX = []; bloodDrops = []; bloodPools = []; camShake = 0;
+  zombies = []; bots = []; tracers = []; shotTrails = []; fxParticles = []; explosionFX = []; bloodDrops = []; bloodPools = []; acidSpits = []; acidPools = []; nextZombieId = 1; camShake = 0;
   barrels = buildGameMap(mapId, worldGroup, scene, physics);
   renderer.shadowMap.needsUpdate = true;
 }
@@ -712,69 +716,245 @@ function spawnBots() {
   }
 }
 
-function spawnZombie() {
+const ZOMBIE_VARIANTS = ['walker', 'runner', 'brute', 'toxic', 'leaper', 'exploder'];
+const LIMB_BIT_KEYS = ['head', 'armL_u', 'armL_l', 'handL', 'armR_u', 'armR_l', 'handR', 'legL_u', 'legL_l', 'footL', 'legR_u', 'legR_l', 'footR'];
+
+function encodeSeveredMask(severedSet) {
+  let mask = 0;
+  if (!severedSet) return 0;
+  for (let i = 0; i < LIMB_BIT_KEYS.length; i++) {
+    if (severedSet.has(LIMB_BIT_KEYS[i])) mask |= (1 << i);
+  }
+  return mask;
+}
+
+function getZombieRewardNaes(variant) {
+  if (variant === 'brute') return 110;
+  if (variant === 'exploder') return 75;
+  if (variant === 'toxic') return 70;
+  if (variant === 'leaper') return 65;
+  if (variant === 'runner') return 44;
+  return 38;
+}
+
+function pickWaveVariant() {
+  const r = Math.random();
+  if (player.wave >= 3) {
+    if (r < 0.13) return 'brute';
+    if (r < 0.26) return 'toxic';
+    if (r < 0.38) return 'leaper';
+    if (r < 0.49) return 'exploder';
+    if (r < 0.72) return 'runner';
+    return 'walker';
+  }
+  if (player.wave === 2) {
+    if (r < 0.12) return 'brute';
+    if (r < 0.24) return 'toxic';
+    if (r < 0.35) return 'leaper';
+    if (r < 0.44) return 'exploder';
+    if (r < 0.68) return 'runner';
+    return 'walker';
+  }
+  if (r < 0.10) return 'toxic';
+  if (r < 0.20) return 'leaper';
+  if (r < 0.27) return 'exploder';
+  if (r < 0.56) return 'runner';
+  return 'walker';
+}
+
+function spawnZombie(forcedVariant = null, forcedId = null, forcedX = null, forcedZ = null) {
   const diff = DIFFICULTIES[selectedDiff];
-  const rType = Math.random();
-  const variant = (player.wave >= 2 && rType < 0.20) ? 'brute' : (rType < 0.52 ? 'runner' : 'walker');
-  const isBrute = variant === 'brute';
+  const variant = forcedVariant || pickWaveVariant();
+  const isBrute    = variant === 'brute';
+  const isRunner   = variant === 'runner';
+  const isToxic    = variant === 'toxic';
+  const isLeaper   = variant === 'leaper';
+  const isExploder = variant === 'exploder';
+
   const a = Math.random() * Math.PI * 2;
-  const r = 28 + Math.random() * 14;
-  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const r = 26 + Math.random() * 14;
+  const x = forcedX !== null ? forcedX : Math.cos(a) * r;
+  const z = forcedZ !== null ? forcedZ : Math.sin(a) * r;
   const mesh = createHumanoidZombie(variant);
   mesh.position.set(x, 0, z);
   worldGroup.add(mesh);
 
-  const baseHp = isBrute ? 220 : (variant === 'runner' ? 68 : 92);
-  const baseSpd = isBrute ? 3.2 : (variant === 'runner' ? 5.7 : 4.2);
-  zombies.push({
-    mesh, variant, isBrute, x, y: 0, z, vx: 0, vy: 0, vz: 0,
+  const hpTable  = { walker: 92, runner: 68, brute: 250, toxic: 105, leaper: 78, exploder: 95 };
+  const spdTable = { walker: 4.1, runner: 5.8, brute: 3.1, toxic: 3.6, leaper: 5.4, exploder: 4.9 };
+  const dmgTable = { walker: 10, runner: 10, brute: 20, toxic: 11, leaper: 15, exploder: 14 };
+  const baseHp   = hpTable[variant] || 92;
+  const baseSpd  = spdTable[variant] || 4.1;
+  const zid      = forcedId !== null ? forcedId : (nextZombieId++);
+
+  const zObj = {
+    id: zid,
+    mesh, variant, isBrute, isRunner, isToxic, isLeaper, isExploder,
+    x, y: 0, z, tx: x, ty: 0, tz: z, yaw: 0, tyaw: 0,
+    vx: 0, vy: 0, vz: 0,
     hp: baseHp * diff.hp * (1 + (player.wave - 1) * 0.18),
     spd: baseSpd * diff.spd,
-    dmg: (isBrute ? 18 : 10) * diff.dmg,
-    atkCd: 0, strikeT: 0, strikeHitDone: false, walkT: Math.random() * 6, crawling: false,
+    dmg: (dmgTable[variant] || 10) * diff.dmg,
+    atkCd: 0, specialCd: 1.5 + Math.random() * 2.0,
+    strikeT: 0, strikeDur: isToxic ? 0.70 : 0.54, strikeHitDone: false,
+    leapT: 0, walkT: Math.random() * 6, crawling: false,
+    targetId: null,
     bleedTimer: 0, bleedCd: 0, lastBloodX: x, lastBloodZ: z,
+    remoteStrikeProg: 0, remoteLeaping: false,
     limbHp: {
-      head:   (isBrute ? 95 : 44) * diff.hp,
-      armL_u: (isBrute ? 90 : 48) * diff.hp, armL_l: (isBrute ? 68 : 36) * diff.hp, handL: (isBrute ? 44 : 24) * diff.hp,
-      armR_u: (isBrute ? 90 : 48) * diff.hp, armR_l: (isBrute ? 68 : 36) * diff.hp, handR: (isBrute ? 44 : 24) * diff.hp,
-      legL_u: (isBrute ? 105 : 56) * diff.hp, legL_l: (isBrute ? 78 : 42) * diff.hp, footL: (isBrute ? 50 : 28) * diff.hp,
-      legR_u: (isBrute ? 105 : 56) * diff.hp, legR_l: (isBrute ? 78 : 42) * diff.hp, footR: (isBrute ? 50 : 28) * diff.hp
+      head:   (isBrute ? 105 : 44) * diff.hp,
+      armL_u: (isBrute ? 95 : 48) * diff.hp, armL_l: (isBrute ? 70 : 36) * diff.hp, handL: (isBrute ? 45 : 24) * diff.hp,
+      armR_u: (isBrute ? 95 : 48) * diff.hp, armR_l: (isBrute ? 70 : 36) * diff.hp, handR: (isBrute ? 45 : 24) * diff.hp,
+      legL_u: (isBrute ? 110 : 56) * diff.hp, legL_l: (isBrute ? 80 : 42) * diff.hp, footL: (isBrute ? 52 : 28) * diff.hp,
+      legR_u: (isBrute ? 110 : 56) * diff.hp, legR_l: (isBrute ? 80 : 42) * diff.hp, footR: (isBrute ? 52 : 28) * diff.hp
     }
-  });
+  };
+  zombies.push(zObj);
+  return zObj;
 }
 
-function killZombie(idx, hitDir, kb, headshot = false) {
-  const z = zombies[idx];
-  if (!z) return;
-  zombies.splice(idx, 1);
-  // Gran estallido arterial al morir + salpicaduras + charco expansivo grande donde caiga el cuerpo!
-  spawnImpactFx(new THREE.Vector3(z.x, z.crawling ? 0.35 : 1.15, z.z), true, headshot ? 26 : 18);
-  spawnBloodTrailMark(z.x, z.z, 'drop', z.isBrute ? 1.25 : 0.98);
-  for (let kbI = 0; kbI < 3; kbI++) {
-    spawnBloodTrailMark(
-      z.x + hitDir.x * (0.4 + kbI * 0.45) + (Math.random() - 0.5) * 0.45,
-      z.z + hitDir.z * (0.4 + kbI * 0.45) + (Math.random() - 0.5) * 0.45,
-      'drop', 0.58 + Math.random() * 0.34
-    );
+const _acidGlobGeo = new THREE.SphereGeometry(0.13, 10, 8);
+const _acidGlobMat = new THREE.MeshBasicMaterial({ color: '#a3e635' });
+const _acidPoolGeo = new THREE.PlaneGeometry(1, 1);
+
+function spawnAcidPool(x, z, radius = 2.35, dur = 8.5) {
+  if (acidPools.length >= 10) {
+    const old = acidPools.shift();
+    if (old?.mesh?.parent) old.mesh.parent.remove(old.mesh);
   }
-  const rag = physics.spawnArticulatedRagdoll(z.mesh, worldGroup, {
-    x: hitDir.x * kb * 4.5,
-    y: 2.2 + Math.min(4.5, kb * 0.16),
-    z: hitDir.z * kb * 4.5
-  }, headshot);
-  if (rag) rag.poolSize = z.isBrute ? 2.25 : 1.85;
+  const m = new THREE.Mesh(_acidPoolGeo, getAcidPuddleMaterial());
+  m.rotation.x = -Math.PI * 0.5;
+  m.rotation.z = Math.random() * Math.PI * 2;
+  m.position.set(x, 0.052 + (acidPools.length % 10) * 0.001, z);
+  m.scale.set(0.35, 0.35, 1);
+  worldGroup.add(m);
+  acidPools.push({ mesh: m, x, z, radius, t: 0, dur, dmgCd: 0 });
+}
+
+function spawnAcidSpit(fromPos, targetPos) {
+  const m = new THREE.Mesh(_acidGlobGeo, _acidGlobMat);
+  m.position.copy(fromPos);
+  worldGroup.add(m);
+  const dx = targetPos.x - fromPos.x, dz = targetPos.z - fromPos.z;
+  const dist = Math.max(1.5, Math.hypot(dx, dz));
+  const flightT = Math.min(1.15, Math.max(0.32, dist / 15.5));
+  const vx = dx / flightT;
+  const vz = dz / flightT;
+  const vy = ((targetPos.y - fromPos.y) + 0.5 * 14.0 * flightT * flightT) / flightT;
+  acidSpits.push({ mesh: m, vx, vy, vz, life: 2.2 });
+}
+
+function applyLocalPlayerDamage(dmg, shake = 0.26, msg = null) {
+  if (state !== 'playing') return;
+  player.hp -= dmg;
+  camShake = Math.min(0.85, camShake + shake);
+  if (msg) showToast(msg);
+  updateHud();
+  if (player.hp <= 0) {
+    alert(`Caíste en la ronda ${player.wave} (${player.kills} bajas)`);
+    enterLobby();
+  }
+}
+
+function triggerExploderBlast(x, y, z, broadcast = false) {
+  const pos = new THREE.Vector3(x, Math.max(0.6, y), z);
+  spawnRealisticExplosion(pos);
+  spawnImpactFx(pos, true, 24);
+  spawnDeathBloodPool(x, z, 2.35);
+  physics.applyRadialExplosion(x, pos.y, z, 8.5, 42);
+
+  const pPos = physics.playerBody.translation();
+  const dMe = Math.hypot(pPos.x - x, pPos.z - z);
+  if (dMe < 5.6) {
+    applyLocalPlayerDamage(Math.round(38 * (1 - dMe / 6.2)), 0.55, '💥 ¡Un Volátil explotó cerca de ti!');
+  }
+
+  if (!mp.active || mp.isHost) {
+    for (let i = zombies.length - 1; i >= 0; i--) {
+      const oz = zombies[i];
+      const dz = Math.hypot(oz.x - x, oz.z - z);
+      if (dz < 5.2 && dz > 0.1) {
+        const dir = new THREE.Vector3(oz.x - x, 0.3, oz.z - z).normalize();
+        oz.vx += dir.x * 14; oz.vz += dir.z * 14;
+        oz.hp -= 120 * (1 - dz / 5.5);
+        if (oz.hp <= 0) killZombie(i, dir, 14, false, null, false);
+      }
+    }
+    if (mp.active && mp.isHost) {
+      for (const [pid, rp] of remotePlayers.entries()) {
+        const dr = Math.hypot(rp.x - x, rp.z - z);
+        if (dr < 5.6) {
+          broadcastZombieFx({ kind: 'pdmg', toId: pid, dmg: Math.round(38 * (1 - dr / 6.2)), shake: 0.55, msg: '💥 ¡Un Volátil explotó cerca de ti!' });
+        }
+      }
+      if (broadcast) broadcastZombieFx({ kind: 'explode', x, y: pos.y, z });
+    }
+  }
+}
+
+function awardLocalZombieKill(variant) {
   player.kills++;
-  const naesEarned = Math.round((z.isBrute ? 95 : 38) * DIFFICULTIES[selectedDiff].coins);
+  const naesEarned = Math.round(getZombieRewardNaes(variant) * DIFFICULTIES[selectedDiff].coins);
   player.coins += naesEarned;
   profile.naes = player.coins;
   profile.bajas_totales++;
-  if (z.isBrute) profile.jefes_derrotados++;
+  if (variant === 'brute') profile.jefes_derrotados++;
   checkAndUnlockAchievements((ach) => {
     player.coins = profile.naes;
     showToast(`🏆 Logro: ${ach.name} (+${ach.reward} Naes)`);
   });
   saveCloudProfile(false);
   updateHud();
+}
+
+function killZombie(idx, hitDir, kb, headshot = false, killerId = 'LOCAL', fromNet = false) {
+  const z = zombies[idx];
+  if (!z) return;
+  zombies.splice(idx, 1);
+
+  const dirVec = hitDir && typeof hitDir.x === 'number' ? hitDir : new THREE.Vector3(0, 0.2, 1);
+  spawnImpactFx(new THREE.Vector3(z.x, z.crawling ? 0.35 : 1.15, z.z), true, headshot ? 26 : 18);
+  spawnBloodTrailMark(z.x, z.z, 'drop', z.isBrute ? 1.25 : 0.98);
+  for (let kbI = 0; kbI < 3; kbI++) {
+    spawnBloodTrailMark(
+      z.x + dirVec.x * (0.4 + kbI * 0.45) + (Math.random() - 0.5) * 0.45,
+      z.z + dirVec.z * (0.4 + kbI * 0.45) + (Math.random() - 0.5) * 0.45,
+      'drop', 0.58 + Math.random() * 0.34
+    );
+  }
+  const rag = physics.spawnArticulatedRagdoll(z.mesh, worldGroup, {
+    x: dirVec.x * kb * 4.5,
+    y: 2.2 + Math.min(4.5, kb * 0.16),
+    z: dirVec.z * kb * 4.5
+  }, headshot);
+  if (rag) rag.poolSize = z.isBrute ? 2.35 : 1.85;
+
+  if (z.isToxic) {
+    spawnAcidPool(z.x, z.z, 2.5, 9.0);
+  } else if (z.isExploder && !headshot && !fromNet) {
+    triggerExploderBlast(z.x, z.y + 0.9, z.z, true);
+  }
+
+  const myId = getMyAccountId();
+  const resolvedKiller = killerId === 'LOCAL' ? myId : killerId;
+
+  if (!fromNet && mp.active && mp.isHost) {
+    broadcastZombieKill({
+      zid: z.id,
+      dir: [dirVec.x, dirVec.y, dirVec.z],
+      kb,
+      hs: !!headshot,
+      killerId: resolvedKiller,
+      variant: z.variant,
+      x: z.x,
+      z: z.z
+    });
+  }
+
+  if (resolvedKiller === myId) {
+    awardLocalZombieKill(z.variant);
+  } else {
+    updateHud();
+  }
 }
 
 const _scorchCanvas = document.createElement('canvas');
@@ -1233,7 +1413,7 @@ function raycastZombieLimbs(origin, dir, maxDist) {
   return best;
 }
 
-function severZombieLimb(z, limbKey, hitDir, kb) {
+function severZombieLimb(z, limbKey, hitDir, kb, fromNet = false) {
   const ud = z.mesh.userData;
   if (!ud || ud.severedParts.has(limbKey)) return;
 
@@ -1281,6 +1461,9 @@ function severZombieLimb(z, limbKey, hitDir, kb) {
     physics.spawnSeveredLimb(info[0], worldGroup, imp, info[1], info[2], info[3]);
   }
 
+  if (!fromNet && mp.active && mp.isHost) {
+    broadcastZombieSever({ zid: z.id, limb: limbKey, dir: [hitDir.x, hitDir.y, hitDir.z], kb });
+  }
   // Perder CUALQUIER parte de pierna (muslo, rodilla/pantorrilla o pie) tumba al zombie a arrastrarse!
   if (limbKey.startsWith('leg') || limbKey.startsWith('foot')) {
     z.crawling = true;
@@ -1295,7 +1478,7 @@ function severZombieLimb(z, limbKey, hitDir, kb) {
   }
 }
 
-function damageZombieLimb(idx, limbKey, rawDmg, hitDir, kb, hitPoint) {
+function damageZombieLimb(idx, limbKey, rawDmg, hitDir, kb, hitPoint, killerId = 'LOCAL') {
   const z = zombies[idx];
   if (!z) return;
   const ud = z.mesh.userData;
@@ -1341,7 +1524,7 @@ function damageZombieLimb(idx, limbKey, rawDmg, hitDir, kb, hitPoint) {
   }
 
   if (z.hp <= 0) {
-    killZombie(idx, hitDir, kb, limbKey === 'head');
+    killZombie(idx, hitDir, kb, limbKey === 'head', killerId, false);
   }
 }
 
@@ -1498,7 +1681,21 @@ function fireWeapon() {
     if (zHit) {
       hitAny = true;
       endPt.copy(zHit.point);
-      damageZombieLimb(zHit.idx, zHit.limb, spec.dmg, dir, spec.kb, zHit.point);
+      const hitZ = zombies[zHit.idx];
+      if (mp.active && !mp.isHost && hitZ) {
+        spawnImpactFx(zHit.point, true, zHit.limb === 'head' ? 14 : 9);
+        broadcastZombieHit({
+          zid: hitZ.id,
+          limb: zHit.limb,
+          dmg: spec.dmg,
+          dir: [dir.x, dir.y, dir.z],
+          kb: spec.kb,
+          pt: [zHit.point.x, zHit.point.y, zHit.point.z],
+          shooterId: getMyAccountId()
+        });
+      } else {
+        damageZombieLimb(zHit.idx, zHit.limb, spec.dmg, dir, spec.kb, zHit.point, getMyAccountId());
+      }
     } else {
       const cHit = physics.raycastRagdolls(origin, dir, bestDist);
       if (cHit) {
@@ -2235,7 +2432,7 @@ function startMatch(fromRemoteStart = false) {
   worldGroup.add(player.char3d);
   equipActiveWeapon();
   spawnBots();
-  zombiesToSpawn = selectedMap === 'range' ? 0 : Math.round(10 * DIFFICULTIES[selectedDiff].count);
+  zombiesToSpawn = (selectedMap === 'range' || (mp.active && !mp.isHost)) ? 0 : Math.round(10 * DIFFICULTIES[selectedDiff].count);
   setView(viewMode);
   applyTouchLayout();
   updateHud();
@@ -3521,6 +3718,98 @@ mp.onPeerShot = (payload) => {
     addBallisticTracer(a, b);
   }
 };
+
+// ===== SINCRONIZACIÓN AUTORITATIVA DE ZOMBIES EN MULTIJUGADOR (HOST <-> CLIENTES) =====
+mp.onPeerZombieHit = (payload) => {
+  if (state !== 'playing' || !mp.active || !mp.isHost || !payload) return;
+  const idx = zombies.findIndex((z) => z.id === payload.zid);
+  if (idx < 0) return;
+  const dir = new THREE.Vector3(...(payload.dir || [0, 0, 1])).normalize();
+  const pt  = new THREE.Vector3(...(payload.pt  || [zombies[idx].x, 1.1, zombies[idx].z]));
+  damageZombieLimb(idx, payload.limb || 'torso', Number(payload.dmg) || 25, dir, Number(payload.kb) || 6, pt, payload.shooterId || null);
+};
+
+mp.onZombieSync = (payload) => {
+  if (state !== 'playing' || !mp.active || mp.isHost || !payload) return;
+  if (typeof payload.w === 'number' && payload.w !== player.wave) {
+    player.wave = payload.w;
+    if (player.wave > profile.ronda_maxima) profile.ronda_maxima = player.wave;
+    showToast(`🔥 RONDA ${player.wave}`);
+  }
+  if (typeof payload.rem === 'number') zombiesToSpawn = payload.rem;
+
+  const list = Array.isArray(payload.z) ? payload.z : [];
+  const aliveIds = new Set();
+
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    const zid = row[0];
+    aliveIds.add(zid);
+    const variant = ZOMBIE_VARIANTS[row[1]] || 'walker';
+    let z = zombies.find((o) => o.id === zid);
+    if (!z) {
+      z = spawnZombie(variant, zid, row[2], row[4]);
+      z.y = row[3] || 0; z.ty = z.y;
+      z.yaw = row[5] || 0; z.tyaw = z.yaw;
+    }
+    z.tx = row[2]; z.ty = row[3] || 0; z.tz = row[4];
+    z.tyaw = row[5] || 0;
+    z.crawling = !!row[6];
+    z.remoteStrikeProg = row[7] || 0;
+    z.remoteLeaping = !!row[8];
+
+    const sevMask = row[9] || 0;
+    if (sevMask > 0 && z.mesh?.userData?.severedParts) {
+      for (let b = 0; b < LIMB_BIT_KEYS.length; b++) {
+        if (sevMask & (1 << b)) {
+          const lk = LIMB_BIT_KEYS[b];
+          if (!z.mesh.userData.severedParts.has(lk)) {
+            severZombieLimb(z, lk, new THREE.Vector3(0, 0.3, 1), 6, true);
+          }
+        }
+      }
+    }
+  }
+
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    if (!aliveIds.has(zombies[i].id)) {
+      if (zombies[i].mesh?.parent) zombies[i].mesh.parent.remove(zombies[i].mesh);
+      zombies.splice(i, 1);
+    }
+  }
+  updateHud();
+};
+
+mp.onZombieSever = (payload) => {
+  if (state !== 'playing' || !mp.active || mp.isHost || !payload) return;
+  const z = zombies.find((o) => o.id === payload.zid);
+  if (!z) return;
+  const dir = new THREE.Vector3(...(payload.dir || [0, 0.3, 1]));
+  severZombieLimb(z, payload.limb, dir, Number(payload.kb) || 6, true);
+};
+
+mp.onZombieKill = (payload) => {
+  if (state !== 'playing' || !mp.active || mp.isHost || !payload) return;
+  const idx = zombies.findIndex((o) => o.id === payload.zid);
+  const dir = new THREE.Vector3(...(payload.dir || [0, 0.2, 1]));
+  if (idx >= 0) {
+    killZombie(idx, dir, Number(payload.kb) || 8, !!payload.hs, payload.killerId, true);
+  } else if (payload.killerId === getMyAccountId()) {
+    awardLocalZombieKill(payload.variant || 'walker');
+  }
+};
+
+mp.onZombieFx = (payload) => {
+  if (state !== 'playing' || !mp.active || !payload) return;
+  if (payload.kind === 'spit' && payload.from && payload.to) {
+    spawnAcidSpit(new THREE.Vector3(...payload.from), new THREE.Vector3(...payload.to));
+  } else if (payload.kind === 'explode') {
+    triggerExploderBlast(payload.x, payload.y || 0.8, payload.z, false);
+  } else if (payload.kind === 'pdmg' && payload.toId === getMyAccountId()) {
+    applyLocalPlayerDamage(Number(payload.dmg) || 10, Number(payload.shake) || 0.25, payload.msg || null);
+  }
+};
+
 mp.onPeerLeft = (peerId) => {
   const rp = remotePlayers.get(peerId);
   if (rp) {
@@ -3853,13 +4142,29 @@ function loop(now) {
       }
     }
 
-    if (selectedMap !== 'range') {
+    const isAuthority = (!mp.active || mp.isHost);
+    if (selectedMap !== 'range' && isAuthority) {
       if (zombiesToSpawn > 0) {
         spawnTimer -= dt;
-        if (spawnTimer <= 0) { spawnZombie(); zombiesToSpawn--; spawnTimer = 1.1; updateHud(); }
+        if (spawnTimer <= 0) {
+          const zNew = spawnZombie();
+          zombiesToSpawn--;
+          spawnTimer = Math.max(0.65, 1.15 - player.wave * 0.04);
+          if (zNew.isBrute) showToast('⚠️ ¡BRUTO BLINDADO EN CAMINO!');
+          else if (zNew.isExploder) showToast('💥 ¡INFECTADO VOLÁTIL DETECTADO!');
+          else if (zNew.isToxic) showToast('☣️ ¡INFECTADO TÓXICO DETECTADO!');
+          updateHud();
+        }
       } else if (zombies.length === 0) {
         player.wave++;
+        const waveBonus = 120 + player.wave * 40;
+        player.coins += waveBonus;
+        profile.naes = player.coins;
+        if (player.wave > profile.ronda_maxima) profile.ronda_maxima = player.wave;
+        checkAndUnlockAchievements((ach) => { player.coins = profile.naes; showToast(`🏆 Logro: ${ach.name} (+${ach.reward} Naes)`); });
+        saveCloudProfile(false);
         zombiesToSpawn = Math.round((10 + player.wave * 4) * DIFFICULTIES[selectedDiff].count);
+        showToast(`🔥 RONDA ${player.wave} (+${waveBonus} Naes)`);
         updateHud();
       }
     }
@@ -4047,102 +4352,253 @@ function loop(now) {
       animateSwatCharacter(b.mesh, bMoveSpd / 5.2, dt, true, fired, !!best && b.reloadT <= 0, 0, bLocalFwd, bLocalStr, 0, skipBotIK, botRelProg, 0, 0);
     }
 
-    // ===== ZOMBIES: COLISIÓN SÓLIDA CON EL JUGADOR, ENTRE ZOMBIES Y CON MUROS + ANIMACIÓN DE GOLPE SOLO AL TOCAR =====
-    for (let zi = 0; zi < zombies.length; zi++) {
-      const z = zombies[zi];
-      const dx = pPos.x - z.x, dz = pPos.z - z.z;
-      const dist = Math.hypot(dx, dz) || 0.001;
-      const minPlayerDist = z.isBrute ? 1.04 : 0.92;
-      const touchAttackDist = minPlayerDist + 0.24;
-
-      // Avanzar SOLO si no está pegado al jugador ni en medio de un golpe
-      let stepSpeed = 0;
-      if (dist > minPlayerDist && z.strikeT <= 0) {
-        z.x += ((dx / dist) * z.spd + z.vx) * dt;
-        z.z += ((dz / dist) * z.spd + z.vz) * dt;
-        stepSpeed = z.spd;
-      } else {
-        z.x += z.vx * dt;
-        z.z += z.vz * dt;
+    // ===== ZOMBIES SINCRONIZADOS (HOST AUTORITATIVO CON MULTI-OBJETIVO + INFECTADOS ESPECIALES / CLIENTE INTERPOLADO) =====
+    const allTargets = [{ id: getMyAccountId(), x: pPos.x, y: pPos.y, z: pPos.z, isLocal: true }];
+    if (mp.active) {
+      for (const [pid, rp] of remotePlayers.entries()) {
+        allTargets.push({ id: pid, x: rp.x, y: rp.y + 0.91, z: rp.z, isLocal: false });
       }
-      z.vx *= Math.exp(-8 * dt); z.vz *= Math.exp(-8 * dt);
+    }
 
-      // Gravedad vertical
-      z.vy = Math.max(-24, (z.vy || 0) - 22.0 * dt);
-      z.y = Math.max(0, (z.y || 0) + z.vy * dt);
-      if (z.y <= 0) z.vy = 0;
+    if (isAuthority) {
+      for (let zi = zombies.length - 1; zi >= 0; zi--) {
+        const z = zombies[zi];
+        if (!z) continue;
 
-      // Colisión sólida Zombie vs Jugador (NUNCA te atraviesa!)
-      const ndx = z.x - pPos.x, ndz = z.z - pPos.z;
-      const ndist = Math.hypot(ndx, ndz) || 0.001;
-      if (ndist < minPlayerDist) {
-        z.x = pPos.x + (ndx / ndist) * minPlayerDist;
-        z.z = pPos.z + (ndz / ndist) * minPlayerDist;
-      }
-
-      // Colisión Zombie vs Zombie (evita que se apilen dentro de un mismo punto)
-      for (let zj = zi + 1; zj < zombies.length; zj++) {
-        const oz = zombies[zj];
-        const zdx = z.x - oz.x, zdz = z.z - oz.z;
-        const zd = Math.hypot(zdx, zdz);
-        const sep = (z.isBrute || oz.isBrute) ? 0.92 : 0.74;
-        if (zd < sep && zd > 0.001) {
-          const push = (sep - zd) * 0.5;
-          z.x += (zdx / zd) * push; z.z += (zdz / zd) * push;
-          oz.x -= (zdx / zd) * push; oz.z -= (zdz / zd) * push;
+        let tgt = allTargets[0];
+        let bestD = Infinity;
+        for (let ti = 0; ti < allTargets.length; ti++) {
+          const cand = allTargets[ti];
+          let d = Math.hypot(cand.x - z.x, cand.z - z.z);
+          if (cand.id === z.targetId) d -= 1.2;
+          if (d < bestD) { bestD = d; tgt = cand; }
         }
-      }
+        z.targetId = tgt.id;
 
-      // Colisión contra paredes/cajas
-      physics.resolveCircleStatic(z, z.isBrute ? 0.56 : 0.44);
-      z.mesh.position.set(z.x, z.y, z.z);
-      const zYaw = Math.atan2(pPos.x - z.x, pPos.z - z.z);
-      z.mesh.rotation.y = zYaw;
-      // Rastro de sangre al desplazarse herido o arrastrándose!
-      if (z.bleedTimer > 0 || z.crawling) {
-        if (z.bleedTimer > 0) z.bleedTimer -= dt;
-        z.bleedCd = Math.max(0, (z.bleedCd || 0) - dt);
-        const movedB = Math.hypot(z.x - (z.lastBloodX ?? z.x), z.z - (z.lastBloodZ ?? z.z));
-        if (z.bleedCd <= 0 && movedB > (z.crawling ? 0.36 : 0.58)) {
-          z.lastBloodX = z.x; z.lastBloodZ = z.z;
-          z.bleedCd = z.crawling ? 0.16 : 0.22;
-          spawnBloodTrailMark(
-            z.x + (Math.random() - 0.5) * 0.24,
-            z.z + (Math.random() - 0.5) * 0.24,
-            z.crawling ? 'smear' : 'drop',
-            z.crawling ? 0.82 : (0.48 + Math.random() * 0.26),
-            z.crawling ? -zYaw + Math.PI * 0.5 : null
-          );
+        const dx = tgt.x - z.x, dz = tgt.z - z.z;
+        const dist = Math.hypot(dx, dz) || 0.001;
+        const minPlayerDist = z.isBrute ? 1.06 : (z.isExploder ? 1.02 : 0.92);
+        const touchAttackDist = minPlayerDist + 0.28;
+
+        z.specialCd = Math.max(0, (z.specialCd || 0) - dt);
+        if (z.leapT > 0) z.leapT = Math.max(0, z.leapT - dt);
+
+        // 1) VOLÁTIL (Exploder): detona al acercarse a cualquier jugador
+        if (z.isExploder && dist <= 1.95 && z.y < 0.4) {
+          const blastX = z.x, blastY = z.y + 0.9, blastZ = z.z;
+          killZombie(zi, new THREE.Vector3(0, 1, 0), 12, true, null, false);
+          triggerExploderBlast(blastX, blastY, blastZ, true);
+          continue;
         }
-      }
 
-      // Ataque cuerpo a cuerpo: SOLO al tocar al jugador hace la animación de golpear y aplica daño en el pico del golpe!
-      z.atkCd = Math.max(0, z.atkCd - dt);
-      const curDistToPlayer = Math.hypot(pPos.x - z.x, pPos.z - z.z);
-      if (z.strikeT > 0) {
-        const strikeDur = 0.54;
-        z.strikeT = Math.max(0, z.strikeT - dt);
-        const sProg = 1 - z.strikeT / strikeDur;
-        if (sProg >= 0.48 && !z.strikeHitDone) {
-          z.strikeHitDone = true;
-          if (curDistToPlayer <= touchAttackDist + 0.35) {
-            player.hp -= z.dmg;
-            camShake = Math.min(0.65, camShake + 0.25);
-            updateHud();
-            if (player.hp <= 0) { alert(`Caíste en la ronda ${player.wave} (${player.kills} bajas)`); enterLobby(); break; }
+        // 2) SALTADOR (Leaper): salto depredador aéreo hacia su objetivo entre 4.2m y 11.5m
+        if (z.isLeaper && !z.crawling && z.y <= 0.05 && z.specialCd <= 0 && dist > 4.2 && dist < 11.5) {
+          z.vy = 7.4;
+          z.vx = (dx / dist) * 12.2;
+          z.vz = (dz / dist) * 12.2;
+          z.leapT = 0.72;
+          z.specialCd = 4.6 + Math.random() * 1.4;
+          playMechSfx(520, 180, 0.14, 0.18);
+        }
+
+        // 3) TÓXICO (Spitter): escupe proyectil ácido a media distancia (5.2m - 13.5m)
+        let holdForSpit = false;
+        if (z.isToxic && !z.crawling && dist > 5.2 && dist < 13.5) {
+          holdForSpit = true;
+          if (z.specialCd <= 0 && z.strikeT <= 0) {
+            z.strikeT = z.strikeDur || 0.70;
+            z.strikeHitDone = false;
+            z.specialCd = 4.4 + Math.random() * 1.2;
           }
         }
-        animateHumanoidZombie(z.mesh, z.walkT, 0, dt, sProg, z.crawling);
-      } else {
-        if (curDistToPlayer <= touchAttackDist && z.atkCd <= 0) {
-          z.strikeT = 0.54;
-          z.strikeHitDone = false;
-          z.atkCd = 1.05;
+
+        let stepSpeed = 0;
+        if (z.leapT > 0) {
+          z.x += z.vx * dt;
+          z.z += z.vz * dt;
+          z.vx *= Math.exp(-1.5 * dt); z.vz *= Math.exp(-1.5 * dt);
+        } else if (dist > minPlayerDist && z.strikeT <= 0 && !holdForSpit) {
+          z.x += ((dx / dist) * z.spd + z.vx) * dt;
+          z.z += ((dz / dist) * z.spd + z.vz) * dt;
+          stepSpeed = z.spd;
+          z.vx *= Math.exp(-8 * dt); z.vz *= Math.exp(-8 * dt);
+        } else {
+          z.x += z.vx * dt;
+          z.z += z.vz * dt;
+          z.vx *= Math.exp(-8 * dt); z.vz *= Math.exp(-8 * dt);
         }
-        if (stepSpeed > 0.1) z.walkT += dt * stepSpeed * 2.3;
-        if (curDistToPlayer < 22 || ((frameTick + zi) & 1) === 0) {
-          animateHumanoidZombie(z.mesh, z.walkT, stepSpeed / 4.2, curDistToPlayer < 22 ? dt : dt * 2, 0, z.crawling);
+
+        z.vy = Math.max(-24, (z.vy || 0) - 22.0 * dt);
+        z.y = Math.max(0, (z.y || 0) + z.vy * dt);
+        if (z.y <= 0) { z.y = 0; z.vy = 0; }
+
+        for (let ti = 0; ti < allTargets.length; ti++) {
+          const pl = allTargets[ti];
+          const ndx = z.x - pl.x, ndz = z.z - pl.z;
+          const ndist = Math.hypot(ndx, ndz) || 0.001;
+          if (ndist < minPlayerDist) {
+            z.x = pl.x + (ndx / ndist) * minPlayerDist;
+            z.z = pl.z + (ndz / ndist) * minPlayerDist;
+          }
         }
+
+        for (let zj = zi - 1; zj >= 0; zj--) {
+          const oz = zombies[zj];
+          const zdx = z.x - oz.x, zdz = z.z - oz.z;
+          const zd = Math.hypot(zdx, zdz);
+          const sep = (z.isBrute || oz.isBrute) ? 0.96 : 0.76;
+          if (zd < sep && zd > 0.001) {
+            const push = (sep - zd) * 0.5;
+            z.x += (zdx / zd) * push; z.z += (zdz / zd) * push;
+            oz.x -= (zdx / zd) * push; oz.z -= (zdz / zd) * push;
+          }
+        }
+
+        physics.resolveCircleStatic(z, z.isBrute ? 0.58 : 0.45);
+        z.mesh.position.set(z.x, z.y, z.z);
+        z.yaw = Math.atan2(tgt.x - z.x, tgt.z - z.z);
+        z.mesh.rotation.y = z.yaw;
+
+        if (z.bleedTimer > 0 || z.crawling) {
+          if (z.bleedTimer > 0) z.bleedTimer -= dt;
+          z.bleedCd = Math.max(0, (z.bleedCd || 0) - dt);
+          const movedB = Math.hypot(z.x - (z.lastBloodX ?? z.x), z.z - (z.lastBloodZ ?? z.z));
+          if (z.bleedCd <= 0 && movedB > (z.crawling ? 0.36 : 0.58)) {
+            z.lastBloodX = z.x; z.lastBloodZ = z.z;
+            z.bleedCd = z.crawling ? 0.16 : 0.22;
+            spawnBloodTrailMark(
+              z.x + (Math.random() - 0.5) * 0.24,
+              z.z + (Math.random() - 0.5) * 0.24,
+              z.crawling ? 'smear' : 'drop',
+              z.crawling ? 0.82 : (0.48 + Math.random() * 0.26),
+              z.crawling ? -z.yaw + Math.PI * 0.5 : null
+            );
+          }
+        }
+
+        z.atkCd = Math.max(0, z.atkCd - dt);
+        const curDistToTgt = Math.hypot(tgt.x - z.x, tgt.z - z.z);
+        const curDistToLocal = Math.hypot(pPos.x - z.x, pPos.z - z.z);
+        if (z.strikeT > 0) {
+          const strikeDur = z.strikeDur || 0.54;
+          z.strikeT = Math.max(0, z.strikeT - dt);
+          const sProg = 1 - z.strikeT / strikeDur;
+          if (sProg >= 0.48 && !z.strikeHitDone) {
+            z.strikeHitDone = true;
+            if (z.isToxic && curDistToTgt > touchAttackDist + 0.6) {
+              const fromV = new THREE.Vector3(z.x, z.y + 1.48, z.z);
+              const toV   = new THREE.Vector3(tgt.x, 0.35, tgt.z);
+              spawnAcidSpit(fromV, toV);
+              if (mp.active && mp.isHost) {
+                broadcastZombieFx({ kind: 'spit', from: [fromV.x, fromV.y, fromV.z], to: [toV.x, toV.y, toV.z] });
+              }
+            } else if (curDistToTgt <= touchAttackDist + 0.40) {
+              if (tgt.isLocal) {
+                applyLocalPlayerDamage(z.dmg, z.isBrute ? 0.42 : 0.25);
+                if (state !== 'playing') break;
+              } else if (mp.active && mp.isHost) {
+                broadcastZombieFx({ kind: 'pdmg', toId: tgt.id, dmg: z.dmg, shake: z.isBrute ? 0.42 : 0.25 });
+              }
+            }
+          }
+          animateHumanoidZombie(z.mesh, z.walkT, 0, dt, sProg, z.crawling, 0);
+        } else {
+          if (curDistToTgt <= touchAttackDist && z.atkCd <= 0) {
+            z.strikeT = z.strikeDur || 0.54;
+            z.strikeHitDone = false;
+            z.atkCd = z.isLeaper ? 0.85 : 1.05;
+          }
+          if (stepSpeed > 0.1) z.walkT += dt * stepSpeed * 2.3;
+          if (curDistToLocal < 24 || ((frameTick + zi) & 1) === 0) {
+            animateHumanoidZombie(z.mesh, z.walkT, stepSpeed / 4.2, curDistToLocal < 24 ? dt : dt * 2, 0, z.crawling, z.leapT > 0 ? 1 : 0);
+          }
+        }
+      }
+
+      if (mp.active && mp.isHost) {
+        mpZombieSyncAccum += dt;
+        if (mpZombieSyncAccum >= 0.082) {
+          mpZombieSyncAccum = 0;
+          const packed = zombies.map((z) => {
+            const vIdx = Math.max(0, ZOMBIE_VARIANTS.indexOf(z.variant));
+            const sProg = z.strikeT > 0 ? +(1 - z.strikeT / (z.strikeDur || 0.54)).toFixed(2) : 0;
+            return [
+              z.id, vIdx,
+              +z.x.toFixed(2), +z.y.toFixed(2), +z.z.toFixed(2),
+              +z.yaw.toFixed(2),
+              z.crawling ? 1 : 0,
+              sProg,
+              z.leapT > 0 ? 1 : 0,
+              encodeSeveredMask(z.mesh?.userData?.severedParts)
+            ];
+          });
+          broadcastZombieSync({ w: player.wave, rem: zombiesToSpawn, z: packed });
+        }
+      }
+    } else {
+      for (let zi = 0; zi < zombies.length; zi++) {
+        const z = zombies[zi];
+        const prevZx = z.x, prevZz = z.z;
+        const alpha = Math.min(1, dt * 13);
+        z.x += (z.tx - z.x) * alpha;
+        z.y += (z.ty - z.y) * alpha;
+        z.z += (z.tz - z.z) * alpha;
+        let dyaw = z.tyaw - z.yaw;
+        if (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        if (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        z.yaw += dyaw * alpha;
+
+        z.mesh.position.set(z.x, z.y, z.z);
+        z.mesh.rotation.y = z.yaw;
+
+        const cSpd = Math.hypot(z.x - prevZx, z.z - prevZz) / Math.max(dt, 0.001);
+        if (cSpd > 0.15) z.walkT += dt * cSpd * 2.3;
+        animateHumanoidZombie(z.mesh, z.walkT, cSpd / 4.2, dt, z.remoteStrikeProg || 0, z.crawling, z.remoteLeaping ? 1 : 0);
+
+        if (z.crawling) {
+          z.bleedCd = Math.max(0, (z.bleedCd || 0) - dt);
+          const movedB = Math.hypot(z.x - (z.lastBloodX ?? z.x), z.z - (z.lastBloodZ ?? z.z));
+          if (z.bleedCd <= 0 && movedB > 0.42) {
+            z.lastBloodX = z.x; z.lastBloodZ = z.z; z.bleedCd = 0.20;
+            spawnBloodTrailMark(z.x, z.z, 'smear', 0.78, -z.yaw + Math.PI * 0.5);
+          }
+        }
+      }
+    }
+
+    for (let i = acidSpits.length - 1; i >= 0; i--) {
+      const sp = acidSpits[i];
+      sp.life -= dt;
+      sp.vy -= 14.0 * dt;
+      sp.mesh.position.x += sp.vx * dt;
+      sp.mesh.position.y += sp.vy * dt;
+      sp.mesh.position.z += sp.vz * dt;
+      const dPl = Math.hypot(sp.mesh.position.x - pPos.x, sp.mesh.position.z - pPos.z);
+      const hitFloor = sp.mesh.position.y <= 0.14;
+      const hitPl = dPl < 0.72 && Math.abs(sp.mesh.position.y - pPos.y) < 1.05;
+      if (hitFloor || hitPl || sp.life <= 0) {
+        if (hitPl) applyLocalPlayerDamage(12, 0.22, '☣️ ¡Impacto de ácido tóxico!');
+        spawnAcidPool(sp.mesh.position.x, sp.mesh.position.z, 2.35, 8.5);
+        worldGroup.remove(sp.mesh);
+        acidSpits.splice(i, 1);
+      }
+    }
+
+    for (let i = acidPools.length - 1; i >= 0; i--) {
+      const ap = acidPools[i];
+      ap.t += dt;
+      const growK = Math.min(1, ap.t / 0.45);
+      const fadeK = ap.t > ap.dur - 1.2 ? Math.max(0, (ap.dur - ap.t) / 1.2) : 1;
+      const sz = ap.radius * 2 * (0.35 + 0.65 * growK) * (0.4 + 0.6 * fadeK);
+      ap.mesh.scale.set(sz, sz, 1);
+      ap.dmgCd = Math.max(0, ap.dmgCd - dt);
+      if (ap.dmgCd <= 0 && fadeK > 0.3 && Math.hypot(pPos.x - ap.x, pPos.z - ap.z) < ap.radius * 0.85 && pPos.y < 1.35) {
+        ap.dmgCd = 0.55;
+        applyLocalPlayerDamage(6, 0.10);
+      }
+      if (ap.t >= ap.dur) {
+        worldGroup.remove(ap.mesh);
+        acidPools.splice(i, 1);
       }
     }
 
