@@ -1274,8 +1274,8 @@ export const WEAPON_DB = {
     ],
     "fore": [
       0.0,
-      -0.021,
-      -0.201
+      -0.028,
+      -0.235
     ],
     "gripHx": 0.025,
     "foreHx": 0.035,
@@ -1363,8 +1363,8 @@ export const WEAPON_DB = {
     ],
     "fore": [
       0.0,
-      -0.043,
-      -0.202
+      -0.046,
+      -0.235
     ],
     "gripHx": 0.014,
     "foreHx": 0.029,

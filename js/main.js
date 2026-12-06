@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=37';
-import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=37';
-import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate } from './assets.js?v=37';
-import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js?v=37';
-import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=37';
-import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js?v=37';
+import { WEAPON_DB, WEAPON_LIST, SWAT_SKINS, SWAT_SKIN_LIST, HEADGEAR_MODES, HEADGEAR_LIST, ACHIEVEMENTS_DB, DIFFICULTIES, BOT_SQUAD_DEFS, calcZoomFov } from './config.js?v=38';
+import { getPbrMaterial, setTextureQuality, getTextureQuality, getBloodDecalBank, getAcidPuddleMaterial } from './textures.js?v=38';
+import { loadAllAssets, createSwatCharacter, createWeaponMesh, setCharacterFirstPersonBody, animateSwatCharacter, equipCharacterWeapon, buildFirstPersonRig, createHumanoidZombie, animateHumanoidZombie, triggerCharacterMuzzleFlash, getCharacterMuzzleWorldPos, createPlayerNameplate, updatePlayerNameplate, triggerSwatRagdoll, updateSwatRagdoll, clearSwatRagdoll } from './assets.js?v=38';
+import { profile, getMyAccountId, onlineFriendIds, saveProfileLocal, initSupabaseSession, saveCloudProfile, loginWithGoogle, logoutGoogle, checkAndUnlockAchievements, refreshFriendsFromCloud, searchPlayersByQuery, fetchPlayerFullProfile, sendFriendRequest, acceptFriendRequest, declineOrCancelFriendRequest, removeFriend, sendDirectFriendInvite, mp, createMultiplayerRoom, joinMultiplayerRoom, leaveMultiplayerRoom, broadcastMatchStart, broadcastPlayerState, broadcastPlayerShot, broadcastZombieHit, broadcastZombieSync, broadcastZombieSever, broadcastZombieKill, broadcastZombieFx, broadcastPlayerRevive, broadcastSquadWipe, updateMyPresenceLoadout } from './online.js?v=38';
+import { PhysicsWorld, setMaxRagdolls } from './physics.js?v=38';
+import { buildLobbyEnvironment, buildGameMap, SHOP_POS } from './environment.js?v=38';
 
 // ===== RENDERER OPTIMIZADO PARA MÓVIL (4GB/8GB RAM) Y PC =====
 const isNativeTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -697,7 +697,7 @@ function equipActiveWeapon() {
   player.inspectT = 0;
   if (player.fpRig) camPersp.remove(player.fpRig);
   player.fpRig = buildFirstPersonRig(cur.id, selectedSkin);
-  player.fpRig.visible = (viewMode === '1p');
+  player.fpRig.visible = (viewMode === '1p' && !player.dead);
   camPersp.add(player.fpRig);
   if (player.char3d) {
     equipCharacterWeapon(player.char3d, cur.id);
@@ -878,16 +878,56 @@ function enterDownedState() {
   player.sprintToggle = false;
   player.autoRunLocked = false;
   player.sprinting = false;
+  mouse.right = false;
+  player.ads = 0;
   if (player.crouched) toggleCrouch(false);
   syncSprintBtnUI();
+
+  // Al ser derribado: SOLO se permite usar pistolas (cambia automáticamente a tu pistola secundaria!)
+  if (!player.slots[1] || WEAPON_DB[player.slots[1].id]?.slot !== 2) {
+    player.slots[1] = makeSlotWep(profile.secondary || 'glock18');
+  }
+  if (player.activeSlot !== 1) {
+    player.activeSlot = 1;
+    equipActiveWeapon();
+  }
+
   document.getElementById('downedVignette')?.classList.remove('hidden');
   document.getElementById('downedBanner')?.classList.remove('hidden');
-  showToast('🩸 ¡ESTÁS DERRIBADO! Arrástrate para que te revivan');
+  showToast('🩸 ¡ESTÁS DERRIBADO! Solo pistola — arrástrate a un compañero');
+  updateHud();
+}
+
+function enterDeadState(hitDir = null) {
+  if (player.dead) return;
+  player.downed = false;
+  player.dead = true;
+  player.hp = 0;
+  mouse.down = false;
+  mouse.right = false;
+  player.ads = 0;
+  document.body.classList.add('spectating');
+  document.getElementById('downedBanner')?.classList.add('hidden');
+  document.getElementById('downedVignette')?.classList.add('hidden');
+  document.getElementById('reviveNearBtn')?.classList.add('hidden');
+  if (player.fpRig) player.fpRig.visible = false;
+
+  // Convertir mi cuerpo en MUÑECO DE TRAPO (ragdoll) visible en el suelo con charco de sangre!
+  if (player.char3d) {
+    const pNow = physics.playerBody.translation();
+    player.char3d.visible = true;
+    player.char3d.position.set(pNow.x, Math.max(0, pNow.y - 0.91), pNow.z);
+    setCharacterFirstPersonBody(player.char3d, false);
+    triggerSwatRagdoll(player.char3d, hitDir);
+    spawnDeathBloodPool(pNow.x, pNow.z, 1.95);
+  }
+  showToast('☠️ Caíste. Espectando al escuadrón...');
   updateHud();
 }
 
 function reviveLocalPlayer(rescuerName = 'COMPAÑERO') {
   if (!player.downed && !player.dead) return;
+  const wasDead = player.dead;
   player.downed = false;
   player.dead = false;
   player.hp = 65;
@@ -895,8 +935,22 @@ function reviveLocalPlayer(rescuerName = 'COMPAÑERO') {
   player.beingRevivedProg = 0;
   player.beingRevivedBy = '';
   player.beingRevivedTimer = 0;
+  document.body.classList.remove('spectating');
   document.getElementById('downedVignette')?.classList.add('hidden');
   document.getElementById('downedBanner')?.classList.add('hidden');
+  document.getElementById('spectatorBanner')?.classList.add('hidden');
+  if (player.char3d) {
+    clearSwatRagdoll(player.char3d);
+    setCharacterFirstPersonBody(player.char3d, viewMode === '1p');
+    if (wasDead) {
+      let rx = 0, rz = 8;
+      for (const rp of remotePlayers.values()) {
+        if (!rp.dead) { rx = rp.x + 1.4; rz = rp.z; break; }
+      }
+      try { physics.playerBody.setNextKinematicTranslation({ x: rx, y: 1.05, z: rz }); } catch {}
+    }
+  }
+  if (player.fpRig) player.fpRig.visible = (viewMode === '1p');
   playMechSfx(520, 880, 0.12, 0.24);
   showToast(`❤️ ¡${rescuerName} te ha revivido!`);
   updateHud();
@@ -908,12 +962,9 @@ function applyLocalPlayerDamage(dmg, shake = 0.26, msg = null) {
   if (msg) showToast(msg);
 
   if (player.downed) {
-    // Si ya estás tumbado y te golpean los zombies, te desangras más rápido
     player.bleedT = Math.max(0, player.bleedT - Math.max(2.2, dmg * 0.22));
     if (player.bleedT <= 0) {
-      player.downed = false;
-      player.dead = true;
-      showToast('☠️ Te desangraste. Esperando al escuadrón...');
+      enterDeadState();
     }
     updateHud();
     return;
@@ -1641,6 +1692,7 @@ function doShove() {
 
 function fireWeapon() {
   if (player.dead || player.squadWipeT > 0) return;
+  if (player.downed && WEAPON_DB[player.slots[player.activeSlot]?.id]?.slot !== 2) { player.activeSlot = 1; equipActiveWeapon(); }
   if (player.reviveHeld) { player.reviveHeld = false; player.reviveProg = 0; }
   const cur = player.slots[player.activeSlot];
   if (!cur || player.fireCd > 0 || player.boltCycle > 0) return;
@@ -1841,7 +1893,7 @@ function setView(m) {
     player.char3d.visible = true; // Siempre visible! En 1ª persona muestra tu torso, piernas y pies al mirar abajo
     setCharacterFirstPersonBody(player.char3d, m === '1p');
   }
-  if (player.fpRig) player.fpRig.visible = (m === '1p');
+  if (player.fpRig) player.fpRig.visible = (m === '1p' && !player.dead);
   if (state === 'lobby') { syncLobbyMetaUI(); positionLobbyCamera(); }
 }
 
@@ -1941,7 +1993,6 @@ function positionLobbyCamera() {
   if (lobbySquadGroup) lobbySquadGroup.visible = true;
 
   const aspect = Math.max(0.6, window.innerWidth / Math.max(1, window.innerHeight));
-  const hasFriendsInLobby = mp.active && (mp.members?.length || 0) > 1;
   const isSquad = (lobbySubScreen === 'squad');
   if (isSquad) {
     const dist = aspect < 1.25 ? 4.95 : 4.45;
@@ -1949,13 +2000,6 @@ function positionLobbyCamera() {
     camPersp.updateProjectionMatrix();
     camPersp.position.set(0.95, 1.44, dist);
     camPersp.lookAt(0.95, 1.06, 0);
-  } else if (lobbySubScreen === 'main' && hasFriendsInLobby) {
-    // Si ya tienes amigos en tu equipo dentro del lobby principal, encuadra a todos alineados!
-    const dist = aspect < 1.25 ? 4.2 : 3.6;
-    camPersp.fov = 42;
-    camPersp.updateProjectionMatrix();
-    camPersp.position.set(0, 1.44, dist);
-    camPersp.lookAt(0, 1.12, 0);
   } else {
     // En PC subimos la cámara y el foco para encuadrar más arriba el arma y el torso heroico!
     const dist = aspect < 1.25 ? 2.15 : 1.98;
@@ -2000,8 +2044,8 @@ function rebuildLobbySquad(showTeammates = false, previewOverride = null) {
   lobbySquadGroup = new THREE.Group();
   lobbySquadGroup.position.set(0, 0.10, 0);
 
-  const hasFriends = mp.active && (mp.members?.length || 0) > 1;
-  const showLineup = showTeammates || (lobbySubScreen === 'main' && hasFriends && !previewOverride);
+  // En el Lobby Principal SOLO apareces tú; los compañeros alineados salen únicamente en el Lobby de Equipo!
+  const showLineup = !!showTeammates;
   lobbySquadGroup.rotation.y = showLineup ? 0 : lobbyDrag.rotY;
   lobbyMembers = [];
 
@@ -2413,8 +2457,14 @@ function renderFriendsListUI() {
 
 function renderSquadLobbyUI() {
   syncLobbyMetaUI();
+  const isGuestInRoom = mp.active && !mp.isHost;
   const botsChk = document.getElementById('sqBotsToggle');
   if (botsChk) botsChk.checked = includeBots;
+  const botsRow = document.getElementById('sqBotsRow');
+  if (botsRow) botsRow.classList.toggle('hidden', isGuestInRoom);
+
+  const backBtn = document.getElementById('sqBackToMapBtn');
+  if (backBtn) backBtn.textContent = isGuestInRoom ? '← VOLVER AL LOBBY' : '← CAMBIAR MAPA';
 
   const leaveBtn = document.getElementById('sqLeaveTeamBtn');
   if (leaveBtn) leaveBtn.classList.toggle('hidden', !mp.active);
@@ -2789,6 +2839,7 @@ function startMatch(fromRemoteStart = false) {
   state = 'playing';
   clearWeaponStudio();
   clearRemotePlayers();
+  document.body.classList.remove('spectating');
   document.body.classList.add('in-game');
   ['lobby', 'mapSelectScreen', 'squadLobbyScreen', 'armoryOverlay', 'lobbyShopOverlay', 'inventoryOverlay', 'profileModal', 'friendsModal', 'viewPlayerModal', 'settingsModal'].forEach((id) => {
     document.getElementById(id)?.classList.add('hidden');
@@ -2860,7 +2911,7 @@ function enterLobby() {
   mouse.down = false; mouse.right = false;
   clearWeaponStudio();
   clearRemotePlayers();
-  document.body.classList.remove('in-game');
+  document.body.classList.remove('in-game', 'spectating');
   document.exitPointerLock?.();
   player.downed = false; player.dead = false; player.squadWipeT = 0;
   ['hud', 'shopModal', 'settingsModal', 'profileModal', 'friendsModal', 'viewPlayerModal', 'crosshair', 'shopNearBtn', 'shopBtn', 'frontCamBtn', 'downedVignette', 'downedBanner', 'reviveNearBtn', 'squadWipeOverlay', 'spectatorBanner'].forEach((id) => {
@@ -3460,6 +3511,7 @@ function renderShopGrid() {
 function toggleShop() {
   const modal = document.getElementById('shopModal');
   if (state === 'playing') {
+    if (player.downed || player.dead) return;
     if (!nearShop) {
       showToast('📍 Acércate al puesto de 🛒 TIENDA en el centro del mapa');
       return;
@@ -3629,9 +3681,15 @@ window.addEventListener('keydown', (e) => {
   if (state !== 'playing') return;
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyI' || e.code === 'KeyY') { if (player.reloading <= 0) player.inspectT = 2.6; }
-  if (e.code === 'Digit1' && player.slots[0]) { player.activeSlot = 0; equipActiveWeapon(); }
-  if (e.code === 'Digit2' && player.slots[1]) { player.activeSlot = 1; equipActiveWeapon(); }
-  if (e.code === 'KeyQ') { player.activeSlot = player.activeSlot === 0 ? 1 : 0; equipActiveWeapon(); }
+  if (e.code === 'Digit1' && player.slots[0]) {
+    if (player.downed || player.dead) { if (player.downed) showToast('🔫 Solo puedes usar pistola estando derribado'); }
+    else { player.activeSlot = 0; equipActiveWeapon(); }
+  }
+  if (e.code === 'Digit2' && player.slots[1] && !player.dead) { player.activeSlot = 1; equipActiveWeapon(); }
+  if (e.code === 'KeyQ') {
+    if (player.downed || player.dead) { if (player.downed) showToast('🔫 Solo puedes usar pistola estando derribado'); }
+    else { player.activeSlot = player.activeSlot === 0 ? 1 : 0; equipActiveWeapon(); }
+  }
   if (e.code === 'F5' || e.code === 'Tab') { e.preventDefault(); setView(viewMode === '1p' ? '3p' : viewMode === '3p' ? '2d' : '1p'); }
   if (e.code === 'KeyV') doShove();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') { if (!e.repeat) toggleCrouch(); }
@@ -3834,7 +3892,7 @@ document.getElementById('tJump').addEventListener('touchstart', (e) => { if (isE
 document.getElementById('tCrouch').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); toggleCrouch(); }, { passive: false });
 document.getElementById('tSprint').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); toggleSprint(); }, { passive: false });
 document.getElementById('tFrontCam').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); toggleFrontView3P(); }, { passive: false });
-document.getElementById('tSwitch').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); player.activeSlot = player.activeSlot === 0 ? 1 : 0; equipActiveWeapon(); }, { passive: false });
+document.getElementById('tSwitch').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); if (player.downed || player.dead) { if (player.downed) showToast('🔫 Solo puedes usar pistola estando derribado'); return; } player.activeSlot = player.activeSlot === 0 ? 1 : 0; equipActiveWeapon(); }, { passive: false });
 document.getElementById('tInspect').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); if (player.reloading <= 0 && !player.shellReload) player.inspectT = 2.6; }, { passive: false });
 document.getElementById('tShove').addEventListener('touchstart', (e) => { if (isEditingControls) return; e.preventDefault(); doShove(); }, { passive: false });
 
@@ -3867,7 +3925,15 @@ bindTap('wepTapBox', startReload);
 bindTap('playBtn', () => setLobbySubScreen('map'));
 bindTap('mapBackBtn', () => setLobbySubScreen('main'));
 bindTap('mapContinueBtn', () => setLobbySubScreen('squad'));
-bindTap('sqBackToMapBtn', () => setLobbySubScreen('map'));
+bindTap('sqBackToMapBtn', async () => {
+  if (mp.active && !mp.isHost) {
+    await leaveMultiplayerRoom();
+    showToast('Saliste del equipo');
+    setLobbySubScreen('main');
+  } else {
+    setLobbySubScreen('map');
+  }
+});
 bindTap('deployMatchBtn', () => startMatch(false));
 
 bindTap('lobbyProfileCard', openProfileModal);
@@ -4181,10 +4247,15 @@ document.getElementById('sqBotsToggle').addEventListener('change', (e) => {
 });
 
 bindTap('sqLeaveTeamBtn', async () => {
+  const wasGuest = mp.active && !mp.isHost;
   await leaveMultiplayerRoom();
   showToast('Saliste del equipo');
-  rebuildLobbySquad(lobbySubScreen === 'squad');
-  if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  if (wasGuest) {
+    setLobbySubScreen('main');
+  } else {
+    rebuildLobbySquad(lobbySubScreen === 'squad');
+    if (lobbySubScreen === 'squad') renderSquadLobbyUI();
+  }
 });
 
 async function handleJoinRoomCode(code) {
@@ -4533,7 +4604,10 @@ function loop(now) {
     const curBlt3P = player.boltCycle > 0 ? Math.min(0.99, Math.max(0.01, 1 - player.boltCycle / Math.max(0.01, _sp3.boltCycleTime || 0.92))) : 0;
 
     if (player.char3d) {
-      player.char3d.visible = !player.dead;
+      player.char3d.visible = true;
+      if (player.dead) {
+        updateSwatRagdoll(player.char3d, dt, physics);
+      } else {
       const backOff = viewMode === '1p' ? (0.26 + Math.max(0, -player.pitch) * 0.14) : 0;
       player.char3d.position.set(
         pPos.x + Math.sin(player.yaw) * backOff,
@@ -4551,7 +4625,8 @@ function loop(now) {
       if (dYaw > Math.PI) dYaw -= Math.PI * 2; if (dYaw < -Math.PI) dYaw += Math.PI * 2;
       player.prevYaw = player.yaw;
       const turnRate = Math.max(-1, Math.min(1, (dYaw / Math.max(dt, 0.008)) * 0.22));
-      animateSwatCharacter(player.char3d, realSpeed / 6.0, dt, player.grounded, player.flashT > 0, mouse.right || mouse.down, viewMode === '2d' ? 0 : player.pitch, localFwd, localStr, player.crouchBlend, false, _rel3P, _ins3P, _blt3P, turnRate);
+      animateSwatCharacter(player.char3d, realSpeed / 6.0, dt, player.grounded, player.flashT > 0, (mouse.right || mouse.down) && !player.downed, viewMode === '2d' ? 0 : player.pitch, localFwd, localStr, player.crouchBlend, false, _rel3P, _ins3P, _blt3P, turnRate, player.downed);
+      }
     }
 
     camShake = Math.max(0, camShake - dt * 2.4);
@@ -4700,7 +4775,7 @@ function loop(now) {
     if (_wepRelBarEl) _wepRelBarEl.style.width = reloadProg > 0 ? `${Math.round(reloadProg * 100)}%` : '0%';
 
     if (player.fpRig && viewMode === '1p') {
-      player.fpRig.visible = !showScopeLens;
+      player.fpRig.visible = !showScopeLens && !player.dead;
       if (len > 0.1 && player.grounded) player.bob += dt * (sprint ? 12 : 8);
       const bobMul = (1 - player.ads * 0.85) * (1 - player.crouchBlend * 0.45);
       const bobX = Math.cos(player.bob) * 0.006 * bobMul;
@@ -4812,9 +4887,7 @@ function loop(now) {
       }
 
       if (player.bleedT <= 0) {
-        player.downed = false;
-        player.dead = true;
-        document.getElementById('downedBanner')?.classList.add('hidden');
+        enterDeadState();
       }
     }
 
@@ -4856,11 +4929,23 @@ function loop(now) {
         if (dyaw < -Math.PI) dyaw += Math.PI * 2;
         rp.yaw += dyaw * alpha;
 
-        const rSpd = Math.hypot(rp.x - prevRx, rp.z - prevRz) / Math.max(dt, 0.001);
-        rp.mesh.position.set(rp.x, rp.y, rp.z);
-        rp.mesh.rotation.y = rp.yaw + Math.PI;
-        rp.mesh.visible = !rp.dead;
-        if (!rp.dead) {
+        rp.mesh.visible = true;
+        if (rp.dead) {
+          if (!rp.ragdollTriggered) {
+            rp.ragdollTriggered = true;
+            rp.mesh.position.set(rp.x, Math.max(0, rp.y), rp.z);
+            triggerSwatRagdoll(rp.mesh, null);
+            spawnDeathBloodPool(rp.x, rp.z, 1.9);
+          }
+          updateSwatRagdoll(rp.mesh, dt, physics);
+        } else {
+          if (rp.ragdollTriggered) {
+            rp.ragdollTriggered = false;
+            clearSwatRagdoll(rp.mesh);
+          }
+          const rSpd = Math.hypot(rp.x - prevRx, rp.z - prevRz) / Math.max(dt, 0.001);
+          rp.mesh.position.set(rp.x, rp.y, rp.z);
+          rp.mesh.rotation.y = rp.yaw + Math.PI;
           animateSwatCharacter(
             rp.mesh, rSpd / 6.0, dt, rp.gnd !== false, false,
             rp.aim && !rp.downed && !(rp.rel > 0), rp.pitch, 1, 0, rp.crouch,
@@ -4868,7 +4953,7 @@ function loop(now) {
           );
         }
         if (rp.nameplate) {
-          rp.nameplate.position.y = rp.downed ? 0.95 : 2.15;
+          rp.nameplate.position.y = rp.dead ? 0.65 : (rp.downed ? 0.95 : 2.15);
           updatePlayerNameplate(rp.nameplate, rp.tag, rp.hp, rp.downed, rp.dead, rp.bleedT);
         }
       }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=37';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=37';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=38';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=38';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -603,7 +603,7 @@ export function createWeaponMesh(id) {
   const gripNode = new THREE.Object3D();
   gripNode.position.set(spec.grip[0], spec.grip[1], spec.grip[2]);
   const foreNode = new THREE.Object3D();
-  const clampedForeZ = Math.max(spec.grip[2] - 0.20, spec.fore[2]);
+  const clampedForeZ = Math.max(spec.grip[2] - 0.42, spec.fore[2]);
   foreNode.position.set(spec.fore[0], spec.fore[1], clampedForeZ);
   const muzzleNode = new THREE.Object3D();
   const mp = spec.muzzlePos || [0, 0.02, -0.42];
@@ -924,6 +924,27 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
   };
   fixStance('LeftUpLeg',  -0.105);
   fixStance('RightUpLeg', +0.130);
+
+  // Cerrar de forma táctica todos los dedos de ambas manos para agarrar el pistol-grip y el guardamanos (adiós manos abiertas de maniquí!)
+  const curlFinger = (bn, rx, ry = 0, rz = 0) => {
+    if (!bones[bn] || !restQuats[bn]) return;
+    _eTmp.set(rx, ry, rz, 'XYZ');
+    _qTmp.setFromEuler(_eTmp);
+    restQuats[bn].multiply(_qTmp);
+    bones[bn].quaternion.copy(restQuats[bn]);
+  };
+  // Mano derecha (empuñadura + dedo índice ligeramente listo en el gatillo)
+  curlFinger('RightHandIndex1',  0.34, 0, 0); curlFinger('RightHandIndex2',  0.42, 0, 0); curlFinger('RightHandIndex3',  0.28, 0, 0);
+  curlFinger('RightHandMiddle1', 0.88, 0, 0); curlFinger('RightHandMiddle2', 1.05, 0, 0); curlFinger('RightHandMiddle3', 0.72, 0, 0);
+  curlFinger('RightHandRing1',   0.92, 0, 0); curlFinger('RightHandRing2',   1.08, 0, 0); curlFinger('RightHandRing3',   0.75, 0, 0);
+  curlFinger('RightHandPinky1',  0.90, 0, 0); curlFinger('RightHandPinky2',  1.05, 0, 0); curlFinger('RightHandPinky3',  0.72, 0, 0);
+  curlFinger('RightHandThumb1',  0.30, 0.35, -0.35); curlFinger('RightHandThumb2', 0.42, 0, -0.18); curlFinger('RightHandThumb3', 0.35, 0, 0);
+  // Mano izquierda (soporte firme en cuna / C-clamp rodeando el guardamanos)
+  curlFinger('LeftHandIndex1',   0.62, 0, 0); curlFinger('LeftHandIndex2',   0.76, 0, 0); curlFinger('LeftHandIndex3',   0.52, 0, 0);
+  curlFinger('LeftHandMiddle1',  0.72, 0, 0); curlFinger('LeftHandMiddle2',  0.86, 0, 0); curlFinger('LeftHandMiddle3',  0.58, 0, 0);
+  curlFinger('LeftHandRing1',    0.76, 0, 0); curlFinger('LeftHandRing2',    0.88, 0, 0); curlFinger('LeftHandRing3',    0.60, 0, 0);
+  curlFinger('LeftHandPinky1',   0.74, 0, 0); curlFinger('LeftHandPinky2',   0.85, 0, 0); curlFinger('LeftHandPinky3',   0.56, 0, 0);
+  curlFinger('LeftHandThumb1',   0.26, -0.32, 0.32); curlFinger('LeftHandThumb2', 0.36, 0, 0.16); curlFinger('LeftHandThumb3', 0.28, 0, 0);
 
   const badgeCol = badgeHex || skinCfg.badge;
   const badge = new THREE.Mesh(
@@ -1274,6 +1295,139 @@ function apply3PWeaponReloadParts(charRoot, ud, wUd, spec, rp) {
   return _lTarget;
 }
 
+
+// ===== MUÑECO DE TRAPO (RAGDOLL) PARA JUGADORES CAÍDOS (SIN DESAPARECER AL MORIR!) =====
+export function triggerSwatRagdoll(charRoot, impulseDir = null) {
+  const ud = charRoot?.userData;
+  if (!ud || ud.ragdoll) return;
+  const sideSign = Math.random() < 0.5 ? -1 : 1;
+  const fallBack = Math.random() < 0.55; // 55% cae de espaldas, 45% boca abajo
+  const dx = impulseDir?.x || (Math.random() - 0.5) * 0.6;
+  const dz = impulseDir?.z || (Math.random() - 0.5) * 0.6;
+  const dLen = Math.hypot(dx, dz) || 1;
+  ud.ragdoll = {
+    active: true,
+    t: 0,
+    vx: (dx / dLen) * (1.8 + Math.random() * 1.4),
+    vy: 1.9 + Math.random() * 1.1,
+    vz: (dz / dLen) * (1.8 + Math.random() * 1.4),
+    fallBack,
+    targetPitch: fallBack ? -1.48 : 1.46,
+    targetRoll: sideSign * (0.14 + Math.random() * 0.28),
+    curPitch: ud.model ? ud.model.rotation.x : 0,
+    curRoll: 0,
+    pitchVel: fallBack ? -3.4 : 3.4,
+    rollVel: sideSign * (1.2 + Math.random() * 1.2),
+    bounceCount: 0,
+    settled: false,
+    seed: Math.random() * 10,
+    limbSplay: {
+      headY: sideSign * (0.45 + Math.random() * 0.42),
+      headX: fallBack ? -0.28 : 0.35,
+      armLX: fallBack ? (-0.35 - Math.random() * 0.55) : (-1.65 - Math.random() * 0.55),
+      armLZ: -(0.55 + Math.random() * 0.65),
+      armRX: fallBack ? (-0.25 - Math.random() * 0.65) : (-1.45 - Math.random() * 0.55),
+      armRZ:  (0.55 + Math.random() * 0.65),
+      foreL: -(0.35 + Math.random() * 0.65),
+      foreR: -(0.35 + Math.random() * 0.65),
+      legLZ: -(0.14 + Math.random() * 0.22),
+      legRZ:  (0.14 + Math.random() * 0.22),
+      kneeL: -(0.15 + Math.random() * 0.45),
+      kneeR: -(0.15 + Math.random() * 0.45)
+    }
+  };
+  if (ud.handSocket) ud.handSocket.visible = false;
+  if (ud.contactShadow) ud.contactShadow.scale.setScalar(1.35);
+}
+
+export function clearSwatRagdoll(charRoot) {
+  const ud = charRoot?.userData;
+  if (!ud) return;
+  ud.ragdoll = null;
+  ud.downedBlend = 0;
+  if (ud.model) {
+    ud.model.rotation.set(0, 0, 0);
+    ud.model.position.set(0, ud.baseModelY, 0);
+  }
+  if (ud.contactShadow) ud.contactShadow.scale.setScalar(1.0);
+  if (ud.handSocket && !ud.fpBodyOnly) ud.handSocket.visible = true;
+}
+
+export function updateSwatRagdoll(charRoot, dt, physics = null) {
+  const ud = charRoot?.userData;
+  const rg = ud?.ragdoll;
+  if (!rg || !ud.model) return;
+  rg.t += dt;
+
+  // Física traslacional (gravedad, rebote y colisión con muros)
+  if (!rg.settled) {
+    rg.vy -= 22.0 * dt;
+    charRoot.position.x += rg.vx * dt;
+    charRoot.position.y += rg.vy * dt;
+    charRoot.position.z += rg.vz * dt;
+    if (charRoot.position.y <= 0) {
+      charRoot.position.y = 0;
+      if (rg.vy < -1.4 && rg.bounceCount < 2) {
+        rg.vy = -rg.vy * 0.24;
+        rg.pitchVel += (rg.fallBack ? -1.4 : 1.4);
+        rg.bounceCount++;
+      } else {
+        rg.vy = 0;
+      }
+      rg.vx *= Math.exp(-7.5 * dt);
+      rg.vz *= Math.exp(-7.5 * dt);
+    } else {
+      rg.vx *= Math.exp(-1.2 * dt);
+      rg.vz *= Math.exp(-1.2 * dt);
+    }
+
+    if (physics?.resolveCircleStatic) {
+      const tmp = { x: charRoot.position.x, z: charRoot.position.z };
+      physics.resolveCircleStatic(tmp, 0.48);
+      charRoot.position.x = tmp.x;
+      charRoot.position.z = tmp.z;
+    }
+
+    // Dinámica angular resorte-amortiguador al caer al piso (impacto + rebote flácido!)
+    const kSpring = 26.0, kDamp = 6.2;
+    rg.pitchVel += ((rg.targetPitch - rg.curPitch) * kSpring - rg.pitchVel * kDamp) * dt;
+    rg.rollVel  += ((rg.targetRoll  - rg.curRoll)  * kSpring - rg.rollVel  * kDamp) * dt;
+    rg.curPitch += rg.pitchVel * dt;
+    rg.curRoll  += rg.rollVel * dt;
+
+    if (rg.t > 2.4 && Math.abs(rg.vx) < 0.04 && Math.abs(rg.vz) < 0.04 && Math.abs(rg.pitchVel) < 0.05) {
+      rg.settled = true;
+    }
+  }
+
+  const dropFrac = Math.min(1, Math.abs(rg.curPitch) / 1.45);
+  ud.model.rotation.set(rg.curPitch, 0, rg.curRoll);
+  ud.model.position.set(0, ud.baseModelY * (1 - dropFrac) + 0.14 * dropFrac, (rg.fallBack ? 0.34 : -0.34) * dropFrac);
+
+  // Extremidades y cabeza flácidas con ligero rebote elástico al golpear el piso
+  const flop = Math.exp(-rg.t * 2.8) * Math.sin(rg.t * 11.5 + rg.seed) * 0.24;
+  const s = rg.limbSplay;
+  setBoneOffset(ud, 'Hips',   0, 0, rg.curRoll * 0.3);
+  setBoneOffset(ud, 'Spine',  (rg.fallBack ? -0.14 : 0.12) + flop * 0.3, s.headY * 0.15, 0);
+  setBoneOffset(ud, 'Spine1', (rg.fallBack ? -0.12 : 0.14) + flop * 0.3, s.headY * 0.20, 0);
+  setBoneOffset(ud, 'Neck',   s.headX * 0.5 + flop * 0.5, s.headY * 0.55, s.headY * 0.25);
+  setBoneOffset(ud, 'Head',   s.headX * 0.6 + flop * 0.6, s.headY * 0.55, s.headY * 0.35);
+
+  setBoneOffset(ud, 'LeftArm',      s.armLX + flop, 0, s.armLZ);
+  setBoneOffset(ud, 'LeftForeArm',  s.foreL + flop * 0.6, 0, 0);
+  setBoneOffset(ud, 'RightArm',     s.armRX - flop, 0, s.armRZ);
+  setBoneOffset(ud, 'RightForeArm', s.foreR - flop * 0.6, 0, 0);
+
+  setBoneOffset(ud, 'LeftUpLeg',  (rg.fallBack ? 0.12 : -0.08) + flop * 0.35, 0, s.legLZ);
+  setBoneOffset(ud, 'LeftLeg',    s.kneeL, 0, 0);
+  setBoneOffset(ud, 'LeftFoot',   0.24, 0, 0);
+  setBoneOffset(ud, 'RightUpLeg', (rg.fallBack ? 0.08 : -0.12) - flop * 0.35, 0, s.legRZ);
+  setBoneOffset(ud, 'RightLeg',   s.kneeR, 0, 0);
+  setBoneOffset(ud, 'RightFoot',  0.24, 0, 0);
+
+  if (ud.handSocket) ud.handSocket.visible = false;
+}
+
 export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, firing = false, aiming = false, aimPitch = 0, fwdNorm = 1, strafeNorm = 0, crouchBlend = 0, skipIK = false, reloadProg = 0, inspectProg = 0, boltProg = 0, turnRate = 0, downed = false) {
   const ud = charRoot?.userData;
   if (!ud || !ud.bones || !ud.restQuats) return;
@@ -1304,38 +1458,86 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
   const a = ud.aimBlend;
   const c = Math.max(0, Math.min(1, crouchBlend || 0));
 
-  // ===== ANIMACIÓN DE DERRIBADO / TUMBADO ARRASTRÁNDOSE EN EL SUELO =====
+  // ===== ANIMACIÓN TÁCTICA MEJORADA DE ARRASTRE AL ESTAR DERRIBADO (SOLO PISTOLA EN MANO DERECHA) =====
+  if (ud.ragdoll) return;
   ud.downedBlend = (ud.downedBlend || 0) + ((downed ? 1 : 0) - (ud.downedBlend || 0)) * Math.min(1, dt * 8.5);
   if (ud.downedBlend > 0.04) {
     const db = ud.downedBlend;
+    const crawlMove = Math.min(1, speedNorm * 2.4);
+    if (downed && crawlMove > 0.06) ud.animPhase += dt * (4.2 + crawlMove * 2.8);
+    const cp = ud.animPhase;
+    const sC = Math.sin(cp), cC = Math.cos(cp);
+    const breathC = Math.sin(ud.idlePhase * 1.4);
+
     if (ud.model) {
-      ud.model.rotation.x = db * 1.38; // Tumbado boca abajo al ras del suelo
-      ud.model.position.y = ud.baseModelY * (1 - db) + 0.18 * db;
+      ud.model.rotation.x = db * 1.36;
+      ud.model.rotation.z = db * (0.14 + sC * 0.06 * crawlMove); // Apoyo natural sobre costado/antebrazo izquierdo
+      ud.model.position.y = ud.baseModelY * (1 - db) + (0.17 + Math.abs(cC) * 0.025 * crawlMove) * db;
       ud.model.position.z = -0.34 * db;
     }
     if (downed) {
-      const crawlMove = Math.min(1, speedNorm * 2.2);
-      if (crawlMove > 0.08) ud.animPhase += dt * (4.8 + crawlMove * 2.4);
-      const cp = ud.animPhase;
-      const sC = Math.sin(cp), cC = Math.cos(cp);
-      setBoneOffset(ud, 'Hips', 0, sC * 0.12 * crawlMove, sC * 0.06 * crawlMove);
-      setBoneOffset(ud, 'Spine', -0.22, -sC * 0.10 * crawlMove, 0);
-      setBoneOffset(ud, 'Spine1', -0.24, 0, 0);
-      setBoneOffset(ud, 'Neck', -0.52, 0, 0);
-      setBoneOffset(ud, 'Head', -0.38, Math.sin(ud.idlePhase * 0.7) * 0.12, 0);
-      setBoneOffset(ud, 'LeftUpLeg',  0.18 + Math.max(0, sC) * 0.34 * crawlMove, 0, -0.10);
-      setBoneOffset(ud, 'LeftLeg',   -0.25 - Math.max(0, cC) * 0.45 * crawlMove, 0, 0);
-      setBoneOffset(ud, 'RightUpLeg', 0.18 + Math.max(0, -sC) * 0.34 * crawlMove, 0,  0.10);
-      setBoneOffset(ud, 'RightLeg',  -0.25 - Math.max(0, -cC) * 0.45 * crawlMove, 0, 0);
-      setBoneOffset(ud, 'LeftArm',   -1.35 + sC * 0.55 * crawlMove, 0, -0.22);
-      setBoneOffset(ud, 'LeftForeArm', -0.55 - Math.max(0, -cC) * 0.45 * crawlMove, 0, 0);
-      setBoneOffset(ud, 'RightArm',  -1.35 - sC * 0.55 * crawlMove, 0,  0.22);
-      setBoneOffset(ud, 'RightForeArm', -0.55 - Math.max(0, cC) * 0.45 * crawlMove, 0, 0);
-      if (ud.handSocket) ud.handSocket.visible = false;
+      // Cadera y columna con torsión orgánica de arrastre + torso levemente erguido mirando al frente
+      setBoneOffset(ud, 'Hips',   0.04, sC * 0.16 * crawlMove, sC * 0.09 * crawlMove);
+      setBoneOffset(ud, 'Spine', -0.26 - breathC * 0.025, -sC * 0.14 * crawlMove, -0.08);
+      setBoneOffset(ud, 'Spine1', -0.30 - breathC * 0.02, -0.10 - sC * 0.08 * crawlMove, -0.06);
+      const pLook = Math.max(-0.45, Math.min(0.45, -(aimPitch || 0) * 0.45));
+      setBoneOffset(ud, 'Neck',  -0.46 + pLook * 0.5, 0.06, 0);
+      setBoneOffset(ud, 'Head',  -0.36 + pLook * 0.5, 0.06 + Math.sin(ud.idlePhase * 0.7) * 0.08, 0);
+
+      // Piernas con empuje alternado real de rodilla y bota contra el suelo
+      const pullL = Math.max(0, sC) * crawlMove;
+      const pullR = Math.max(0, -sC) * crawlMove;
+      setBoneOffset(ud, 'LeftUpLeg',  0.22 + pullL * 0.52, -0.10, -0.18 - pullL * 0.16);
+      setBoneOffset(ud, 'LeftLeg',   -0.28 - pullL * 0.78, 0, 0);
+      setBoneOffset(ud, 'LeftFoot',   0.38 + pullL * 0.25, 0, 0);
+      setBoneOffset(ud, 'RightUpLeg', 0.22 + pullR * 0.52,  0.10,  0.18 + pullR * 0.16);
+      setBoneOffset(ud, 'RightLeg',  -0.28 - pullR * 0.78, 0, 0);
+      setBoneOffset(ud, 'RightFoot',  0.38 + pullR * 0.25, 0, 0);
+
+      // Brazo izquierdo apoyado adelante jalando el cuerpo en ciclos fluidos
+      setBoneOffset(ud, 'LeftArm',     -1.78 + sC * 0.48 * crawlMove, 0.18, -0.32 - Math.max(0, cC) * 0.14 * crawlMove);
+      setBoneOffset(ud, 'LeftForeArm', -0.92 - Math.max(0, -cC) * 0.48 * crawlMove, 0.25, 0);
+      setBoneOffset(ud, 'LeftHand',     0.20, 0, 0);
+
+      // Mano derecha sostiene la PISTOLA apuntando al frente con IK 2-Bone!
+      const showPistol = !ud.fpBodyOnly && ud.currentWep && ud.currentSpec?.slot === 2;
+      if (ud.handSocket) {
+        ud.handSocket.visible = !!showPistol;
+        if (showPistol) {
+          const recZ = (ud.recoilKick || 0) * 0.032;
+          const recX = (ud.recoilKick || 0) * 0.14;
+          ud.handSocket.position.set(-0.15 + sC * 0.015 * crawlMove, 0.36 + breathC * 0.01, 0.48 - recZ);
+          _eTmp.set(Math.max(-0.55, Math.min(0.45, -(aimPitch || 0))) - recX, 0.04, 0, 'XYZ');
+          ud.handSocket.quaternion.setFromEuler(_eTmp);
+
+          ['RightArm', 'RightForeArm', 'RightHand'].forEach((bn) => {
+            if (ud.bones[bn] && ud.restQuats[bn]) ud.bones[bn].quaternion.copy(ud.restQuats[bn]);
+          });
+          charRoot.updateMatrixWorld(true);
+          const wUd = ud.currentWep.userData;
+          if (wUd?.gripNode && wUd?.muzzleNode) {
+            wUd.gripNode.getWorldPosition(_gripWorld);
+            wUd.muzzleNode.getWorldPosition(_muzWorld);
+            _wepFwdDir.subVectors(_muzWorld, _gripWorld).normalize();
+            _wepUpVec.set(0, 1, 0).applyQuaternion(ud.handSocket.getWorldQuaternion(_qTmp)).normalize();
+            _wepLeftDir.crossVectors(_wepUpVec, _wepFwdDir).normalize();
+            _wepRightDir.copy(_wepLeftDir).negate();
+            _wepUpVec.crossVectors(_wepFwdDir, _wepLeftDir).normalize();
+            _hxR.copy(_wepUpVec); _hyR.copy(_wepFwdDir); _hzR.copy(_wepLeftDir);
+            _rTarget.copy(_gripWorld).addScaledVector(_wepRightDir, 0.008);
+            _poleBlendR.set(-0.62, 0.26, 0.14);
+            solveTwoBoneArmIKFull(charRoot, ud.bones.RightArm, ud.bones.RightForeArm, ud.bones.RightHand, ud.bones.RightHandMiddle1, _rTarget, _hxR, _hyR, _hzR, _poleBlendR);
+          }
+        }
+      }
+      if (!showPistol) {
+        setBoneOffset(ud, 'RightArm',     -1.65 - sC * 0.40 * crawlMove, -0.15, 0.30);
+        setBoneOffset(ud, 'RightForeArm', -0.82 - Math.max(0, cC) * 0.42 * crawlMove, -0.20, 0);
+      }
       return;
     }
   } else if (ud.model) {
-    ud.model.rotation.x = 0;
+    ud.model.rotation.set(0, 0, 0);
     ud.model.position.z = 0;
   }
   if (ud.handSocket && !ud.fpBodyOnly) ud.handSocket.visible = true;
@@ -1571,7 +1773,7 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
         const lift = Math.sin(boltProg * Math.PI) * 0.06;
         _rTarget.copy(_gripWorld).addScaledVector(_wepRightDir, 0.045).addScaledVector(_wepUpVec, 0.04 + lift).addScaledVector(_wepFwdDir, 0.02 - pull);
       } else {
-        _rTarget.copy(_gripWorld).addScaledVector(_wepRightDir, 0.012);
+        _rTarget.copy(_gripWorld).addScaledVector(_wepRightDir, 0.006).addScaledVector(_wepFwdDir, 0.006);
       }
       solveTwoBoneArmIKFull(charRoot, ud.bones.RightArm, ud.bones.RightForeArm, ud.bones.RightHand, ud.bones.RightHandMiddle1, _rTarget, _hxR, _hyR, _hzR, _poleBlendR);
 
@@ -1600,7 +1802,7 @@ export function animateSwatCharacter(charRoot, speedNorm, dt, grounded = true, f
         _hzL.copy(_wepRightDir);
         solveTwoBoneArmIKFull(charRoot, ud.bones.LeftArm, ud.bones.LeftForeArm, ud.bones.LeftHand, ud.bones.LeftHandMiddle1, _lTarget, _hxL, _hyL, _hzL, _poleBlendL);
       } else {
-        _lTarget.copy(_foreWorld).addScaledVector(_wepUpVec, -0.014).addScaledVector(_wepLeftDir, 0.008);
+        _lTarget.copy(_foreWorld).addScaledVector(_wepUpVec, -0.018).addScaledVector(_wepLeftDir, 0.004);
         _hxL.copy(_wepFwdDir).negate();
         _hyL.copy(_wepRightDir);
         _hzL.copy(_wepUpVec);
