@@ -5,6 +5,7 @@ let supabaseReady = false;
 let saveDebounceTimer = null;
 let inboxChannel = null;
 let onlinePresenceChannel = null;
+let cachedJugadorRowId = null;
 
 function readJsonLS(key, fallback) {
   try {
@@ -15,22 +16,21 @@ function readJsonLS(key, fallback) {
   }
 }
 
-// Genera un ID numérico corto y determinista (NXS-XXXXXX) a partir de un UUID o semilla aleatoria
-export function makePlayerCodeFromSeed(seedStr) {
-  if (!seedStr) {
-    const n = 100000 + Math.floor(Math.random() * 900000);
-    return `NXS-${n}`;
-  }
+export function makeNumericIdFromSeed(seedStr) {
+  if (!seedStr) return String(100000 + Math.floor(Math.random() * 900000));
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seedStr.length; i++) {
     h ^= seedStr.charCodeAt(i);
     h = Math.imul(h, 16777619) >>> 0;
   }
-  const num = 100000 + (h % 900000);
-  return `NXS-${num}`;
+  return String(100000 + (h % 900000));
 }
 
-// Parseador universal para logros de versiones antiguas (array de strings, array de objetos, mapa {id:true}, o JSON string!)
+function cleanNumericCode(raw, fallbackSeed) {
+  const digits = String(raw ?? '').replace(/\D+/g, '');
+  return digits.length > 0 ? digits : makeNumericIdFromSeed(fallbackSeed);
+}
+
 function extractLegacyLogros(raw, metaOut = null) {
   const ids = [];
   if (!raw) return ids;
@@ -49,14 +49,14 @@ function extractLegacyLogros(raw, metaOut = null) {
         const unlocked = (item.unlocked === undefined && item.desbloqueado === undefined && item.done === undefined)
           ? true
           : !!(item.unlocked || item.desbloqueado || item.done);
-        const id = item.id || item.key || item.codigo || item.nombre || item.name;
+        const id = item.id || item.logro_id || item.key || item.codigo || item.nombre || item.name;
         if (unlocked && id) {
           const sid = String(id).trim();
           ids.push(sid);
           if (metaOut) {
             metaOut[sid] = {
               name: item.name || item.nombre || item.titulo || sid,
-              desc: item.desc || item.descripcion || 'Logro heredado de versión anterior',
+              desc: item.desc || item.descripcion || 'Logro de tu cuenta',
               icon: item.icon || item.icono || '🏅'
             };
           }
@@ -75,7 +75,7 @@ function extractLegacyLogros(raw, metaOut = null) {
           if (metaOut) {
             metaOut[k] = {
               name: v.name || v.nombre || v.titulo || k,
-              desc: v.desc || v.descripcion || 'Logro heredado de versión anterior',
+              desc: v.desc || v.descripcion || 'Logro de tu cuenta',
               icon: v.icon || v.icono || '🏅'
             };
           }
@@ -86,7 +86,6 @@ function extractLegacyLogros(raw, metaOut = null) {
   return Array.from(new Set(ids));
 }
 
-// Recupera logros guardados en localStorage de versiones anteriores del juego (2D / motor ligero)
 function scanLocalStorageLegacyLogros(metaOut) {
   const recovered = [];
   try {
@@ -94,7 +93,7 @@ function scanLocalStorageLegacyLogros(metaOut) {
       const k = localStorage.key(i);
       if (!k) continue;
       const kl = k.toLowerCase();
-      if (kl === 'nxs3d_logros') continue;
+      if (kl === 'nxs3d_logros' || kl === 'nxs3d_logros_meta') continue;
       if (kl.includes('logro') || kl.includes('achiev') || (kl.includes('nxs') && (kl.includes('save') || kl.includes('perfil') || kl.includes('player') || kl.includes('data')))) {
         const raw = localStorage.getItem(k);
         if (!raw) continue;
@@ -122,7 +121,7 @@ export const profile = {
   email: null,
   avatarUrl: localStorage.getItem('nxs3d_avatar') || '',
   isGoogle: false,
-  playerCode: localStorage.getItem('nxs3d_player_code') || makePlayerCodeFromSeed(savedPeerId),
+  playerCode: cleanNumericCode(localStorage.getItem('nxs3d_player_code'), savedPeerId),
   tag: (localStorage.getItem('nxs3d_name') || 'OPERADOR').trim() || 'OPERADOR',
   naes: Math.max(0, parseInt(localStorage.getItem('nxs3d_naes') || '1200', 10) || 1200),
   skin: localStorage.getItem('nxs3d_skin') || 'sas_black',
@@ -134,20 +133,18 @@ export const profile = {
   ownedSkins: readJsonLS('nxs3d_owned_skins', ['sas_black']),
   logros: readJsonLS('nxs3d_logros', []),
   legacyLogroMeta: readJsonLS('nxs3d_logros_meta', {}),
-  friends: readJsonLS('nxs3d_friends', []), // [{ id, playerCode, tag, avatarUrl, skin, headgear, wep }]
+  friends: readJsonLS('nxs3d_friends', []),
   bajas_totales: parseInt(localStorage.getItem('nxs3d_kills') || '0', 10) || 0,
   jefes_derrotados: parseInt(localStorage.getItem('nxs3d_bosses') || '0', 10) || 0,
   ronda_maxima: parseInt(localStorage.getItem('nxs3d_maxwave') || '0', 10) || 0,
   partidas_jugadas: parseInt(localStorage.getItem('nxs3d_matches') || '0', 10) || 0,
-  extraApariencia: {}
+  extraApariencia: {},
+  extraEstadisticas: {}
 };
 
-// Recuperar logros de versiones anteriores guardados localmente al arrancar
 {
   const legacyLocal = scanLocalStorageLegacyLogros(profile.legacyLogroMeta);
-  if (legacyLocal.length) {
-    profile.logros = Array.from(new Set([...profile.logros, ...legacyLocal]));
-  }
+  if (legacyLocal.length) profile.logros = Array.from(new Set([...profile.logros, ...legacyLocal]));
 }
 
 export function getMyAccountId() {
@@ -155,7 +152,7 @@ export function getMyAccountId() {
 }
 
 function sanitizeProfile() {
-  if (!profile.playerCode) profile.playerCode = makePlayerCodeFromSeed(getMyAccountId());
+  profile.playerCode = cleanNumericCode(profile.playerCode, getMyAccountId());
   if (!Array.isArray(profile.ownedWeapons)) profile.ownedWeapons = ['glock18', 'ak47'];
   if (!profile.ownedWeapons.includes('glock18')) profile.ownedWeapons.push('glock18');
   if (!profile.ownedWeapons.includes('ak47')) profile.ownedWeapons.push('ak47');
@@ -241,6 +238,7 @@ export async function initSupabaseSession(onProfileUpdated) {
         profile.email = null;
         profile.avatarUrl = '';
         profile.isGoogle = false;
+        cachedJugadorRowId = null;
         saveProfileLocal();
       }
       await subscribePersonalInboxAndPresence();
@@ -259,6 +257,58 @@ function extractGoogleAvatar(user) {
   return m.avatar_url || m.picture || id0.avatar_url || id0.picture || '';
 }
 
+async function loadRealFriendsFromTable(myUuid) {
+  if (!supabase || !myUuid) return;
+  try {
+    const { data: rels, error } = await supabase
+      .from('amigos')
+      .select('de, para, estado')
+      .or(`de.eq.${myUuid},para.eq.${myUuid}`)
+      .eq('estado', 'aceptado');
+    if (error || !Array.isArray(rels)) return;
+
+    const friendUuids = Array.from(new Set(
+      rels.map((r) => (r.de === myUuid ? r.para : r.de)).filter((id) => id && id !== myUuid)
+    ));
+    if (friendUuids.length === 0) {
+      profile.friends = [];
+      return;
+    }
+
+    const [pRes, jRes] = await Promise.all([
+      supabase.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').in('id', friendUuids),
+      supabase.from('jugadores').select('id, auth_id, tag, avatar_url, apariencia').or(`id.in.(${friendUuids.join(',')}),auth_id.in.(${friendUuids.join(',')})`)
+    ]);
+
+    const perfilMap = new Map();
+    for (const p of (pRes.data || [])) perfilMap.set(p.id, p);
+    const jugMap = new Map();
+    for (const j of (jRes.data || [])) {
+      if (j.id) jugMap.set(j.id, j);
+      if (j.auth_id) jugMap.set(j.auth_id, j);
+    }
+
+    profile.friends = friendUuids.map((fid) => {
+      const p = perfilMap.get(fid);
+      const j = jugMap.get(fid);
+      const ap = (p?.apariencia && typeof p.apariencia === 'object') ? p.apariencia : ((j?.apariencia && typeof j.apariencia === 'object') ? j.apariencia : {});
+      const displayTag = (p?.apodo_elegido && p?.apodo) ? p.apodo : (p?.apodo || p?.tag || j?.tag || 'OPERADOR');
+      const numId = p?.numero != null ? String(p.numero) : cleanNumericCode(ap.playerCode, fid);
+      return {
+        id: fid,
+        playerCode: numId,
+        tag: String(displayTag).slice(0, 18),
+        avatarUrl: p?.foto_url || j?.avatar_url || ap.avatarUrl || '',
+        skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'woodland',
+        headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'helmet',
+        wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'm16a4'
+      };
+    });
+  } catch (e) {
+    console.warn('Error cargando amigos:', e?.message);
+  }
+}
+
 export async function loadCloudProfile(user) {
   if (!supabase || !user) return;
   profile.userId = user.id;
@@ -266,67 +316,104 @@ export async function loadCloudProfile(user) {
   profile.isGoogle = true;
   const gAvatar = extractGoogleAvatar(user);
   if (gAvatar) profile.avatarUrl = gAvatar;
-  profile.playerCode = makePlayerCodeFromSeed(user.id);
 
   const fallbackTag = user.user_metadata?.full_name || user.user_metadata?.name || (user.email ? user.email.split('@')[0] : 'OPERADOR');
 
   try {
-    let row = null;
-    const r1 = await supabase.from('jugadores_nxs').select('*').eq('id', user.id).maybeSingle();
-    if (!r1.error && r1.data) row = r1.data;
-
-    // Respaldo por email si el registro antiguo en jugadores_nxs tenía otro UUID
-    if (!row && user.email) {
-      const r2 = await supabase.from('jugadores_nxs').select('*').eq('email', user.email).maybeSingle();
-      if (!r2.error && r2.data) row = r2.data;
+    // 1) Cargar fila real de public.perfiles (trae numero, apodo/tag, foto_url, logros[], estadisticas, apariencia)
+    let perfilRow = null;
+    const pr1 = await supabase.from('perfiles').select('*').eq('id', user.id).maybeSingle();
+    if (!pr1.error && pr1.data) perfilRow = pr1.data;
+    if (!perfilRow && user.email) {
+      const pr2 = await supabase.from('perfiles').select('*').eq('email', user.email).maybeSingle();
+      if (!pr2.error && pr2.data) perfilRow = pr2.data;
     }
 
-    if (row) {
-      if (row.tag) profile.tag = String(row.tag).slice(0, 16);
-      profile.bajas_totales = Math.max(profile.bajas_totales, Number(row.bajas_totales) || 0);
-      profile.jefes_derrotados = Math.max(profile.jefes_derrotados, Number(row.jefes_derrotados) || 0);
-      profile.ronda_maxima = Math.max(profile.ronda_maxima, Number(row.ronda_maxima) || 0);
-      profile.partidas_jugadas = Math.max(profile.partidas_jugadas, Number(row.partidas_jugadas) || 0);
+    // 2) Cargar fila de public.jugadores (estadísticas totales y avatar)
+    let jugRow = null;
+    const jr1 = await supabase.from('jugadores').select('*').eq('auth_id', user.id).maybeSingle();
+    if (!jr1.error && jr1.data) jugRow = jr1.data;
+    if (!jugRow) {
+      const jr2 = await supabase.from('jugadores').select('*').eq('id', user.id).maybeSingle();
+      if (!jr2.error && jr2.data) jugRow = jr2.data;
+    }
+    if (!jugRow && user.email) {
+      const jr3 = await supabase.from('jugadores').select('*').eq('email', user.email).maybeSingle();
+      if (!jr3.error && jr3.data) jugRow = jr3.data;
+    }
+    if (jugRow?.id) cachedJugadorRowId = jugRow.id;
 
-      // Parsear logros en CUALQUIER formato de versiones anteriores (array, objeto, JSON string, o dentro de apariencia!)
-      const cloudFromCol = extractLegacyLogros(row.logros, profile.legacyLogroMeta);
-      const ap = (row.apariencia && typeof row.apariencia === 'object') ? row.apariencia : {};
-      const cloudFromAp  = extractLegacyLogros(ap.logros || ap.achievements, profile.legacyLogroMeta);
-      profile.logros = Array.from(new Set([...cloudFromCol, ...cloudFromAp, ...profile.logros]));
-
-      profile.extraApariencia = { ...ap };
-      if (!profile.avatarUrl && ap.avatarUrl) profile.avatarUrl = ap.avatarUrl;
-      if (ap.playerCode) profile.playerCode = ap.playerCode;
-      if (typeof ap.naes === 'number' && Number.isFinite(ap.naes)) {
-        profile.naes = Math.max(ap.naes, profile.naes);
+    // 3) Cargar logros históricos desde public.logros_jugador por email
+    let logrosTablaIds = [];
+    if (user.email) {
+      const lr = await supabase.from('logros_jugador').select('logro_id').eq('jugador_email', user.email);
+      if (!lr.error && Array.isArray(lr.data)) {
+        logrosTablaIds = lr.data.map((r) => String(r.logro_id || '').trim()).filter(Boolean);
       }
-      if (Array.isArray(ap.ownedWeapons)) profile.ownedWeapons = Array.from(new Set([...ap.ownedWeapons, ...profile.ownedWeapons]));
-      if (Array.isArray(ap.ownedHeadgear)) profile.ownedHeadgear = Array.from(new Set([...ap.ownedHeadgear, ...profile.ownedHeadgear]));
-      if (Array.isArray(ap.ownedSkins)) profile.ownedSkins = Array.from(new Set([...ap.ownedSkins, ...profile.ownedSkins]));
-      if (Array.isArray(ap.friends)) {
-        const byId = new Map();
-        for (const f of [...ap.friends, ...profile.friends]) {
-          if (f && (f.id || f.playerCode)) byId.set(f.id || f.playerCode, f);
-        }
-        profile.friends = Array.from(byId.values());
-      }
-      if (ap.skin && SWAT_SKINS[ap.skin]) profile.skin = ap.skin;
-      if (ap.headgear && HEADGEAR_MODES[ap.headgear]) profile.headgear = ap.headgear;
-      if (ap.primary && WEAPON_DB[ap.primary]) profile.primary = ap.primary;
-      if (ap.secondary && WEAPON_DB[ap.secondary]) profile.secondary = ap.secondary;
+    }
 
-      // Desbloquear automáticamente los logros que ya cumples por tus estadísticas acumuladas en la nube!
-      checkAndUnlockAchievements(null);
-      saveProfileLocal();
-      await saveCloudProfile(false);
+    // Aplicar ID numérico original (`perfiles.numero`) — SOLO NÚMEROS, sin letras!
+    if (perfilRow && perfilRow.numero != null && String(perfilRow.numero).trim() !== '') {
+      profile.playerCode = String(perfilRow.numero).replace(/\D+/g, '') || makeNumericIdFromSeed(user.id);
     } else {
-      if (profile.tag === 'OPERADOR') profile.tag = String(fallbackTag).slice(0, 16);
-      checkAndUnlockAchievements(null);
-      saveProfileLocal();
-      await saveCloudProfile(true);
+      profile.playerCode = makeNumericIdFromSeed(user.id);
     }
+
+    // Nombre / apodo original
+    const cloudTag = (perfilRow?.apodo_elegido && perfilRow?.apodo)
+      ? perfilRow.apodo
+      : (perfilRow?.apodo || perfilRow?.tag || jugRow?.tag || '');
+    if (cloudTag) profile.tag = String(cloudTag).slice(0, 18);
+    else if (profile.tag === 'OPERADOR') profile.tag = String(fallbackTag).slice(0, 18);
+
+    // Foto de perfil: prioridad Google Auth -> perfiles.foto_url -> jugadores.avatar_url
+    if (!profile.avatarUrl) {
+      profile.avatarUrl = perfilRow?.foto_url || jugRow?.avatar_url || '';
+    }
+
+    // Estadísticas combinadas de `perfiles.estadisticas` y `jugadores`
+    const est = (perfilRow?.estadisticas && typeof perfilRow.estadisticas === 'object') ? perfilRow.estadisticas : {};
+    profile.extraEstadisticas = { ...est };
+    const estKills   = Number(est.bajas_totales ?? est.bajas ?? est.kills ?? 0) || 0;
+    const estBosses  = Number(est.jefes_derrotados ?? est.jefes ?? est.bosses ?? 0) || 0;
+    const estMaxWave = Number(est.ronda_maxima ?? est.ronda ?? est.maxWave ?? 0) || 0;
+    const estMatches = Number(est.partidas_jugadas ?? est.partidas ?? est.matches ?? 0) || 0;
+
+    profile.bajas_totales    = Math.max(profile.bajas_totales, estKills, Number(jugRow?.bajas_totales) || 0);
+    profile.jefes_derrotados = Math.max(profile.jefes_derrotados, estBosses, Number(jugRow?.jefes_derrotados) || 0);
+    profile.ronda_maxima     = Math.max(profile.ronda_maxima, estMaxWave, Number(jugRow?.ronda_maxima) || 0);
+    profile.partidas_jugadas = Math.max(profile.partidas_jugadas, estMatches, Number(jugRow?.partidas_jugadas) || 0);
+
+    // Logros combinados de `perfiles.logros` (ARRAY) + `logros_jugador` (por email) + `apariencia` + locales
+    const apP = (perfilRow?.apariencia && typeof perfilRow.apariencia === 'object') ? perfilRow.apariencia : {};
+    const apJ = (jugRow?.apariencia && typeof jugRow.apariencia === 'object') ? jugRow.apariencia : {};
+    const ap = { ...apJ, ...apP };
+    profile.extraApariencia = { ...ap };
+
+    const fromPerfilArr = extractLegacyLogros(perfilRow?.logros, profile.legacyLogroMeta);
+    const fromAp        = extractLegacyLogros(ap.logros || ap.achievements, profile.legacyLogroMeta);
+    profile.logros = Array.from(new Set([...fromPerfilArr, ...logrosTablaIds, ...fromAp, ...profile.logros]));
+
+    // Economía Naes y almacén guardado en apariencia
+    if (typeof ap.naes === 'number' && Number.isFinite(ap.naes)) {
+      profile.naes = Math.max(ap.naes, profile.naes);
+    }
+    if (Array.isArray(ap.ownedWeapons)) profile.ownedWeapons = Array.from(new Set([...ap.ownedWeapons, ...profile.ownedWeapons]));
+    if (Array.isArray(ap.ownedHeadgear)) profile.ownedHeadgear = Array.from(new Set([...ap.ownedHeadgear, ...profile.ownedHeadgear]));
+    if (Array.isArray(ap.ownedSkins)) profile.ownedSkins = Array.from(new Set([...ap.ownedSkins, ...profile.ownedSkins]));
+    if (ap.skin && SWAT_SKINS[ap.skin]) profile.skin = ap.skin;
+    if (ap.headgear && HEADGEAR_MODES[ap.headgear]) profile.headgear = ap.headgear;
+    if (ap.primary && WEAPON_DB[ap.primary]) profile.primary = ap.primary;
+    if (ap.secondary && WEAPON_DB[ap.secondary]) profile.secondary = ap.secondary;
+
+    // 4) Cargar lista real de amigos desde public.amigos (estado = 'aceptado')
+    await loadRealFriendsFromTable(user.id);
+
+    checkAndUnlockAchievements(null);
+    saveProfileLocal();
+    await saveCloudProfile(false);
   } catch (e) {
-    console.warn('Error leyendo jugadores_nxs:', e?.message);
+    console.warn('Error cargando perfil Supabase:', e?.message);
   }
 }
 
@@ -334,38 +421,91 @@ export async function saveCloudProfile(immediate = false) {
   saveProfileLocal();
   if (!supabase || !profile.userId) return;
   const doSave = async () => {
+    const nowIso = new Date().toISOString();
+    const mergedAp = {
+      ...(profile.extraApariencia || {}),
+      avatarUrl: profile.avatarUrl || '',
+      skin: profile.skin,
+      headgear: profile.headgear,
+      primary: profile.primary,
+      secondary: profile.secondary,
+      naes: Math.floor(profile.naes),
+      ownedWeapons: profile.ownedWeapons,
+      ownedHeadgear: profile.ownedHeadgear,
+      ownedSkins: profile.ownedSkins
+    };
+    profile.extraApariencia = mergedAp;
+
+    const mergedEst = {
+      ...(profile.extraEstadisticas || {}),
+      bajas_totales: profile.bajas_totales,
+      jefes_derrotados: profile.jefes_derrotados,
+      ronda_maxima: profile.ronda_maxima,
+      partidas_jugadas: profile.partidas_jugadas
+    };
+    profile.extraEstadisticas = mergedEst;
+
+    // 1) Actualizar public.perfiles (respetando el `numero` original!)
     try {
-      const mergedAp = {
-        ...(profile.extraApariencia || {}),
-        playerCode: profile.playerCode,
-        avatarUrl: profile.avatarUrl || '',
-        skin: profile.skin,
-        headgear: profile.headgear,
-        primary: profile.primary,
-        secondary: profile.secondary,
-        naes: Math.floor(profile.naes),
-        ownedWeapons: profile.ownedWeapons,
-        ownedHeadgear: profile.ownedHeadgear,
-        ownedSkins: profile.ownedSkins,
-        friends: profile.friends
-      };
-      profile.extraApariencia = mergedAp;
-      await supabase.from('jugadores_nxs').upsert({
-        id: profile.userId,
-        email: profile.email || '',
+      const upd = await supabase.from('perfiles').update({
         tag: profile.tag,
+        apodo: profile.tag,
+        email: profile.email || '',
+        foto_url: profile.avatarUrl || '',
         apariencia: mergedAp,
         logros: profile.logros,
-        bajas_totales: profile.bajas_totales,
-        jefes_derrotados: profile.jefes_derrotados,
-        ronda_maxima: profile.ronda_maxima,
-        partidas_jugadas: profile.partidas_jugadas,
-        actualizado_en: new Date().toISOString()
-      }, { onConflict: 'id' });
+        estadisticas: mergedEst,
+        ultimo_acceso: nowIso
+      }).eq('id', profile.userId).select('id, numero').maybeSingle();
+
+      if (!upd.data) {
+        const ins = await supabase.from('perfiles').upsert({
+          id: profile.userId,
+          tag: profile.tag,
+          apodo: profile.tag,
+          apodo_elegido: true,
+          email: profile.email || '',
+          foto_url: profile.avatarUrl || '',
+          apariencia: mergedAp,
+          logros: profile.logros,
+          estadisticas: mergedEst,
+          ultimo_acceso: nowIso
+        }, { onConflict: 'id' }).select('numero').maybeSingle();
+        if (ins.data?.numero != null) {
+          profile.playerCode = String(ins.data.numero).replace(/\D+/g, '');
+          saveProfileLocal();
+        }
+      } else if (upd.data.numero != null) {
+        profile.playerCode = String(upd.data.numero).replace(/\D+/g, '');
+        saveProfileLocal();
+      }
     } catch (e) {
-      console.warn('Error guardando jugadores_nxs:', e?.message);
+      console.warn('Error guardando perfiles:', e?.message);
     }
+
+    // 2) Sincronizar public.jugadores
+    try {
+      const jPayload = {
+        auth_id: profile.userId,
+        email: profile.email || '',
+        tag: profile.tag,
+        avatar_url: profile.avatarUrl || '',
+        apariencia: mergedAp,
+        bajas_totales: profile.bajas_totales,
+        ronda_maxima: profile.ronda_maxima,
+        jefes_derrotados: profile.jefes_derrotados,
+        partidas_jugadas: profile.partidas_jugadas,
+        ultimo_acceso: nowIso
+      };
+      if (cachedJugadorRowId) {
+        await supabase.from('jugadores').update(jPayload).eq('id', cachedJugadorRowId);
+      } else {
+        const res = await supabase.from('jugadores').upsert({ id: profile.userId, ...jPayload }, { onConflict: 'id' }).select('id').maybeSingle();
+        if (res.data?.id) cachedJugadorRowId = res.data.id;
+      }
+    } catch {}
   };
+
   if (immediate) {
     clearTimeout(saveDebounceTimer);
     await doSave();
@@ -373,6 +513,20 @@ export async function saveCloudProfile(immediate = false) {
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = setTimeout(doSave, 1100);
   }
+}
+
+async function persistAchievementToLogrosJugador(logroId) {
+  if (!supabase || !profile.email || !logroId) return;
+  try {
+    const ex = await supabase.from('logros_jugador').select('id').eq('jugador_email', profile.email).eq('logro_id', logroId).maybeSingle();
+    if (!ex.data) {
+      await supabase.from('logros_jugador').insert({
+        jugador_email: profile.email,
+        logro_id: logroId,
+        desbloqueado_en: new Date().toISOString()
+      });
+    }
+  } catch {}
 }
 
 export async function loginWithGoogle() {
@@ -393,6 +547,7 @@ export async function logoutGoogle() {
   profile.email = null;
   profile.avatarUrl = '';
   profile.isGoogle = false;
+  cachedJugadorRowId = null;
   saveProfileLocal();
 }
 
@@ -403,6 +558,7 @@ export function checkAndUnlockAchievements(onUnlock) {
       profile.logros.push(a.id);
       profile.naes += a.reward;
       unlockedAny = true;
+      persistAchievementToLogrosJugador(a.id);
       onUnlock?.(a);
     }
   }
@@ -410,14 +566,11 @@ export function checkAndUnlockAchievements(onUnlock) {
   return unlockedAny;
 }
 
-// =========================================================================
-// SISTEMA DE AMIGOS POR ID + PRESENCIA EN LÍNEA + INVITACIONES EN VIVO
-// =========================================================================
 export async function addFriendByIdOrTag(queryRaw) {
   const q = String(queryRaw || '').trim();
-  if (q.length < 3) return { error: 'Escribe un ID válido (ej: NXS-123456)' };
-  const qUp = q.toUpperCase();
-  if (qUp === profile.playerCode.toUpperCase() || q === getMyAccountId()) {
+  if (!q) return { error: 'Escribe el ID numérico o nombre del jugador' };
+  const digitsOnly = q.replace(/\D+/g, '');
+  if (q === profile.playerCode || (digitsOnly && digitsOnly === profile.playerCode && /^\d+$/.test(q)) || q === getMyAccountId()) {
     return { error: 'Ese es tu propio ID' };
   }
 
@@ -425,67 +578,75 @@ export async function addFriendByIdOrTag(queryRaw) {
   const sb = await ensureSupabaseClient();
   if (sb) {
     try {
-      // 1) Buscar por playerCode dentro de apariencia JSONB
-      const rCode = await sb.from('jugadores_nxs').select('id, tag, apariencia').filter('apariencia->>playerCode', 'eq', qUp).maybeSingle();
-      if (!rCode.error && rCode.data) found = rCode.data;
-      // 2) Buscar por UUID exacto si pegaron UUID
+      if (/^\d+$/.test(q)) {
+        const rNum = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').eq('numero', Number(q)).maybeSingle();
+        if (!rNum.error && rNum.data) found = rNum.data;
+      }
       if (!found && q.length >= 24 && q.includes('-')) {
-        const rUuid = await sb.from('jugadores_nxs').select('id, tag, apariencia').eq('id', q).maybeSingle();
+        const rUuid = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').eq('id', q).maybeSingle();
         if (!rUuid.error && rUuid.data) found = rUuid.data;
       }
-      // 3) Buscar por tag exacto (insensible a mayúsculas)
       if (!found) {
-        const rTag = await sb.from('jugadores_nxs').select('id, tag, apariencia').ilike('tag', q).limit(1).maybeSingle();
-        if (!rTag.error && rTag.data) found = rTag.data;
+        const rAp = await sb.from('perfiles').select('id, tag, apodo, apodo_elegido, numero, foto_url, apariencia').or(`apodo.ilike.${q},tag.ilike.${q}`).limit(1).maybeSingle();
+        if (!rAp.error && rAp.data) found = rAp.data;
       }
     } catch {}
   }
 
-  let friendObj;
-  if (found) {
-    const ap = (found.apariencia && typeof found.apariencia === 'object') ? found.apariencia : {};
-    friendObj = {
-      id: found.id,
-      playerCode: ap.playerCode || makePlayerCodeFromSeed(found.id),
-      tag: found.tag || 'OPERADOR',
-      avatarUrl: ap.avatarUrl || '',
-      skin: ap.skin || 'woodland',
-      headgear: ap.headgear || 'helmet',
-      wep: ap.primary || 'm16a4'
-    };
-  } else if (/^NXS-\d{6}$/i.test(qUp)) {
-    // Permite agregar también un amigo por su código NXS-XXXXXX aunque aún no haya subido su fila a la nube
-    friendObj = {
-      id: qUp,
-      playerCode: qUp,
-      tag: qUp,
-      avatarUrl: '',
-      skin: 'woodland',
-      headgear: 'helmet',
-      wep: 'm16a4'
-    };
-  } else {
-    return { error: 'No se encontró ningún jugador con ese ID' };
+  if (!found) {
+    return { error: 'No se encontró ningún jugador con ese ID en perfiles' };
+  }
+
+  const ap = (found.apariencia && typeof found.apariencia === 'object') ? found.apariencia : {};
+  const displayTag = (found.apodo_elegido && found.apodo) ? found.apodo : (found.apodo || found.tag || 'OPERADOR');
+  const friendObj = {
+    id: found.id,
+    playerCode: found.numero != null ? String(found.numero) : cleanNumericCode(ap.playerCode, found.id),
+    tag: String(displayTag).slice(0, 18),
+    avatarUrl: found.foto_url || ap.avatarUrl || '',
+    skin: ap.skin && SWAT_SKINS[ap.skin] ? ap.skin : 'woodland',
+    headgear: ap.headgear && HEADGEAR_MODES[ap.headgear] ? ap.headgear : 'helmet',
+    wep: ap.primary && WEAPON_DB[ap.primary] ? ap.primary : 'm16a4'
+  };
+
+  if (sb && profile.userId && found.id !== profile.userId) {
+    try {
+      const ex = await sb.from('amigos')
+        .select('de, para, estado')
+        .or(`and(de.eq.${profile.userId},para.eq.${found.id}),and(de.eq.${found.id},para.eq.${profile.userId})`)
+        .maybeSingle();
+      if (!ex.data) {
+        await sb.from('amigos').insert({
+          de: profile.userId,
+          para: found.id,
+          estado: 'aceptado',
+          creado_en: new Date().toISOString()
+        });
+      } else if (ex.data.estado !== 'aceptado') {
+        await sb.from('amigos').update({ estado: 'aceptado' }).eq('de', ex.data.de).eq('para', ex.data.para);
+      }
+    } catch {}
   }
 
   const dupIdx = profile.friends.findIndex((f) => f.id === friendObj.id || f.playerCode === friendObj.playerCode);
-  if (dupIdx >= 0) {
-    profile.friends[dupIdx] = friendObj;
-  } else {
-    profile.friends.push(friendObj);
-  }
-  await saveCloudProfile(true);
+  if (dupIdx >= 0) profile.friends[dupIdx] = friendObj;
+  else profile.friends.push(friendObj);
+  saveProfileLocal();
   return { friend: friendObj, error: null };
 }
 
 export async function removeFriend(friendId) {
   profile.friends = profile.friends.filter((f) => f.id !== friendId && f.playerCode !== friendId);
-  await saveCloudProfile(true);
+  saveProfileLocal();
+  if (supabase && profile.userId && friendId && friendId.includes('-')) {
+    try {
+      await supabase.from('amigos')
+        .delete()
+        .or(`and(de.eq.${profile.userId},para.eq.${friendId}),and(de.eq.${friendId},para.eq.${profile.userId})`);
+    } catch {}
+  }
 }
 
-// =========================================================================
-// MULTIJUGADOR EN TIEMPO REAL (salas_nxs + SUPABASE REALTIME + INVITACIONES DIRECTAS)
-// =========================================================================
 export const mp = {
   myPeerId: savedPeerId,
   active: false,
@@ -513,7 +674,6 @@ async function subscribePersonalInboxAndPresence() {
   if (inboxChannel) { try { await supabase.removeChannel(inboxChannel); } catch {} inboxChannel = null; }
   if (onlinePresenceChannel) { try { await supabase.removeChannel(onlinePresenceChannel); } catch {} onlinePresenceChannel = null; }
 
-  // Canal de invitaciones directas (escucha tanto por UUID como por playerCode)
   const ich = supabase.channel('nxs_global_invites', { config: { broadcast: { self: false } } });
   ich.on('broadcast', { event: 'invite' }, ({ payload }) => {
     if (!payload) return;
@@ -524,7 +684,6 @@ async function subscribePersonalInboxAndPresence() {
   ich.subscribe();
   inboxChannel = ich;
 
-  // Presencia global para mostrar punto verde "EN LÍNEA" en tu lista de amigos
   const pch = supabase.channel('nxs_online_users', { config: { presence: { key: myId } } });
   pch.on('presence', { event: 'sync' }, () => {
     onlineFriendIds.clear();
@@ -532,7 +691,7 @@ async function subscribePersonalInboxAndPresence() {
     for (const k of Object.keys(st)) {
       onlineFriendIds.add(k);
       const arr = st[k];
-      if (arr && arr[0]?.playerCode) onlineFriendIds.add(arr[0].playerCode);
+      if (arr && arr[0]?.playerCode) onlineFriendIds.add(String(arr[0].playerCode));
     }
     mp.onFriendOnlineChanged?.();
   });
@@ -637,13 +796,23 @@ async function subscribeRoomChannel(code) {
 }
 
 async function syncRoomRowMembers() {
-  if (!supabase || !mp.active || !mp.roomCode || !mp.isHost) return;
+  if (!supabase || !mp.active || !mp.roomCode) return;
+  const nowIso = new Date().toISOString();
   try {
-    await supabase.from('salas_nxs').update({
-      jugadores: mp.members,
-      jugadores_count: Math.max(1, mp.members.length),
-      ultimo_latido: new Date().toISOString()
-    }).eq('codigo', mp.roomCode);
+    if (mp.isHost) {
+      await supabase.from('salas_multiplayer').update({
+        num_jugadores: Math.max(1, mp.members.length),
+        ultimo_latido: nowIso
+      }).eq('codigo', mp.roomCode);
+    }
+    await supabase.from('sala_jugadores').upsert({
+      sala_codigo: mp.roomCode,
+      jugador_id: getMyAccountId(),
+      jugador_tag: profile.tag,
+      jugador_email: profile.email || '',
+      es_host: mp.isHost,
+      ultimo_latido: nowIso
+    }, { onConflict: 'sala_codigo,jugador_id' });
   } catch {}
 }
 
@@ -665,22 +834,35 @@ export async function createMultiplayerRoom({ map, diff, fillBots }) {
   const me = getMyMemberObj();
   mp.members = [me];
 
+  const nowIso = new Date().toISOString();
   const row = {
     codigo: code,
     nombre: `Sala de ${profile.tag}`,
-    host_id: me.id,
-    host_tag: profile.tag,
     mapa: map,
     dificultad: diff,
+    host_id: me.id,
+    host_tag: profile.tag,
+    host_email: profile.email || '',
     rellenar_bots: !!fillBots,
     estado: 'lobby',
-    jugadores: [me],
-    jugadores_count: 1,
-    ultimo_latido: new Date().toISOString()
+    num_jugadores: 1,
+    creada_en: nowIso,
+    ultimo_latido: nowIso
   };
   mp.roomInfo = row;
 
-  try { await sb.from('salas_nxs').upsert(row, { onConflict: 'codigo' }); } catch {}
+  try {
+    await sb.from('salas_multiplayer').upsert(row, { onConflict: 'codigo' });
+    await sb.from('sala_jugadores').upsert({
+      sala_codigo: code,
+      jugador_id: me.id,
+      jugador_tag: profile.tag,
+      jugador_email: profile.email || '',
+      es_host: true,
+      ultimo_latido: nowIso
+    });
+  } catch {}
+
   await subscribeRoomChannel(code);
   clearInterval(mp.heartbeatTimer);
   mp.heartbeatTimer = setInterval(syncRoomRowMembers, 12000);
@@ -696,7 +878,7 @@ export async function joinMultiplayerRoom(rawCode) {
 
   let info = null;
   try {
-    const { data } = await sb.from('salas_nxs').select('*').eq('codigo', code).maybeSingle();
+    const { data } = await sb.from('salas_multiplayer').select('*').eq('codigo', code).maybeSingle();
     info = data || null;
   } catch {}
 
@@ -705,7 +887,20 @@ export async function joinMultiplayerRoom(rawCode) {
   mp.roomCode = code;
   mp.roomInfo = info || { codigo: code, mapa: 'port', dificultad: 'normal', rellenar_bots: false, host_tag: 'Amigo' };
 
+  try {
+    await sb.from('sala_jugadores').upsert({
+      sala_codigo: code,
+      jugador_id: getMyAccountId(),
+      jugador_tag: profile.tag,
+      jugador_email: profile.email || '',
+      es_host: false,
+      ultimo_latido: new Date().toISOString()
+    });
+  } catch {}
+
   await subscribeRoomChannel(code);
+  clearInterval(mp.heartbeatTimer);
+  mp.heartbeatTimer = setInterval(syncRoomRowMembers, 12000);
   return { code, info: mp.roomInfo, error: null };
 }
 
@@ -726,15 +921,18 @@ export async function leaveMultiplayerRoom() {
   mp.roomInfo = null;
   mp.members = [];
 
-  if (supabase && oldCode && wasHost) {
-    try { await supabase.from('salas_nxs').delete().eq('codigo', oldCode); } catch {}
+  if (supabase && oldCode) {
+    try {
+      await supabase.from('sala_jugadores').delete().eq('sala_codigo', oldCode).eq('jugador_id', getMyAccountId());
+      if (wasHost) await supabase.from('salas_multiplayer').delete().eq('codigo', oldCode);
+    } catch {}
   }
 }
 
 export async function broadcastMatchStart(payload) {
   if (!mp.active || !mp.channel) return;
   if (supabase && mp.isHost && mp.roomCode) {
-    try { await supabase.from('salas_nxs').update({ estado: 'playing', ultimo_latido: new Date().toISOString() }).eq('codigo', mp.roomCode); } catch {}
+    try { await supabase.from('salas_multiplayer').update({ estado: 'playing', ultimo_latido: new Date().toISOString() }).eq('codigo', mp.roomCode); } catch {}
   }
   mp.channel.send({ type: 'broadcast', event: 'start', payload });
 }

@@ -1763,15 +1763,27 @@ function openProfileModal() {
 }
 
 const LEGACY_LOGRO_NAMES = {
-  k1: { name: 'Primera Sangre (Clásico)', desc: 'Logro de versión anterior', icon: '🩸' },
-  k10: { name: 'Cazador 10 (Clásico)', desc: 'Logro de versión anterior', icon: '🎯' },
-  k25: { name: 'Exterminador 25 (Clásico)', desc: 'Logro de versión anterior', icon: '💀' },
-  k50: { name: 'Aniquilador 50 (Clásico)', desc: 'Logro de versión anterior', icon: '💀' },
-  k100: { name: 'Centurión 100 (Clásico)', desc: 'Logro de versión anterior', icon: '👑' },
-  r5: { name: 'Ronda 5 (Clásico)', desc: 'Logro de versión anterior', icon: '🔥' },
-  r10: { name: 'Ronda 10 (Clásico)', desc: 'Logro de versión anterior', icon: '🏆' },
-  boss1: { name: 'Matador de Jefes (Clásico)', desc: 'Logro de versión anterior', icon: '🛡️' },
-  primera_sangre: { name: 'Primera Sangre (Clásico)', desc: 'Logro de versión anterior', icon: '🩸' }
+  k1: { name: 'Primera Sangre', desc: 'Logro de versión anterior', icon: '🩸' },
+  k10: { name: 'Cazador (10 bajas)', desc: 'Logro de versión anterior', icon: '🎯' },
+  k25: { name: 'Exterminador (25 bajas)', desc: 'Logro de versión anterior', icon: '💀' },
+  k50: { name: 'Aniquilador (50 bajas)', desc: 'Logro de versión anterior', icon: '💀' },
+  k100: { name: 'Centurión (100 bajas)', desc: 'Logro de versión anterior', icon: '👑' },
+  k500: { name: 'Leyenda (500 bajas)', desc: 'Logro de versión anterior', icon: '👑' },
+  r3: { name: 'Ronda 3', desc: 'Logro de versión anterior', icon: '🔥' },
+  r5: { name: 'Ronda 5', desc: 'Logro de versión anterior', icon: '🔥' },
+  r10: { name: 'Ronda 10', desc: 'Logro de versión anterior', icon: '🏆' },
+  r15: { name: 'Ronda 15', desc: 'Logro de versión anterior', icon: '🏆' },
+  r20: { name: 'Ronda 20', desc: 'Logro de versión anterior', icon: '🏆' },
+  boss1: { name: 'Matador de Jefes', desc: 'Logro de versión anterior', icon: '🛡️' },
+  jefe1: { name: 'Matador de Jefes', desc: 'Logro de versión anterior', icon: '🛡️' },
+  primera_sangre: { name: 'Primera Sangre', desc: 'Logro de versión anterior', icon: '🩸' },
+  primera_baja: { name: 'Primera Baja', desc: 'Logro de versión anterior', icon: '🩸' },
+  superviviente: { name: 'Superviviente', desc: 'Logro de versión anterior', icon: '🔥' },
+  medico: { name: 'Médico de Combate', desc: 'Logro de versión anterior', icon: '💉' },
+  reanimador: { name: 'Ángel Guardián', desc: 'Logro de versión anterior', icon: '❤️' },
+  arsenal: { name: 'Arsenal Completo', desc: 'Logro de versión anterior', icon: '🔫' },
+  headshot: { name: 'Tiro a la Cabeza', desc: 'Logro de versión anterior', icon: '🎯' },
+  multijugador: { name: 'Escuadrón Online', desc: 'Logro de versión anterior', icon: '🌐' }
 };
 
 function renderProfileModal() {
@@ -4259,6 +4271,7 @@ function loop(now) {
       syncProfileToLocals();
       syncLobbyMetaUI();
       if (state === 'lobby' && lobbySubScreen === 'main') rebuildLobbySquad(false);
+      if (state === 'lobby' && lobbySubScreen === 'squad') renderSquadLobbyUI();
       if (!document.getElementById('profileModal').classList.contains('hidden')) renderProfileModal();
     });
 
