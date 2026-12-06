@@ -701,7 +701,6 @@
   <canvas id="viewport"></canvas>
   <div id="filterOverlay"></div>
   <div id="crosshair" class="hidden"></div>
-  <button type="button" id="shopNearBtn" class="hidden" title="Abrir Tienda [E / T]" style="padding:12px 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.5L22 7H6"/></svg></button>
   <div id="toast"></div>
 
   <div id="scopeOverlay">
@@ -761,11 +760,12 @@
       </button>
     </div>
 
-    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v38</div>
+    <div style="position:fixed;left:14px;bottom:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:rgba(203,213,225,0.45);letter-spacing:0.08em;pointer-events:none;">v39</div>
     <div class="lb-bot-right">
       <div class="lb-deploy-meta" id="lobbyPoseToggle" title="Alternar pose reposo / apuntado">
         <span id="metaWepName">AK-47</span> · <b id="metaHeadName">Sin Casco</b>
       </div>
+      <button type="button" class="hbtn hidden" id="lobbyReturnTeamBtn" style="width:100%;padding:8px 12px;border-color:#10b981;background:rgba(16,185,129,0.22);color:#ecfdf5;font-size:12px;">👥 VOLVER AL EQUIPO</button>
       <button type="button" class="lb-enter-btn" id="playBtn" disabled>INICIAR</button>
     </div>
   </div>
@@ -1151,9 +1151,7 @@
         <button type="button" class="hbtn icon-only hidden" id="frontCamBtn" title="Ver de frente (solo 3ªP) [F]" style="border-color:#a78bfa;color:#ede9fe;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-2H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><path d="M9 14a3 3 0 0 1 5.2-2"/><polyline points="15 9.5 15 12.5 12 12.5"/><path d="M15 14a3 3 0 0 1-5.2 2"/><polyline points="9 18.5 9 15.5 12 15.5"/></svg>
         </button>
-        <button type="button" class="hbtn icon-only hidden" id="shopBtn" title="Abrir Tienda [E / T]" style="border-color:#f59e0b;color:#fde68a;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.5L22 7H6"/></svg>
-        </button>
+
         <button type="button" class="hbtn icon-only" id="hudSettingsBtn" title="Ajustes [P]">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
         </button>
@@ -1171,7 +1169,7 @@
         <span class="cap">WASD</span> Mover · <span class="cap">SHIFT</span> Correr · <span class="cap">ESPACIO</span> Saltar · <span class="cap">C</span> Agachar ·
         <span class="cap">CLIC IZQ</span> Disparar · <span class="cap">CLIC DER</span> Apuntar / Óptica Franco ·
         <span class="cap">R</span> Recargar · <span class="cap">I</span> Inspeccionar · <span class="cap">1/2/Q</span> Armas ·
-        <span class="cap">V</span> Empujón · <span class="cap">T</span> Tienda · <span class="cap">P</span> Ajustes · <span class="cap">F5/TAB</span> Vista · <span class="cap">F</span> Frontal (3ªP)
+        <span class="cap">V</span> Empujón · <span class="cap">P</span> Ajustes · <span class="cap">F5/TAB</span> Vista · <span class="cap">F</span> Frontal (3ªP)
       </div>
 
       <div class="box wep-pill" id="wepTapBox" title="Toca para recargar">
@@ -1179,20 +1177,6 @@
         <div class="wep-ammo-mini" id="wepAmmo">30 <span>/ 150</span></div>
         <div id="wepRelBar"></div>
       </div>
-    </div>
-  </div>
-
-  <!-- MODAL DE TIENDA (SOLO ARMAS ORIGINALES DEL PACK FBX) -->
-  <div id="shopModal" class="modal-bg hidden">
-    <div class="shop-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <div class="title" style="font-size:18px;color:#fbbf24;">🛒 ARMERÍA TÁCTICA (22 ARMAS ORIGINALES FBX)</div>
-        <div style="display:flex;gap:10px;align-items:center;">
-          <b id="shopCoins" style="font-family:'Chakra Petch';color:#fde047;">$400</b>
-          <button type="button" class="hbtn" id="closeShopBtn" style="border-color:#ef4444;">✕ CERRAR</button>
-        </div>
-      </div>
-      <div class="shop-grid" id="shopGrid"></div>
     </div>
   </div>
 
@@ -1368,6 +1352,6 @@
       }, 15000);
     })();
   </script>
-  <script type="module" src="./js/main.js?v=38"></script>
+  <script type="module" src="./js/main.js?v=39"></script>
 </body>
 </html>
