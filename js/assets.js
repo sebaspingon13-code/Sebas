@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=40';
-import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=40';
+import { WEAPON_DB, SWAT_SKINS, getWeapon3PStance } from './config.js?v=41';
+import { getPbrMaterial, makeZombieFaceMaterial } from './textures.js?v=41';
 
 let _contactShadowGeo = null;
 let _contactShadowMat = null;
@@ -460,7 +460,8 @@ function splitSwatGeometryIntoGearGroups(skinnedMesh) {
   const groupSpecs = [
     { key: 'uniform',     matIdx: 0, cats: [0] },          // Uniforme torso/pantalones camo
     { key: 'fpSleeves',   matIdx: 0, cats: [13] },         // Mangas de brazos camo (3ªP y 1ªP!)
-    { key: 'armorCloth',  matIdx: 1, cats: [1, 2] },       // Chaleco / armadura y mochila -> TELA TÁCTICA CAMUFLAJE!
+    { key: 'vest',        matIdx: 1, cats: [1] },          // Chaleco antibalas separado (equipable/ocultable!)
+    { key: 'backpack',    matIdx: 1, cats: [2] },          // Mochila trasera táctica
     { key: 'bodyPoly',    matIdx: 2, cats: [3, 11] },      // Botas y hebillas -> polímero táctico
     { key: 'gloves',      matIdx: 2, cats: [4] },          // Guantes tácticos (3ªP y 1ªP!)
     { key: 'headFace',    matIdx: 3, cats: [5, 6] },       // Rostro y cabeza -> piel LISA humana
@@ -699,14 +700,17 @@ function normalizeBoneKey(name) {
 const _swatSkinGeoCache = new Map();
 const _swatGearMatCache = new Map();
 
-function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson = false) {
+function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson = false, vestMode = 'vest_tactical') {
   const ng = geo?.userData?.namedGroups;
   if (!ng) return;
   geo.clearGroups();
   const add = (k) => { if (ng[k] && ng[k].count > 0) geo.addGroup(ng[k].start, ng[k].count, ng[k].materialIndex); };
   add('uniform');
   if (!isFirstPerson) add('fpSleeves');
-  add('armorCloth');
+  if (vestMode && vestMode !== 'none') {
+    add('vest');
+    add('backpack');
+  }
   add('bodyPoly');
   if (!isFirstPerson) add('gloves');
   if (!isFirstPerson) {
@@ -723,10 +727,11 @@ function applySwatHeadgearGroups(geo, headgearMode = 'helmet_nvg', isFirstPerson
   }
 }
 
-function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg') {
+function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg', vestMode = 'vest_tactical') {
   const baseGeo = skinnedMesh.geometry;
   const bareHead = (headgearMode === 'none');
-  const cacheKey = `${skinCfg.id}|${bareHead ? 'bare' : 'cov'}`;
+  const vestCfg = VEST_MODES[vestMode] || VEST_MODES.vest_tactical;
+  const cacheKey = `${skinCfg.id}|${bareHead ? 'bare' : 'cov'}|${vestCfg.id}`;
   let coloredGeo = _swatSkinGeoCache.get(cacheKey);
   if (!coloredGeo && baseGeo?.userData?.vertCats) {
     coloredGeo = baseGeo.clone();
@@ -747,7 +752,7 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg') 
 
     const palette = [
       new THREE.Color('#ffffff'),             // 0: uniform (camo)
-      new THREE.Color('#f4f4f2'),             // 1: chaleco/armadura (usa mapa de tela táctica camuflaje!)
+      new THREE.Color(vestCfg.useCamo ? '#f4f4f2' : (vestCfg.hex || '#343b46')), // 1: chaleco antibalas independiente!
       new THREE.Color('#dcdcd6'),             // 2: mochila (tela táctica camuflaje ligeramente más oscura)
       new THREE.Color(skinCfg.bootsHex),      // 3: botas (polímero/cuero)
       new THREE.Color(skinCfg.glovesHex),     // 4: guantes (polímero)
@@ -816,7 +821,7 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg') 
   if (coloredGeo) {
     const instGeo = coloredGeo.clone();
     instGeo.userData = coloredGeo.userData;
-    applySwatHeadgearGroups(instGeo, headgearMode, false);
+    applySwatHeadgearGroups(instGeo, headgearMode, false, vestMode);
     skinnedMesh.geometry = instGeo;
   }
 
@@ -870,7 +875,7 @@ function applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode = 'helmet_nvg') 
   ];
 }
 
-export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headgearMode = 'helmet_nvg') {
+export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headgearMode = 'helmet_nvg', vestMode = 'vest_tactical') {
   const skinCfg = SWAT_SKINS[skinId] || SWAT_SKINS.sas_black;
   const root = new THREE.Group();
   if (!swatProto) return root;
@@ -922,7 +927,7 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
         restQuats[k] = b.quaternion.clone();
       }
     }
-    applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode);
+    applySwat3GroupSkin(skinnedMesh, skinCfg, headgearMode, vestMode);
   }
 
   // Piernas paralelas y naturales
@@ -979,6 +984,7 @@ export function createSwatCharacter(skinId = 'sas_black', badgeHex = null, headg
     contactShadow,
     skinId: skinCfg.id,
     headgearMode,
+    vestMode,
     baseModelY: model.position.y,
     bones,
     restQuats,
@@ -1014,7 +1020,7 @@ export function setCharacterFirstPersonBody(charRoot, isFirstPerson) {
     if (ud.bones[bn]) ud.bones[bn].scale.setScalar(hideScale);
   });
   if (ud.skinnedMesh?.geometry) {
-    applySwatHeadgearGroups(ud.skinnedMesh.geometry, ud.headgearMode || 'helmet_nvg', isFirstPerson);
+    applySwatHeadgearGroups(ud.skinnedMesh.geometry, ud.headgearMode || 'helmet_nvg', isFirstPerson, ud.vestMode || 'vest_tactical');
   }
   if (ud.handSocket) ud.handSocket.visible = !isFirstPerson;
   if (ud.badge) ud.badge.visible = !isFirstPerson;
@@ -2978,4 +2984,37 @@ export function updatePlayerNameplate(sp, tag, hp = 100, downed = false, dead = 
     c.fillRect(46, 52, 228 * pct, 12);
   }
   sp.userData.tex.needsUpdate = true;
+}
+
+
+export function createLobbyNameplate(name = 'OPERADOR', role = 'TÚ', wepName = '', accentHex = '#34d399') {
+  const cv = document.createElement('canvas');
+  cv.width = 360; cv.height = 104;
+  const c = cv.getContext('2d');
+
+  c.fillStyle = 'rgba(10, 16, 26, 0.86)';
+  c.strokeStyle = accentHex;
+  c.lineWidth = 3.5;
+  c.beginPath();
+  c.roundRect(10, 8, 340, 88, 14);
+  c.fill(); c.stroke();
+
+  c.font = '700 28px "Chakra Petch", sans-serif';
+  c.textAlign = 'center';
+  c.fillStyle = '#ffffff';
+  c.fillText(String(name || 'OPERADOR').slice(0, 16), 180, 44);
+
+  c.font = '700 18px "Chakra Petch", sans-serif';
+  c.fillStyle = accentHex;
+  const sub = wepName ? `${role} · ${wepName}` : role;
+  c.fillText(sub.slice(0, 28), 180, 76);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(1.24, 0.36, 1);
+  sp.position.set(0, 2.08, 0);
+  sp.renderOrder = 25;
+  return sp;
 }
